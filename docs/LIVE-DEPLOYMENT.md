@@ -4,8 +4,7 @@ This is a **separate** Render web service from the sales demo (`bob`, free plan,
 
 ## 1. What to deploy
 
-- **Code:** `main` once the review branch `live-deploy-no-demo` is merged. That's `main` at `d415bc5` (the tested pilot release) plus one small live-only switch, `BOB_DEMO_WORKSPACES=off`.
-  - Without the switch, a new database also gets the two fictional demo workspaces, with logins using the public password `bob-demo`. They can't see Ninety3's records, but they don't belong on a customer's server.
+- **Code:** `main`. It now includes the tested pilot release, Overview as home, the simpler Jobs to price record, and the live-only switch `BOB_DEMO_WORKSPACES=off`. Without the switch, a new database also gets the two fictional demo workspaces, with logins using the public password `bob-demo`.
 - **Runtime:** Node 22 (`NODE_VERSION=22`; the app needs Node ≥ 22.5 for its built-in SQLite).
 - **Build command:** `npm ci && npm run build`
 - **Start command:** `npx next start -p $PORT -H 0.0.0.0`
@@ -84,9 +83,6 @@ Implemented and tested in `d415bc5`, so it's included in `main`:
 ## Click-by-click checklist
 
 Nothing below is done for you. Each step is yours.
-
-**A. Merge the live-only switch**
-1. GitHub → pull request **`live-deploy-no-demo` → `main`** → review → **Merge**. This also redeploys the demo service, which is unchanged because `BOB_DEMO_WORKSPACES` isn't set there.
 
 **B. Create the live service**
 1. Render → **New + → Web Service** → connect **CherishedEchos/bob** → branch **main**.
