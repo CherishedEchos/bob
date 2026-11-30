@@ -70,41 +70,37 @@ describe("Files & photos", () => {
     expect(revB.groupId).toBe(revA.groupId);
     const group = F.listFiles(owner).filter((f) => f.groupId === revA.groupId).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || (b.revision ?? "").localeCompare(a.revision ?? ""));
     expect(group.map((f) => f.revision)).toEqual(["Rev B", "Rev A"]);
-    // The site team only reaches jobs they're booked on: a job they aren't on is refused.
-    expect(F.uploadFile(ctxFor(N93_STAFF), { jobId: revA.jobId, category: "drawing", filename: "x.pdf", data: PDF, replacesId: revA.id })).toMatchObject({ ok: false });
+    // The site team can add a revision too (invited workers cannot — see below).
+    expect(F.uploadFile(ctxFor(N93_STAFF), { jobId: revA.jobId, category: "drawing", filename: "x.pdf", data: PDF, replacesId: revA.id })).toMatchObject({ ok: true });
   });
 
-  it("an assigned worker can upload a photo and see shared files only for jobs they're booked on", () => {
+  it("Staff can upload to any job and see team-shared files, never office-only ones; they delete only their own uploads", () => {
     const sam = ctxFor(SAM);
+    expect(sam.role).toBe("staff");
     const owner = ctxFor(N93_OWNER);
     const office = ok(F.uploadFile(owner, { jobId: "n93_job_extension_copthorne", filename: "internal.pdf", data: PDF, visibility: "office" }));
     const shared = ok(F.uploadFile(owner, { jobId: "n93_job_extension_copthorne", filename: "shared.pdf", data: PDF }));
     const mine = ok(F.uploadFile(sam, { jobId: "n93_job_extension_copthorne", category: "drawing", filename: "skim.jpg", data: JPEG, clientRef: "sam-1" }));
-    expect(mine.category).toBe("other"); // workers don't add drawings
     const visible = F.listFiles(sam).map((f) => f.id);
     expect(visible).toContain(shared.id);
     expect(visible).toContain(mine.id);
     expect(visible).not.toContain(office.id);
     expect(F.readFile(sam, office.id, "original")).toBeNull();
-    // Not booked on the Crawley kitchen: nothing there, and no upload.
+    // Any job, not just the ones they're booked on.
     const other = ok(F.uploadFile(owner, { jobId: "n93_job_kitchen_crawley", filename: "k.pdf", data: PDF }));
-    expect(F.readFile(sam, other.id, "original")).toBeNull();
-    expect(F.uploadFile(sam, { jobId: "n93_job_kitchen_crawley", filename: "x.jpg", data: JPEG })).toMatchObject({ ok: false, code: "not_found" });
+    expect(F.readFile(sam, other.id, "original")).not.toBeNull();
     // Can delete their own upload, not the office's.
     expect(F.deleteFile(sam, shared.id)).toMatchObject({ ok: false, code: "forbidden" });
     expect(F.deleteFile(sam, mine.id)).toMatchObject({ ok: true });
   });
 
-  it("removing a worker from the booking removes their access to its files", () => {
+  it("an office-only file never reaches Staff, wherever they're booked", () => {
     const owner = ctxFor(N93_OWNER);
     const sam = ctxFor(SAM);
-    const f = ok(F.uploadFile(owner, { jobId: "n93_job_extension_copthorne", filename: "shared.pdf", data: PDF }));
-    expect(F.readFile(sam, f.id, "original")).not.toBeNull();
-    for (const b of T.listBookings(owner).filter((x) => x.personIds.includes("n93_per_sam"))) {
-      ok(T.saveBooking(owner, { id: b.id, jobId: b.jobId, date: b.date, endDate: b.endDate ?? "", allDay: !b.startTime, startTime: b.startTime ?? "", endTime: b.endTime ?? "", personIds: b.personIds.filter((p) => p !== "n93_per_sam"), confirmOverlap: true }));
-    }
-    expect(F.readFile(sam, f.id, "original")).toBeNull();
-    expect(F.listFiles(sam)).toHaveLength(0);
+    const quote = ok(F.uploadFile(owner, { jobId: "n93_job_extension_copthorne", filename: "quote-and-margin.pdf", data: PDF, visibility: "office" }));
+    expect(F.readFile(sam, quote.id, "original")).toBeNull();
+    expect(F.listFiles(sam).some((f) => f.id === quote.id)).toBe(false);
+    expect(F.readFile(ctxFor(N93_OFFICE), quote.id, "original")).not.toBeNull(); // admins see it
   });
 
   it("another company can't read, change or delete Ninety3's files", () => {

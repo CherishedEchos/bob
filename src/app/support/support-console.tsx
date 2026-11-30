@@ -108,7 +108,7 @@ export function SupportConsole({ user, hours, current, workspaces, log }: { user
             <ul className="mt-3 divide-y divide-line">
               {memberOf.map((w) => (
                 <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <span className="text-[15px]"><strong>{w.name}</strong> · you&apos;re {w.yourRole === "owner" ? "an owner" : w.yourRole === "office" ? "an admin" : "a member"}{w.yourRole === "owner" && w.owners < 2 && !w.pendingOwners ? " (its only owner, so you can't leave yet)" : w.yourRole === "owner" && w.owners < 2 ? ` (its other owner${w.pendingOwners === 1 ? " hasn't" : "s haven't"} set up their login yet; their link stays valid)` : ""}</span>
+                  <span className="text-[15px]"><strong>{w.name}</strong> · you&apos;re {w.yourRole === "owner" || w.yourRole === "office" ? "an admin" : "staff"}{w.yourRole === "owner" && w.owners < 2 && !w.pendingOwners ? " (its only owner, so you can't leave yet)" : w.yourRole === "owner" && w.owners < 2 ? ` (its other owner${w.pendingOwners === 1 ? " hasn't" : "s haven't"} set up their login yet; their link stays valid)` : ""}</span>
                   <Button size="sm" variant="secondary" disabled={!!busy || (w.yourRole === "owner" && w.owners < 2 && !w.pendingOwners)} onClick={() => void leave(w)}>
                     {busy === w.id ? <Loader2 className="animate-spin" /> : <UserMinus />} Leave team, keep support access
                   </Button>

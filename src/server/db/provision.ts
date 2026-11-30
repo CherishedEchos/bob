@@ -172,13 +172,14 @@ export function provisionWorkspaces(db: DatabaseSync, file = process.env.BOB_WOR
         if (live) continue;
         // 4) Issue a new single-use link. Only its hash is stored.
         const token = randomBytes(32).toString("base64url");
-        db.prepare("INSERT INTO invites (id, org_id, person_id, email, role, token_hash, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, 'provisioning', ?, ?)").run(
-          rid("inv"), orgId, person.id, email, u.role, sha256(token), now, new Date(Date.now() + 7 * 864e5).toISOString(),
+        // Both "owner" and "office" in the file mean Admin (full access).
+        db.prepare("INSERT INTO invites (id, org_id, person_id, email, role, token_hash, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, 'owner', ?, 'provisioning', ?, ?)").run(
+          rid("inv"), orgId, person.id, email, sha256(token), now, new Date(Date.now() + 7 * 864e5).toISOString(),
         );
         const path = `/invite/${token}`;
         out.invites.push({ slug: w.slug, name, role: u.role, email, path });
         if (u.role === "owner") out.created.push({ slug: w.slug, setupPath: path });
-        console.log(`[bob] ${w.name}: invite link for ${name} (${u.role === "owner" ? "owner" : "admin"}, ${maskEmail(email)}) — works once, 7 days: ${base}${path}`);
+        console.log(`[bob] ${w.name}: invite link for ${name} (admin, ${maskEmail(email)}) — works once, 7 days: ${base}${path}`);
       }
       db.exec("COMMIT");
     } catch (e) {

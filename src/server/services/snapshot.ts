@@ -35,12 +35,15 @@ export function buildSnapshot(ctx: Ctx): Snapshot {
   if (!can(ctx.role, "records.read")) throw new HttpError(403, "Your account only shows your own work. Open My work.");
   const finance = can(ctx.role, "finance.read");
   const jobs = listJobs(ctx).map((j) => (finance ? j : { ...j, quotedValue: 0, depositRequired: 0 }));
+  // Staff: no prices anywhere — not the price list, not rough estimates on Jobs to price.
+  const org = finance ? ctx.org : { ...ctx.org, pricing: undefined };
+  const enquiries = finance ? listEnquiries(ctx) : listEnquiries(ctx).map((e) => ({ ...e, estimate: undefined }));
   return {
-    org: ctx.org,
+    org,
     user: { id: ctx.userId, name: ctx.userName, email: (getDb().prepare("SELECT email FROM users WHERE id = ?").get(ctx.userId) as { email?: string } | undefined)?.email ?? "", role: ctx.role },
     members: usersInOrg(ctx.orgId),
     customers: listCustomers(ctx),
-    enquiries: listEnquiries(ctx),
+    enquiries,
     jobs,
     quotes: finance ? listQuotes(ctx) : [],
     invoices: finance ? listInvoices(ctx) : [],

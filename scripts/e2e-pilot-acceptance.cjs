@@ -6,7 +6,7 @@
 // - Email goes to a LOCAL STAND-IN for the email provider (nothing leaves this machine).
 // - Restarts the server on the same database to prove accounts, jobs and files survive,
 //   then backs up and restores the database with scripts/backup-db.cjs / restore-db.cjs.
-// Steps follow the brief: invite → accept on phone → move booking → other sub blocked →
+// Steps follow the brief: invite (Staff) → accept on phone → move booking → no money or office files for Staff →
 // pricing → job → £450 extra → time-off history → rough estimate → restart → revoke.
 const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('node:child_process');
@@ -169,35 +169,33 @@ const shot = (p, name, full = true) => p.screenshot({ path: path.join(OUT, `${na
   await samPhone.goto(linkIn(mail[0]));
   await samPhone.getByLabel('Choose a password').fill(PASS.sam);
   await shot(samPhone, '03-invite-accept-375', false);
-  await samPhone.getByRole('button', { name: 'Accept and see my work' }).click();
-  await samPhone.waitForURL('**/my-work', { timeout: 60000 });
-  await samPhone.getByText('Oak Road kitchen').first().waitFor({ timeout: 30000 });
-  const mw = await samPhone.locator('main').innerText();
-  check('Sam lands on My work and sees his Friday booking (already assigned before the invite)', mw.includes('Oak Road kitchen') && /08:00/.test(mw), mw.slice(0, 160).replace(/\n/g, ' '));
-  check('My work shows the site address and shared notes', mw.includes('12 Oak Road') && mw.includes('Dust sheets'));
-  check('…and none of the private note, price or other jobs', !/PRIVATE|18,?000|Garden room/.test(mw));
-  check('Directions are one tap away', (await samPhone.getByRole('link', { name: /Directions|Open in maps/i }).count()) > 0);
+  await samPhone.getByRole('button', { name: 'Set up my login' }).click();
+  await samPhone.waitForURL((u) => !u.pathname.startsWith('/invite'), { timeout: 60000 });
+  await samPhone.waitForLoadState('networkidle').catch(() => {});
+  const samData = (await getJson(samPhone, '/api/data')).body;
+  const samOak = samData.jobs?.find((j) => j.id === oak.id);
+  check('Sam (Staff) signs in and sees the company diary, with his Friday booking', (samData.bookings ?? []).some((x) => x.id === booking.id && x.startTime === '08:00'));
+  check('Staff see the job, its site address and shared notes', samOak?.siteAddress?.startsWith('12 Oak Road, Copthorne') && /Dust sheets/.test(samOak?.sharedNotes ?? ''));
+  check('…but no money anywhere: no job value, quotes, invoices, payments or costs', samOak?.quotedValue === 0 && !/18,?000/.test(JSON.stringify(samData)) && ['quotes', 'invoices', 'payments', 'expenses', 'bills', 'variations'].every((k) => (samData[k] ?? []).length === 0));
+  check('Directions are one tap away (My work on a phone)', await samPhone.goto(`${BASE}/my-work`).then(async () => (await samPhone.getByRole('link', { name: /Directions|Open in maps/i }).count()) > 0, () => false));
   await shot(samPhone, '04-my-work-375');
 
-  /* ---- 2. Ryan moves the booking; Sam sees it; Dan can't reach Oak Road ---- */
+  /* ---- 2. Ryan moves the booking; Sam sees it; another Staff member; office-only files stay hidden ---- */
   await op(ryan, 'saveBooking', { input: { id: booking.id, jobId: oak.id, date: friday, startTime: '10:30', endTime: '15:00', personIds: [sam.id] } });
-  await samPhone.reload();
-  await samPhone.getByText('Oak Road kitchen').first().waitFor({ timeout: 30000 });
-  const mw2 = await samPhone.locator('main').innerText();
-  check('Sam sees the new time after Ryan moves it', /10:30/.test(mw2) && /15:00/.test(mw2));
-  await shot(samPhone, '05-my-work-moved-375');
+  const moved = (await getJson(samPhone, '/api/data')).body.bookings.find((x) => x.id === booking.id);
+  check('Sam sees the new time after Ryan moves it', moved?.startTime === '10:30' && moved?.endTime === '15:00');
   const danInv = await op(luke, 'inviteSomeone', { personId: dan.id, email: 'dan@subs-staging.example' });
   const danLink = linkIn(mail[mail.length - 1]);
-  check('Dan invited too', danInv.status === 200 && !!danLink);
+  check('Dan invited too (Staff)', danInv.status === 200 && !!danLink && danInv.body.value?.role === 'staff');
   await fetch(`${BASE}/api/invite/${danLink.split('/invite/')[1]}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: BASE }, body: JSON.stringify({ password: PASS.dan }) });
   const danP = await login(b, 'dan@subs-staging.example', PASS.dan, PHONE);
-  check('Dan can\'t download the Oak Road drawing (not his job)', (await getJson(danP, `/api/files/${drawing.id}`)).status === 404);
-  check('Dan\'s My work has no Oak Road', !JSON.stringify((await getJson(danP, '/api/my-work')).body).includes('Oak Road'));
-  check('Dan can\'t open the company data', (await getJson(danP, '/api/data')).status === 403);
+  check('Staff can open the shared drawing, but never the office-only costing', (await getJson(danP, `/api/files/${drawing.id}`)).status === 200 && (await getJson(danP, `/api/files/${costing.id}`)).status === 404 && (await getJson(samPhone, `/api/files/${costing.id}`)).status === 404);
   await danP.goto(`${BASE}/jobs/${oak.id}`);
-  check('A direct link to the job sends Dan to My work', /\/my-work/.test(danP.url()));
-  check('Sam CAN open the shared drawing, but not the office-only costing', (await getJson(samPhone, `/api/files/${drawing.id}`)).status === 200 && (await getJson(samPhone, `/api/files/${costing.id}`)).status === 404);
-  check('Ask Bob is closed to subcontractors', (await samPhone.evaluate(async () => (await fetch('/api/bob/message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'What is the price of Oak Road?' }) })).status)) === 403);
+  await danP.waitForLoadState('networkidle').catch(() => {});
+  check('Staff open the job page, with no price on it', /\/jobs\//.test(danP.url()) && !/18,?000/.test(await danP.locator('main').innerText().catch(() => '')));
+  check('Staff can\'t manage the team or settings', (await op(danP, 'inviteSomeone', { name: 'X', email: 'x@subs-staging.example' })).status === 403);
+  const bobReply = await samPhone.evaluate(async () => { const r = await fetch('/api/bob/message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'What is the price of Oak Road?' }) }); return { status: r.status, body: await r.text() }; });
+  check('Ask Bob works for Staff but never gives a price', bobReply.status === 200 && !/18,?000/.test(bobReply.body));
 
   /* ---- 3. Luke: enquiry → Jobs to price → photo, video, measurements, private note → back later → accepted ---- */
   const enq = (await op(luke, 'createEnquiry', { input: { customerName: 'Hattie Fictional', phone: '07700 900777', source: 'phone', title: 'Alcove units', location: 'Horley', description: 'Both alcoves in the lounge' } })).body.value;
@@ -346,7 +344,7 @@ const shot = (p, name, full = true) => p.screenshot({ path: path.join(OUT, `${na
   const drawingAfter = await luke2.evaluate(async (id) => { const r = await fetch(`/api/files/${id}`); return Array.from(new Uint8Array(await r.arrayBuffer())).slice(0, 64).join(','); }, drawing.id);
   check('…and uploaded files open with the same bytes', drawingAfter === drawingBefore && drawingAfter.length > 0);
   const sam2 = await login(b2, 'sam@subs-staging.example', PASS.sam, PHONE);
-  check('…Sam can still sign in to My work', (await getJson(sam2, '/api/my-work')).status === 200);
+  check('…Sam can still sign in', (await getJson(sam2, '/api/data')).status === 200);
 
   // Backup (while running) and restore into a new file; start on the restored copy.
   const backupOut = execFileSync('node', ['scripts/backup-db.cjs', DB, path.join(WORK, 'backups')]).toString();

@@ -182,12 +182,10 @@ function SettingsInner() {
             ))}
           </ul>
           <dl className="mt-3 space-y-1 text-[14.5px] text-subtle">
-            <div><dt className="inline font-medium text-foreground">Owner</dt> <dd className="inline">— everything.</dd></div>
-            <div><dt className="inline font-medium text-foreground">Admin</dt> <dd className="inline">— planning, jobs, enquiries, tasks, materials, merchants, team and money. Not Settings or connections.</dd></div>
-            <div><dt className="inline font-medium text-foreground">Site team</dt> <dd className="inline">— jobs, tasks, notes and costs. No money.</dd></div>
-            <div><dt className="inline font-medium text-foreground">My work only</dt> <dd className="inline">— their own bookings.</dd></div>
+            <div><dt className="inline font-medium text-foreground">Admin</dt> <dd className="inline">— everything, including money, settings and the team.</dd></div>
+            <div><dt className="inline font-medium text-foreground">Staff</dt> <dd className="inline">— diary, jobs, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings.</dd></div>
           </dl>
-          <p className="mt-3 text-[14.5px] text-subtle">Invite someone from Team → their name → Invite.</p>
+          <p className="mt-3 text-[14.5px] text-subtle">Invite someone, or change their access, from Team.</p>
         </Section>
         <LeavePolicySection org={org} owner={owner} save={save} />
       </Group>

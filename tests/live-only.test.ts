@@ -51,6 +51,6 @@ describe("Live-only server", () => {
     const ryan = T.acceptInvite(r.invites[1].path.split("/").pop()!, { password: "ryan-test-pass" });
     expect(luke.ok && ryan.ok).toBe(true);
     const roles = getDb().prepare("SELECT u.email, m.role FROM memberships m JOIN users u ON u.id = m.user_id ORDER BY u.email").all();
-    expect(roles).toEqual([{ email: "luke@ninety3-live-test.example", role: "owner" }, { email: "ryan@ninety3-live-test.example", role: "office" }]);
+    expect(roles).toEqual([{ email: "luke@ninety3-live-test.example", role: "owner" }, { email: "ryan@ninety3-live-test.example", role: "owner" }]); // both Admin
   });
 });

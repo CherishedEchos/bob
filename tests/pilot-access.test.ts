@@ -85,7 +85,7 @@ describe("Invite someone", () => {
     const booking = ok(T.saveBooking(ryan, { jobId: job.id, date: friday, startTime: "08:00", endTime: "16:00", personIds: [sam.id] }));
 
     const inv = ok(await Inv.inviteSomeone(luke, { personId: sam.id, name: "Sam Test", email: "Sam@Sam-Test.example", kind: "subcontractor", origin: ORIGIN }));
-    expect(inv).toMatchObject({ personId: sam.id, createdPerson: false, emailStatus: "sent", email: "sam@sam-test.example", role: "worker" });
+    expect(inv).toMatchObject({ personId: sam.id, createdPerson: false, emailStatus: "sent", email: "sam@sam-test.example", role: "staff" });
     expect(sent).toHaveLength(1);
     expect(sent[0].subject).toBe("Luke has invited you to Pilot Test Carpentry on Bob");
     expect(sent[0].text).toContain(`${ORIGIN}${inv.path}`);
@@ -101,9 +101,9 @@ describe("Invite someone", () => {
     expect(T.inviteInfo(tokenOf(inv.path)).state).toBe("revoked"); // the older link stopped working
     expect(T.listPeople(luke).filter((p) => p.name.startsWith("Sam"))).toHaveLength(1);
 
-    // They accept on their phone: My work shows the Friday booking that was already theirs.
+    // They accept on their phone (as Staff): their Friday booking is already theirs.
     const samCtx = session(ok(T.acceptInvite(tokenOf(again.path), { password: "sam-test-pass" })).token);
-    expect(samCtx.role).toBe("worker");
+    expect(samCtx.role).toBe("staff");
     const work = ok(T.myWork(samCtx));
     expect(work.bookings.map((b) => ({ id: b.id, date: b.date }))).toEqual([{ id: booking.id, date: friday }]);
     expect(T.listAccess(luke).find((a) => a.personId === sam.id)?.state).toBe("accepted");
@@ -188,55 +188,41 @@ describe("Invite someone", () => {
     const usersBefore = (getDb().prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n;
     expect(T.acceptInvite(tokenOf(inv.path), { password: "not-their-password" })).toMatchObject({ ok: false, error: expect.stringMatching(/password for site@ninety3.example/) });
     const joined = session(ok(T.acceptInvite(tokenOf(inv.path), { password: "bob-demo" })).token);
-    expect(joined).toMatchObject({ role: "worker", org: { slug: "pilot-test" } });
+    expect(joined).toMatchObject({ role: "staff", org: { slug: "pilot-test" } });
     expect((getDb().prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n).toBe(usersBefore);
   });
 });
 
-describe("A subcontractor's view, and removing access", () => {
-  it("sees only their booked job's shared details; the booking move shows; another subcontractor can't open the job or its files; revoking ends their session", async () => {
+describe("A subcontractor with Staff access, and removing access", () => {
+  it("sees the company's work and team-shared files but never money or office-only files; Ask Bob won't give prices; revoking ends their session", async () => {
     const { luke, ryan } = liveTeam();
     fakeMail();
     const oak = ok(R.createJob(luke, { customerName: "Customer A", title: "Oak Road kitchen", location: "Copthorne", quotedValue: 18000, siteAddress: "12 Oak Road, Copthorne" }));
     ok(R.updateJob(luke, oak.id, { sharedNotes: "Dust sheets down in the hall.", accessNote: "Side gate." }));
-    ok(R.addJobNote(luke, oak.id, "PRIVATE: margin is tight, price the oak at cost"));
-    const other = ok(R.createJob(luke, { customerName: "Customer B", title: "Garden room", location: "Lingfield", quotedValue: 9000 }));
     const sam = ok(T.createPerson(ryan, { name: "Sam Test", kind: "subcontractor" }));
-    const dan = ok(T.createPerson(ryan, { name: "Dan Test", kind: "subcontractor" }));
     const day = addDays(todayKey(), 2);
     const b = ok(T.saveBooking(ryan, { jobId: oak.id, date: day, startTime: "08:00", endTime: "16:00", personIds: [sam.id] }));
-    ok(T.saveBooking(ryan, { jobId: other.id, date: day, startTime: "08:00", endTime: "16:00", personIds: [dan.id] }));
     const office = ok(F.uploadFile(luke, { jobId: oak.id, filename: "costing.pdf", data: Buffer.from("%PDF-1.4\n%%EOF\n", "latin1"), visibility: "office" }));
     const shared = ok(F.uploadFile(luke, { jobId: oak.id, filename: "drawing.jpg", data: JPEG, category: "drawing" }));
 
     const samInv = ok(await Inv.inviteSomeone(luke, { personId: sam.id, email: "sam@sam-test.example", origin: ORIGIN }));
+    expect(samInv.role).toBe("staff");
     const samToken = ok(T.acceptInvite(tokenOf(samInv.path), { password: "sam-test-pass" })).token;
     const samCtx = session(samToken);
-    const danInv = ok(await Inv.inviteSomeone(luke, { personId: dan.id, email: "dan@dan-test.example", origin: ORIGIN }));
-    const danCtx = session(ok(T.acceptInvite(tokenOf(danInv.path), { password: "dan-test-pass" })).token);
 
-    const work = ok(T.myWork(samCtx));
-    expect(work.bookings[0]).toMatchObject({ startTime: "08:00", job: { title: "Oak Road kitchen", siteAddress: "12 Oak Road, Copthorne", instructions: "Dust sheets down in the hall.", accessNote: "Side gate." } });
-    const json = JSON.stringify(work);
-    expect(json).not.toMatch(/18000|PRIVATE|margin|Garden room/);
+    const snap = buildSnapshot(samCtx);
+    const job = snap.jobs.find((j) => j.id === oak.id)!;
+    expect(job).toMatchObject({ title: "Oak Road kitchen", quotedValue: 0, depositRequired: 0 });
+    expect(JSON.stringify(snap)).not.toMatch(/18000|18,000/);
     expect(F.listFiles(samCtx).map((f) => f.filename)).toEqual(["drawing.jpg"]);
     expect(F.readFile(samCtx, office.id, "original")).toBeNull();
     expect(F.readFile(samCtx, shared.id, "original")).not.toBeNull();
-    expect(() => buildSnapshot(samCtx)).toThrow();
+    // Their own bookings (My work) still work, e.g. on a phone.
+    expect(ok(T.myWork(samCtx)).bookings[0]).toMatchObject({ startTime: "08:00", job: { title: "Oak Road kitchen" } });
 
-    // Ryan moves the booking: Sam sees the new time.
-    ok(T.saveBooking(ryan, { id: b.id, jobId: oak.id, date: day, startTime: "10:30", endTime: "15:00", personIds: [sam.id] }));
-    expect(ok(T.myWork(samCtx)).bookings[0]).toMatchObject({ startTime: "10:30", endTime: "15:00" });
-
-    // Dan can't reach Oak Road: not in My work, not its files, not its updates.
-    expect(JSON.stringify(ok(T.myWork(danCtx)))).not.toContain("Oak Road");
-    expect(F.readFile(danCtx, shared.id, "original")).toBeNull();
-    expect(F.listFiles(danCtx).some((f) => f.jobId === oak.id)).toBe(false);
-    expect(U.listUpdates(danCtx).some((u) => u.jobId === oak.id)).toBe(false);
-    expect(F.uploadFile(danCtx, { jobId: oak.id, filename: "x.jpg", data: JPEG })).toMatchObject({ ok: false });
-
-    // Ask Bob is not available to subcontractors at all (it reads company records).
-    await expect(handleTurn(samCtx, { text: "What's the price of the Oak Road kitchen?", via: "text" })).rejects.toThrow();
+    // Ask Bob answers, but never with prices.
+    const reply = await handleTurn(samCtx, { text: "What's the price of the Oak Road kitchen?", via: "text" });
+    expect(JSON.stringify(reply.messages)).not.toMatch(/18,000|18000/);
 
     // Removing access: the existing session stops working immediately; bookings stay.
     ok(T.revokeAccess(luke, sam.id));

@@ -54,42 +54,47 @@ const roleOf = (ctx: Ctx, userId: string) => (getDb().prepare("SELECT role FROM 
 beforeEach(() => freshDb());
 afterEach(() => { delete process.env.BOB_PLATFORM_ADMINS; });
 
-describe("Site team invite", () => {
-  it("joins as Site team: My work plus tasks and materials; no company data or money", async () => {
+describe("Two access levels: Admin and Staff", () => {
+  it("Staff get the operational side (whole diary, jobs, enquiries, customers, tasks, materials, Ask Bob) and no money, settings or team", async () => {
     const { luke } = business();
-    const { ctx } = await join(luke, "Sid Site", "sid@tm.example", "staff");
+    const { ctx } = await join(luke, "Sid Staff", "sid@tm.example", "staff");
     expect(ctx.role).toBe("staff");
-    expect(can(ctx.role, "mywork.read")).toBe(true);
-    expect(can(ctx.role, "site.contribute")).toBe(true);
-    for (const p of ["records.read", "finance.read", "schedule.read", "enquiries.write", "settings.manage", "team.manage"] as const) expect(can(ctx.role, p)).toBe(false);
-    expect(R.listJobs(ctx)).toEqual([]);
+    for (const p of ["records.read", "schedule.read", "schedule.manage", "jobs.write", "enquiries.write", "customers.write", "tasks.write", "materials.write", "notes.write"] as const) expect(can(ctx.role, p), p).toBe(true);
+    for (const p of ["finance.read", "quotes.write", "invoices.draft", "invoices.send", "payments.record", "expenses.write", "settings.manage", "integrations.manage", "team.manage", "data.delete", "activity.read", "merchants.manage"] as const) expect(can(ctx.role, p), p).toBe(false);
     expect(R.listQuotes(ctx)).toEqual([]);
   });
-  it("only an owner can invite an admin or an owner", async () => {
+  it("Admins are identical (Luke and Ryan); older roles convert: office → Admin, worker → Staff", async () => {
+    const { luke, ryan } = business();
+    expect([luke.role, ryan.role]).toEqual(["owner", "owner"]);
+    expect(T.normaliseRole("office")).toBe("owner");
+    expect(T.normaliseRole("worker")).toBe("staff");
+    expect(T.normaliseRole("nonsense")).toBeNull();
+  });
+  it("only an admin can invite anyone; staff can't invite", async () => {
     const { luke } = business();
-    const { ctx: admin } = await join(luke, "Ada Admin", "ada@tm.example", "office");
-    await expect(Inv.inviteSomeone(admin, { name: "Ollie", email: "ollie@tm.example", kind: "employee", role: "owner", origin: ORIGIN })).resolves.toMatchObject({ ok: false, code: "forbidden" });
-    await expect(Inv.inviteSomeone(admin, { name: "Ollie", email: "ollie@tm.example", kind: "employee", role: "office", origin: ORIGIN })).resolves.toMatchObject({ ok: false, code: "forbidden" });
-    await expect(Inv.inviteSomeone(admin, { name: "Sam", email: "sam@tm.example", kind: "employee", role: "staff", origin: ORIGIN })).resolves.toMatchObject({ ok: true });
+    const { ctx: staff } = await join(luke, "Sid Staff", "sid@tm.example", "staff");
+    await expect(Inv.inviteSomeone(staff, { name: "Ollie", email: "ollie@tm.example", kind: "employee", role: "staff", origin: ORIGIN })).resolves.toMatchObject({ ok: false, code: "forbidden" });
+    await expect(Inv.inviteSomeone(staff, { name: "Ollie", email: "ollie@tm.example", kind: "employee", role: "owner", origin: ORIGIN })).resolves.toMatchObject({ ok: false, code: "forbidden" });
   });
 });
 
 describe("Change access", () => {
   it("changes an existing user's access without re-inviting; it applies on their next request", async () => {
     const { luke } = business();
-    const { personId, ctx: emp } = await join(luke, "Erin Employee", "erin@tm.example", "worker");
-    expect(ok(T.setAccess(luke, personId, "staff")).role).toBe("staff");
-    expect(roleOf(luke, emp.userId)).toBe("staff");
-    ok(T.setAccess(luke, personId, "office"));
+    const { personId, ctx: emp } = await join(luke, "Erin Employee", "erin@tm.example", "staff");
+    expect(ok(T.setAccess(luke, personId, "owner")).role).toBe("owner");
+    expect(roleOf(luke, emp.userId)).toBe("owner");
+    ok(T.setAccess(luke, personId, "staff"));
     // Their existing session picks up the new role at once.
     const token = (getDb().prepare("SELECT token_hash FROM sessions WHERE user_id = ?").get(emp.userId) as { token_hash: string }).token_hash;
     expect(token).toBeTruthy();
-    expect(roleOf(luke, emp.userId)).toBe("office");
+    expect(roleOf(luke, emp.userId)).toBe("staff");
+    expect(contextFromToken("nope")).toBeNull();
   });
 
   it("an owner can make someone an owner; the last owner can never be demoted; nobody changes their own access", async () => {
     const { luke, ryan } = business();
-    const { personId, ctx: tester } = await join(luke, "Josh Tester", "tester@tm.example", "worker");
+    const { personId, ctx: tester } = await join(luke, "Josh Tester", "tester@tm.example", "staff");
     ok(T.setAccess(luke, personId, "owner"));
     expect(roleOf(luke, tester.userId)).toBe("owner");
     // Same permissions as Luke and Ryan.
@@ -98,29 +103,27 @@ describe("Change access", () => {
     expect(session(login.token).role).toBe("owner");
     // Nobody changes their own access.
     const lukeP = T.listPeople(luke).find((p) => p.name === "Luke")!;
-    expect(T.setAccess(luke, lukeP.id, "office")).toMatchObject({ ok: false, code: "forbidden" });
-    // Demote Ryan and the tester: Luke is then the only owner and can't be demoted by anyone.
-    ok(T.setAccess(luke, T.listPeople(luke).find((p) => p.name === "Ryan")!.id, "office"));
+    expect(T.setAccess(luke, lukeP.id, "staff")).toMatchObject({ ok: false, code: "forbidden" });
+    // Demote Ryan and the tester: Luke is then the only admin and can't be demoted by anyone.
+    ok(T.setAccess(luke, T.listPeople(luke).find((p) => p.name === "Ryan")!.id, "staff"));
     ok(T.setAccess(luke, personId, "staff"));
-    expect(T.setAccess(luke, lukeP.id, "office")).toMatchObject({ ok: false });
+    expect(T.setAccess(luke, lukeP.id, "staff")).toMatchObject({ ok: false });
     expect(roleOf(luke, luke.userId)).toBe("owner");
     void ryan;
   });
 
-  it("admins can't grant or remove admin/owner access, or change an owner", async () => {
+  it("staff can't change anyone's access", async () => {
     const { luke } = business();
-    const { ctx: admin } = await join(luke, "Ada Admin", "ada@tm.example", "office");
-    const { personId: emp } = await join(luke, "Erin Employee", "erin@tm.example", "worker");
-    expect(T.setAccess(admin, emp, "owner")).toMatchObject({ ok: false, code: "forbidden" });
-    expect(T.setAccess(admin, emp, "office")).toMatchObject({ ok: false, code: "forbidden" });
-    expect(T.setAccess(admin, emp, "staff")).toMatchObject({ ok: true });
+    const { ctx: staff } = await join(luke, "Sid Staff", "sid@tm.example", "staff");
+    const { personId: emp } = await join(luke, "Erin Employee", "erin@tm.example", "staff");
+    expect(T.setAccess(staff, emp, "owner")).toMatchObject({ ok: false, code: "forbidden" });
     const ryanP = T.listPeople(luke).find((p) => p.name === "Ryan")!;
-    expect(T.setAccess(admin, ryanP.id, "worker")).toMatchObject({ ok: false, code: "forbidden" });
+    expect(T.setAccess(staff, ryanP.id, "staff")).toMatchObject({ ok: false, code: "forbidden" });
   });
 
   it("changes what a pending invite will grant", async () => {
     const { luke } = business();
-    const sent = await invite(luke, "Pat Pending", "pat@tm.example", "worker");
+    const sent = await invite(luke, "Pat Pending", "pat@tm.example", "staff");
     ok(T.setAccess(luke, sent.personId, "staff"));
     const s = session(ok(T.acceptInvite(tok(sent.path), { password: "test-pass-123" })).token);
     expect(s.role).toBe("staff");
@@ -130,7 +133,7 @@ describe("Change access", () => {
 describe("Delete permanently / archive", () => {
   it("deletes an unused test account completely, so the email can be invited again (e.g. as an owner)", async () => {
     const { luke } = business();
-    const { personId, ctx: test } = await join(luke, "Josh Test", "josh.test@tm.example", "worker");
+    const { personId, ctx: test } = await join(luke, "Josh Test", "josh.test@tm.example", "staff");
     const access = T.listAccess(luke).find((a) => a.personId === personId)!;
     expect(access.deletable).toBe(true);
     expect(ok(T.deletePerson(luke, personId)).loginDeleted).toBe(true);
@@ -146,7 +149,7 @@ describe("Delete permanently / archive", () => {
 
   it("refuses to delete anyone with history (archive keeps job records instead)", async () => {
     const { luke } = business();
-    const { personId } = await join(luke, "Harry History", "harry@tm.example", "worker");
+    const { personId } = await join(luke, "Harry History", "harry@tm.example", "staff");
     ok(R.createTask(luke, { title: "Measure up the kitchen", dueDate: new Date().toISOString().slice(0, 10), assignedPersonId: personId }));
     expect(T.listAccess(luke).find((a) => a.personId === personId)?.deletable).toBe(false);
     expect(T.deletePerson(luke, personId)).toMatchObject({ ok: false, code: "conflict" });
@@ -154,13 +157,13 @@ describe("Delete permanently / archive", () => {
     expect(T.listPeople(luke).find((p) => p.id === personId)?.archivedAt).toBeTruthy();
   });
 
-  it("never deletes yourself or the last owner; admins can't delete owners or admins", async () => {
+  it("never deletes yourself or the last admin; staff can't delete anyone", async () => {
     const { luke, ryan } = business();
     const lukeP = T.listPeople(luke).find((p) => p.name === "Luke")!;
     const ryanP = T.listPeople(luke).find((p) => p.name === "Ryan")!;
     expect(T.deletePerson(luke, lukeP.id)).toMatchObject({ ok: false, code: "forbidden" });
-    const { ctx: admin } = await join(luke, "Ada Admin", "ada@tm.example", "office");
-    expect(T.deletePerson(admin, ryanP.id)).toMatchObject({ ok: false, code: "forbidden" });
+    const { ctx: staff } = await join(luke, "Sid Staff", "sid@tm.example", "staff");
+    expect(T.deletePerson(staff, ryanP.id)).toMatchObject({ ok: false, code: "forbidden" });
     // Luke may delete Ryan (no history) — but then Luke is the last owner and can't be deleted by anyone.
     ok(T.deletePerson(luke, ryanP.id));
     expect(T.deletePerson(luke, lukeP.id)).toMatchObject({ ok: false });
@@ -170,7 +173,7 @@ describe("Delete permanently / archive", () => {
   it("keeps the login of someone who also belongs to another business, or a platform admin", async () => {
     const { luke } = business();
     process.env.BOB_PLATFORM_ADMINS = "staff@cresaro.example";
-    const { personId } = await join(luke, "Casey", "staff@cresaro.example", "worker");
+    const { personId } = await join(luke, "Casey", "staff@cresaro.example", "staff");
     expect(ok(T.deletePerson(luke, personId)).loginDeleted).toBe(false);
     expect(getDb().prepare("SELECT 1 FROM users WHERE email = 'staff@cresaro.example'").get()).toBeTruthy();
   });

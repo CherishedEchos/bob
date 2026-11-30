@@ -67,14 +67,13 @@ describe("Claude engine", () => {
   it("only offers tools the user's role permits", async () => {
     const seen: Req[] = [];
     setClaudeClientForTests(fakeClient([() => say("ok")], seen));
-    // The site team has no company-data tools at all (Ask Bob also refuses it at the door).
     await claudeTurn({ ...ctxFor(N93_STAFF), via: "bob" }, "hello", [], {}, "conv_x");
     const names = seen[0].tools.map((t) => t.name);
-    expect(names).not.toContain("create_task");
+    expect(names).toContain("create_task");
+    expect(names).not.toContain("create_follow_up");
     expect(names).not.toContain("create_invoice");
     expect(names).not.toContain("get_money_owed");
     expect(names).not.toContain("send_email");
-    expect(names).not.toContain("get_schedule");
   });
 
   it("invalid tool arguments from the model are rejected by validation", async () => {

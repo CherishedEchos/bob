@@ -26,16 +26,16 @@ export default async function LoginPage() {
   const demo = showDemo
     ? [
         { group: "Ninety3 Carpentry & Build — pilot workspace (sample data)", accounts: [
-          ...(own.luke ? [] : [{ email: "owner@ninety3.example", label: "Luke · Owner" }]),
+          ...(own.luke ? [] : [{ email: "owner@ninety3.example", label: "Luke · Admin" }]),
           ...(own.ryan ? [] : [{ email: "office@ninety3.example", label: "Ryan · Admin" }]),
-          { email: "site@ninety3.example", label: "Site team (no money access)" },
-          { email: "sam@so-plastering.example", label: "Sam Okoro · subcontractor (My work only)" },
+          { email: "site@ninety3.example", label: "Staff (no money access)" },
+          { email: "sam@so-plastering.example", label: "Sam Okoro · subcontractor (Staff)" },
         ] },
         { group: "Ridgeway Build & Joinery — fictional demo business", accounts: [
           { email: "alex@ridgeway.example", label: "Alex Morgan · Owner" },
           { email: "priya@ridgeway.example", label: "Priya Shah · Office" },
-          { email: "sam@ridgeway.example", label: "Sam Carter · Site team" },
-          { email: "dan@price-plastering.example", label: "Dan Price · subcontractor (My work only)" },
+          { email: "sam@ridgeway.example", label: "Sam Carter · Staff" },
+          { email: "dan@price-plastering.example", label: "Dan Price · subcontractor (Staff)" },
         ] },
       ]
     : [];
