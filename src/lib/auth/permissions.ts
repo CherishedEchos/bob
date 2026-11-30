@@ -4,9 +4,13 @@
  *
  *  - owner:  everything, including settings, integrations and data deletion
  *  - office: day-to-day admin, money and customer communication
- *  - staff:  site team — jobs, tasks, notes and expenses; no financial records
- *  - worker: an invited employee or subcontractor — only their own booked
- *            work and the site details they need (My work)
+ *  - staff:  "Site team" — My work (only the jobs they're booked on, their own
+ *            diary, site details, shared drawings and documents, photos and
+ *            updates) plus adding and managing tasks and material
+ *            requirements on those jobs. No finances, enquiries, customers,
+ *            settings, other jobs or Ask Bob.
+ *  - worker: "My work only" — an invited employee or subcontractor: only their
+ *            own booked work and the site details they need
  */
 import type { Role } from "@/lib/types";
 
@@ -39,7 +43,9 @@ export type Permission =
   /** Only their own assigned work (workers). */
   | "mywork.read"
   /** Add/edit/archive merchants and see trade account references and access links. */
-  | "merchants.manage";
+  | "merchants.manage"
+  /** Site team: add and manage tasks and material requirements on the jobs they're booked on (My work). */
+  | "site.contribute";
 
 const ALL: Permission[] = [
   "records.read", "finance.read", "enquiries.write", "customers.write", "jobs.write", "notes.write", "tasks.write",
@@ -51,7 +57,7 @@ const ALL: Permission[] = [
 const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
   owner: new Set<Permission>(ALL),
   office: new Set<Permission>(ALL.filter((p) => !["settings.manage", "integrations.manage", "data.delete"].includes(p))),
-  staff: new Set<Permission>(["records.read", "notes.write", "tasks.write", "expenses.write", "schedule.read", "materials.write", "mywork.read"]),
+  staff: new Set<Permission>(["mywork.read", "site.contribute"]),
   worker: new Set<Permission>(["mywork.read"]),
 };
 

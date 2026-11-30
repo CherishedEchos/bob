@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ctxFor, freshDb, N93_OFFICE, N93_OWNER } from "./helpers";
 import { getDb } from "@/server/db";
 import * as R from "@/server/services/records";
+import * as T from "@/server/services/team";
 import * as F from "@/server/services/files";
 import * as Pr from "@/server/services/pricing";
 import * as Est from "@/server/services/estimates";
@@ -144,7 +145,8 @@ describe("Extras", () => {
     const job = R.listJobs(luke)[0];
     ok(V.saveVariation(luke, { jobId: job.id, description: "Secret extra", amount: 999, amountsAre: "no_vat", status: "approved" }));
     expect(V.listVariations(staff)).toHaveLength(0);
-    expect(JSON.stringify(buildSnapshot(staff).variations)).not.toContain("Secret extra");
+    expect(() => buildSnapshot(staff)).toThrow(/Open My work/);
+    expect(JSON.stringify(T.myWork(staff))).not.toContain("Secret extra");
     expect(V.saveVariation(staff, { jobId: job.id, description: "Try", amount: 1, amountsAre: "no_vat" })).toMatchObject({ ok: false });
   });
 });

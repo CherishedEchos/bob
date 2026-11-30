@@ -1,4 +1,5 @@
 "use client";
+import { AccessChoice, type AccessLevel } from "./access-choice";
 
 /**
  * Team → Invite someone, and what happened to an invite.
@@ -24,7 +25,7 @@ export interface SentInvite {
   path: string;
   email: string;
   expiresAt: string;
-  role: "worker" | "office";
+  role: AccessLevel;
   emailStatus: "sent" | "failed" | "not_configured";
   emailError?: string;
 }
@@ -96,7 +97,7 @@ export function InviteSomeone({ open, onClose, onOpenPerson }: { open: boolean; 
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [kind, setKind] = React.useState<"subcontractor" | "employee">("subcontractor");
-  const [role, setRole] = React.useState<"worker" | "office">("worker");
+  const [role, setRole] = React.useState<AccessLevel>("worker");
   const [personId, setPersonId] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
@@ -241,25 +242,7 @@ export function InviteSomeone({ open, onClose, onOpenPerson }: { open: boolean; 
                   </div>
                 </fieldset>
               ) : null}
-              {can("settings.manage") ? (
-                <fieldset>
-                  <legend className="text-[15px] font-semibold">What they can see</legend>
-                  <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
-                    {([
-                      ["worker", "My work only", "Their own bookings, site details and tasks"],
-                      ["office", "Admin", "The whole business, except Settings"],
-                    ] as const).map(([value, label, hint]) => (
-                      <label key={value} className={cn("flex cursor-pointer items-start gap-2.5 rounded-xl px-3 py-2.5 ring-1", role === value ? "bg-selected ring-accent/40" : "ring-line hover:bg-surface-2")}>
-                        <input type="radio" name="invite-access" checked={role === value} onChange={() => setRole(value)} className="mt-1 accent-[var(--color-accent)]" />
-                        <span>
-                          <span className="block text-[15px] font-medium">{label}</span>
-                          <span className="block text-[14px] text-muted-foreground">{hint}</span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              ) : null}
+              <AccessChoice value={role} onChange={setRole} isOwner={can("settings.manage")} name="invite-access" />
               {errors._ ? (
                 <p role="alert" className="text-[15px] text-danger-fg">
                   {errors._}

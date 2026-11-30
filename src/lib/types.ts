@@ -395,6 +395,8 @@ export interface PersonAccess {
   emailStatus?: "sent" | "failed" | "not_configured";
   emailError?: string;
   emailedAt?: string;
+  /** No history (bookings, time off, tasks, files, updates): can be deleted permanently. Otherwise archive. */
+  deletable?: boolean;
 }
 
 /**

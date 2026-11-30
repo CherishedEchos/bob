@@ -11,6 +11,7 @@ import { ENQUIRY_STATUS_LABEL, JOB_STATUS_LABEL, EXPENSE_CATEGORY_LABEL, inferJo
 import { gbp, uid, firstName, formatDateInline } from "@/lib/utils";
 import { scoped, tx } from "@/server/db";
 import { denied, fail, ok, type Ctx, type Result } from "@/server/context";
+import { can } from "@/lib/auth/permissions";
 
 const now = () => new Date().toISOString();
 
@@ -468,6 +469,8 @@ export function deleteTask(ctx: Ctx, id: string): Result<Task> {
 /* -------------------------------- Expenses -------------------------------- */
 
 export function listExpenses(ctx: Ctx): Expense[] {
+  // Money is withheld on the server for anyone without finance access (site team, My work), whatever calls this.
+  if (!can(ctx.role, "finance.read")) return [];
   return scoped(ctx).list<Expense>("expenses", { order: "incurred_on DESC" });
 }
 
@@ -529,6 +532,8 @@ export function ensureCustomerForEnquiry(ctx: Ctx, enquiryId: string): Result<{ 
 }
 
 export function listQuotes(ctx: Ctx): Quote[] {
+  // Money is withheld on the server for anyone without finance access (site team, My work), whatever calls this.
+  if (!can(ctx.role, "finance.read")) return [];
   return scoped(ctx).list<Quote>("quotes", { order: "created_at DESC" });
 }
 

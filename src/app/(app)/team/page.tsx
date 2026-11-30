@@ -9,7 +9,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { HolidaysView, PersonLeave } from "@/components/team/leave";
 import { FreshInvite, InviteSomeone, InviteStatusLine, type SentInvite } from "@/components/team/invite";
-import { Archive, CalendarDays, CalendarOff, CalendarPlus, Link2, Mail, Pencil, Phone, RefreshCw, Search, Send, ShieldOff, UserPlus, Users } from "lucide-react";
+import { Archive, CalendarDays, CalendarOff, CalendarPlus, KeyRound, Link2, Mail, Pencil, Phone, RefreshCw, Search, Send, ShieldOff, Trash2, UserPlus, Users } from "lucide-react";
+import { ACCESS_NAME, AccessChoice, type AccessLevel } from "@/components/team/access-choice";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import { addDays, formatDayShort, formatTimeRange, relativeDay, weekStart } from "@/lib/dates";
@@ -335,11 +336,14 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
   const p = data.people.find((x) => x.id === personId);
   const [link, setLink] = React.useState<SentInvite | null>(null);
   const [busy, setBusy] = React.useState(false);
-  const [confirm, setConfirm] = React.useState<"revoke" | "archive" | null>(null);
+  const [confirm, setConfirm] = React.useState<"revoke" | "archive" | "delete" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [inviteRole, setInviteRole] = React.useState<"worker" | "office">("worker");
+  const [inviteRole, setInviteRole] = React.useState<AccessLevel>("worker");
+  const [changing, setChanging] = React.useState(false);
+  const [newRole, setNewRole] = React.useState<AccessLevel>("worker");
   React.useEffect(() => {
     setInviteRole("worker");
+    setChanging(false);
     setLink(null);
     setConfirm(null);
     setError(null);
@@ -453,30 +457,42 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
                   ? "Owner: full access, including Settings and connected accounts."
                   : a.state === "accepted" && admin === "office"
                     ? "Admin: Diary, Jobs, Team, Enquiries, Customers, Materials, Merchants, Tasks and Money. Can schedule work and invite staff. Can't change Settings or connected accounts."
+                    : a.state === "accepted" && admin === "staff"
+                      ? "Site team: only the jobs they're booked on, with site details, drawings, photos and updates. They can add tasks and materials on those jobs. No money, customers list or wider schedule."
                     : a.state === "accepted"
                       ? "They sign in to My work: only the jobs they're booked on, the site details and their tasks. No prices, customers list or the wider schedule."
-                      : a.state === "pending" && a.role === "office"
-                        ? "Admin invite sent. Once accepted they'll see the whole business, except Settings and connected accounts."
+                      : a.state === "pending"
+                        ? `${ACCESS_NAME[a.role ?? "worker"]} invite sent. They get that access when they accept.`
                         : "Invite them to see their own bookings, site addresses and instructions on their phone. They can be booked without it."}
               </p>
-              {isOwner && !p.archivedAt && a.state !== "accepted" && !link ? (
-                <fieldset className="mt-3">
-                  <legend className="text-[14.5px] font-semibold">Access when they accept</legend>
-                  <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
-                    {([
-                      ["worker", "My work only", "Their own bookings, site details and tasks"],
-                      ["office", "Admin", "The whole business, except Settings"],
-                    ] as const).map(([value, label, hint]) => (
-                      <label key={value} className={cn("flex cursor-pointer items-start gap-2.5 rounded-xl px-3 py-2.5 ring-1", inviteRole === value ? "bg-selected ring-accent/40" : "ring-line hover:bg-surface-2")}>
-                        <input type="radio" name="invite-role" value={value} checked={inviteRole === value} onChange={() => setInviteRole(value)} className="mt-1 accent-[var(--color-accent)]" />
-                        <span>
-                          <span className="block text-[15px] font-medium">{label}</span>
-                          <span className="block text-[14px] text-muted-foreground">{hint}</span>
-                        </span>
-                      </label>
-                    ))}
+              {!p.archivedAt && a.state !== "accepted" && a.state !== "pending" && !link ? (
+                <div className="mt-3">
+                  <AccessChoice value={inviteRole} onChange={setInviteRole} isOwner={isOwner} name="invite-role" legend="Access when they accept" />
+                </div>
+              ) : null}
+              {changing ? (
+                <div className="mt-3 rounded-xl bg-surface-2 p-3">
+                  <AccessChoice value={newRole} onChange={setNewRole} isOwner={isOwner} name="change-role" legend={a.state === "pending" ? "Access their invite gives" : `Change ${p.name.split(" ")[0]}'s access`} />
+                  <div className="mt-3 flex gap-2">
+                    <Button
+                      size="sm"
+                      disabled={busy || newRole === (a.role ?? "worker")}
+                      onClick={async () => {
+                        setBusy(true);
+                        const r = await actions.run("setAccess", { personId: p.id, role: newRole });
+                        setBusy(false);
+                        if (!r.ok) return setError(r.errors._ || "Couldn't change their access");
+                        setChanging(false);
+                        toast(`${p.name} now has ${ACCESS_NAME[newRole]} access`, "success");
+                      }}
+                    >
+                      Save
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setChanging(false)}>
+                      Cancel
+                    </Button>
                   </div>
-                </fieldset>
+                </div>
               ) : null}
               {error ? (
                 <p role="alert" className="mt-2 text-[15px] text-danger-fg">
@@ -507,6 +523,11 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
                     }}
                   >
                     Cancel invite
+                  </Button>
+                ) : null}
+                {(a.state === "accepted" || a.state === "pending") && !changing && !p.archivedAt && p.userId !== data.user.id && (isOwner || (a.role !== "owner" && a.role !== "office")) ? (
+                  <Button size="sm" variant="secondary" onClick={() => { setNewRole((a.role as AccessLevel) ?? "worker"); setChanging(true); setError(null); }}>
+                    <KeyRound /> Change access
                   </Button>
                 ) : null}
                 {a.state === "accepted" && confirm !== "revoke" && p.userId !== data.user.id && (admin !== "owner" || isOwner) && (admin !== "office" || isOwner) ? (
@@ -551,7 +572,26 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
                   <Archive /> Archive
                 </Button>
               ) : null}
+              {a.deletable && p.userId !== data.user.id && (isOwner || (a.role !== "owner" && a.role !== "office")) && confirm !== "delete" ? (
+                <Button size="sm" variant="ghost" className="text-danger-fg" onClick={() => setConfirm("delete")}>
+                  <Trash2 /> Delete permanently
+                </Button>
+              ) : null}
             </div>
+          ) : null}
+          {confirm === "delete" ? (
+            <ConfirmBox
+              text={`Delete ${p.name} permanently? Their Team record, invites and login access are removed${p.email ? `, and ${p.email} can be invited again` : ""}. This can't be undone. (Only possible because they have no bookings, time off, tasks or updates.)`}
+              action="Delete permanently"
+              onCancel={() => setConfirm(null)}
+              onConfirm={async () => {
+                const r = await actions.run("deletePerson", { personId: p.id });
+                setConfirm(null);
+                if (!r.ok) return toast(r.errors._ || "Couldn't delete", "error");
+                toast(`${p.name} deleted`, "success");
+                onClose();
+              }}
+            />
           ) : null}
           {confirm === "archive" ? (
             <ConfirmBox

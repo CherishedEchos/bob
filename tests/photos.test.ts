@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ctxFor, freshDb, N93_OWNER, N93_STAFF, RDG_OWNER } from "./helpers";
+import { ctxFor, freshDb, N93_OFFICE, N93_OWNER, N93_STAFF, RDG_OWNER } from "./helpers";
 import * as R from "@/server/services/records";
 import { addPhoto, deletePhoto, getPhotoImage, listPhotos } from "@/server/services/photos";
 import { eraseCustomer } from "@/server/services/privacy";
@@ -11,8 +11,8 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwA
 const pic = (relatedType: "job" | "enquiry", relatedId: string, extra = {}) => ({ relatedType, relatedId, mimeType: "image/png", dataBase64: PNG, width: 1, height: 1, ...extra });
 
 describe("Site photos", () => {
-  it("lets the site team file a photo to a job and only metadata appears in lists", () => {
-    const staff = ctxFor(N93_STAFF);
+  it("lets the office file a photo to a job and only metadata appears in lists", () => {
+    const staff = ctxFor(N93_OFFICE);
     const job = R.listJobs(staff)[0];
     const r = addPhoto(staff, pic("job", job.id, { caption: "Worktop joint" }));
     expect(r.ok).toBe(true);

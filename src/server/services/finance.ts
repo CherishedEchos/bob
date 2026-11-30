@@ -6,11 +6,14 @@ import { gbp, uid, todayKey } from "@/lib/utils";
 import { scoped, tx } from "@/server/db";
 import { denied, fail, ok, type Ctx, type Result } from "@/server/context";
 import { audit, getCustomer, getJob } from "./records";
+import { can } from "@/lib/auth/permissions";
 
 const now = () => new Date().toISOString();
 
 
 export function listInvoices(ctx: Ctx): Invoice[] {
+  // Money is withheld on the server for anyone without finance access (site team, My work), whatever calls this.
+  if (!can(ctx.role, "finance.read")) return [];
   return scoped(ctx).list<Invoice>("invoices", { order: "created_at DESC" });
 }
 
@@ -19,6 +22,8 @@ export function getInvoice(ctx: Ctx, id: string): Invoice | undefined {
 }
 
 export function listPayments(ctx: Ctx): Payment[] {
+  // Money is withheld on the server for anyone without finance access (site team, My work), whatever calls this.
+  if (!can(ctx.role, "finance.read")) return [];
   return scoped(ctx).list<Payment>("payments", { order: "received_at DESC" });
 }
 

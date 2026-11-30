@@ -98,9 +98,9 @@ const P2 = `<section class="page">
       ${card('Invite your team', `${steps([
         'Go to <b>Team</b> and tap <b>Invite someone</b>.',
         'Add their name and email, and choose <b>Employee</b> or <b>Subcontractor</b>.',
-        'Choose <b>My work only</b> (their own jobs) or <b>Admin</b> (the whole business, except Settings).',
+        'Choose what they see: <b>My work only</b> or <b>Site team</b> (just their own jobs), <b>Admin</b> (everything except Settings) or <b>Owner</b>.',
         'Tap <b>Send invite</b>. Bob emails them a secure link.',
-      ])}<p class="small">Email not arrived? Tap <b>Resend invite</b>; the old link stops working. You can remove someone's access at any time.</p>`, I.team)}
+      ])}<p class="small">Email not arrived? Tap <b>Resend invite</b>; the old link stops working. Tap someone in <b>Team</b> to change their access, remove it, or archive them.</p>`, I.team)}
     </div>
   </div>
   ${foot(2)}

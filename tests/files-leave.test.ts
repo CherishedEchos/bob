@@ -70,8 +70,8 @@ describe("Files & photos", () => {
     expect(revB.groupId).toBe(revA.groupId);
     const group = F.listFiles(owner).filter((f) => f.groupId === revA.groupId).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || (b.revision ?? "").localeCompare(a.revision ?? ""));
     expect(group.map((f) => f.revision)).toEqual(["Rev B", "Rev A"]);
-    // The site team can add a revision too (invited workers cannot — see below).
-    expect(F.uploadFile(ctxFor(N93_STAFF), { jobId: revA.jobId, category: "drawing", filename: "x.pdf", data: PDF, replacesId: revA.id })).toMatchObject({ ok: true });
+    // The site team only reaches jobs they're booked on: a job they aren't on is refused.
+    expect(F.uploadFile(ctxFor(N93_STAFF), { jobId: revA.jobId, category: "drawing", filename: "x.pdf", data: PDF, replacesId: revA.id })).toMatchObject({ ok: false });
   });
 
   it("an assigned worker can upload a photo and see shared files only for jobs they're booked on", () => {
