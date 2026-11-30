@@ -39,5 +39,5 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   // Public: sign-in, password reset, invite acceptance, static assets, the website enquiry form (/f/…), its example site and its submit API.
-  matcher: ["/((?!_next/static|_next/image|brand/|icons/|manifest.webmanifest|favicon.ico|icon.png|apple-icon.png|login|api/auth/login|forgot-password|reset-password/|api/auth/forgot|api/auth/reset|invite/|api/invite/|api/calendar/|f/|example-site/|api/public/).*)"],
+  matcher: ["/((?!_next/static|_next/image|brand/|icons/|manifest.webmanifest|favicon.ico|icon.png|apple-icon.png|login|api/auth/login|forgot-password|reset-password/|api/auth/forgot|api/auth/reset|invite/|api/invite/|support|api/support/|api/calendar/|f/|example-site/|api/public/).*)"],
 };

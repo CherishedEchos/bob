@@ -4,6 +4,7 @@ import type { AppUser, OrgConfig, Role } from "@/lib/types";
 import { getDb } from "@/server/db";
 import { HttpError, type Ctx } from "@/server/context";
 import { randomToken, sha256, verifyPassword } from "./password";
+import { isPlatformAdminEmail } from "./platform";
 
 /**
  * Local session auth (used when Supabase is not configured).
@@ -55,7 +56,30 @@ function recordFailure(key: string) {
     .run(key, new Date().toISOString());
 }
 
-export type LoginResult = { ok: true; token: string; expires: Date } | { ok: false; error: string; status: number };
+export type LoginResult = { ok: true; token: string; expires: Date; platform?: boolean } | { ok: false; error: string; status: number };
+
+/** Cookie for a Cresaro platform administrator signed in without a workspace (they pick one on /support). */
+export const PLATFORM_COOKIE = "bob_platform";
+const PLATFORM_HOURS = 12;
+
+export function createPlatformSession(userId: string): { ok: true; token: string; expires: Date } {
+  const token = randomToken();
+  const expires = new Date(Date.now() + PLATFORM_HOURS * 3_600_000);
+  getDb().prepare("INSERT INTO platform_sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)").run(sha256(token), userId, new Date().toISOString(), expires.toISOString());
+  return { ok: true, token, expires };
+}
+
+/** The platform administrator behind a platform cookie (re-checked against BOB_PLATFORM_ADMINS). */
+export function platformUserFromToken(token: string | undefined): { id: string; name: string; email: string } | null {
+  if (!token) return null;
+  const row = getDb().prepare("SELECT u.id, u.name, u.email, p.expires_at FROM platform_sessions p JOIN users u ON u.id = p.user_id WHERE p.token_hash = ?").get(sha256(token)) as { id: string; name: string; email: string; expires_at: string } | undefined;
+  if (!row || new Date(row.expires_at).getTime() < Date.now() || !isPlatformAdminEmail(row.email)) return null;
+  return { id: row.id, name: row.name, email: row.email };
+}
+
+export function destroyPlatformSession(token: string) {
+  getDb().prepare("DELETE FROM platform_sessions WHERE token_hash = ?").run(sha256(token));
+}
 
 export function authenticate(email: string, password: string, orgId?: string): LoginResult {
   const key = `email:${email.trim().toLowerCase()}`;
@@ -72,7 +96,11 @@ export function authenticate(email: string, password: string, orgId?: string): L
   const memberships = membershipsFor(user.id);
   // A real business comes before any sample workspace the same login can see.
   const chosen = orgId ? memberships.find((m) => m.orgId === orgId) : (memberships.find((m) => !m.org.isDemo) ?? memberships[0]);
-  if (!chosen) return { ok: false, error: "This account isn't a member of any business yet.", status: 403 };
+  if (!chosen) {
+    // Cresaro staff needn't belong to any business: they choose a workspace on /support.
+    if (isPlatformAdminEmail(email)) return { ...createPlatformSession(user.id), platform: true };
+    return { ok: false, error: "This account isn't a member of any business yet.", status: 403 };
+  }
   return createSession(user.id, chosen.orgId);
 }
 
@@ -93,13 +121,23 @@ export function destroySession(token: string) {
 export function contextFromToken(token: string | undefined, via: Ctx["via"] = "dashboard"): Ctx | null {
   if (!token) return null;
   const db = getDb();
-  const s = db.prepare("SELECT user_id, org_id, expires_at FROM sessions WHERE token_hash = ?").get(sha256(token)) as
-    | { user_id: string; org_id: string; expires_at: string }
+  const s = db.prepare("SELECT user_id, org_id, expires_at, support_log_id FROM sessions WHERE token_hash = ?").get(sha256(token)) as
+    | { user_id: string; org_id: string; expires_at: string; support_log_id: string | null }
     | undefined;
   if (!s) return null;
   if (new Date(s.expires_at).getTime() < Date.now()) {
     db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha256(token));
     return null;
+  }
+  // Cresaro support access: not a member. Re-checked on every request — the
+  // person must still be listed in BOB_PLATFORM_ADMINS.
+  if (s.support_log_id) {
+    const u = db.prepare("SELECT u.name, u.email, o.config FROM users u, orgs o WHERE u.id = ? AND o.id = ?").get(s.user_id, s.org_id) as { name: string; email: string; config: string } | undefined;
+    if (!u || !isPlatformAdminEmail(u.email)) {
+      db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha256(token));
+      return null;
+    }
+    return { orgId: s.org_id, userId: s.user_id, userName: `${u.name} (Cresaro support)`, role: "owner", org: JSON.parse(u.config), via, support: true };
   }
   // Membership is re-checked on every request: removing a user from an
   // organisation takes effect immediately.

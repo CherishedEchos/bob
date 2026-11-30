@@ -91,6 +91,14 @@ export function provisionWorkspaces(db: DatabaseSync, file = process.env.BOB_WOR
     }
     const users: WorkspaceUser[] = [...(w.users ?? [])];
     if (w.ownerEmail && !users.some((u) => (u.email ?? "").toLowerCase() === w.ownerEmail!.toLowerCase())) users.unshift({ name: w.ownerEmail.split("@")[0], email: w.ownerEmail, role: "owner", noTeamRecord: true });
+    // Cresaro platform administrators never become team members: they use
+    // support access (/support), so they stay off the team, diary and lists.
+    const admins = (process.env.BOB_PLATFORM_ADMINS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+    for (const u of users.filter((x) => x?.email && admins.includes(x.email.trim().toLowerCase()))) {
+      console.log(`[bob] ${w.name}: ${u.name} is a Cresaro platform administrator, so no team login is created; use Cresaro support access instead. (You can remove them from BOB_WORKSPACES_FILE.)`);
+    }
+    const isAdmin = (x: WorkspaceUser) => !!x?.email && admins.includes(x.email.trim().toLowerCase());
+    users.splice(0, users.length, ...users.filter((x) => !isAdmin(x)));
     const bad = users.find((u) => !u?.name?.trim() || (u.role !== "owner" && u.role !== "office") || (u.email && !EMAIL.test(u.email)));
     if (bad) {
       console.error(`[bob] Skipped workspace "${w.slug}": each user needs a name, role "owner" or "office", and a valid email (or leave email out until you have it).`);
