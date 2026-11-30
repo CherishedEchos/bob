@@ -179,23 +179,34 @@ describe("Cross-organisation access", () => {
 describe("Unauthorised actions", () => {
   it("site staff can't see money or create invoices", async () => {
     const staff = ctxFor(N93_STAFF);
-    const snap = buildSnapshot(staff);
-    expect(snap.invoices).toEqual([]);
-    expect(snap.payments).toEqual([]);
-    expect(snap.jobs.every((j) => j.quotedValue === 0)).toBe(true);
-    let c = await new Chat(staff).say("who's not paid me?");
-    expect(c.text).toMatch(/doesn't have access to money/);
-    c = await new Chat(staff).say("invoice Mark Smith £100 no VAT 7 days");
-    expect(c.text).toMatch(/doesn't have access to invoices/);
+    // No company snapshot (money, customers, enquiries) and no Ask Bob at all.
+    expect(() => buildSnapshot(staff)).toThrow(/Open My work/);
+    await expect(new Chat(staff).say("who's not paid me?")).rejects.toThrow(/isn't available on your account/);
+    await expect(new Chat(staff).say("invoice Mark Smith £100 no VAT 7 days")).rejects.toThrow(/isn't available on your account/);
+    expect(F.listInvoices(staff)).toEqual([]);
     expect(F.listInvoices(ctxFor(N93_OWNER)).some((i) => i.total === 100)).toBe(false);
     const out = await requestAction(staff, "record_payment", { jobId: "n93_job_loft_eg", amount: 5600, type: "deposit", method: "bank_transfer", receivedAt: todayKey() }, { origin: "bob" });
     expect(out.kind).toBe("forbidden");
   });
 
-  it("staff can still set reminders and log costs", async () => {
+  it("the site team adds tasks and materials, but only on jobs they're booked on", async () => {
+    const T = await import("@/server/services/team");
     const staff = ctxFor(RDG_STAFF);
-    const c = await new Chat(staff).say("remind me to collect the skip key tomorrow");
-    expect(c.action?.status).toBe("executed");
+    const work = T.myWork(staff);
+    if (!work.ok) throw new Error(work.error);
+    const jobId = work.value.bookings[0]?.job.id;
+    expect(jobId).toBeTruthy();
+    expect(work.value.canContribute).toBe(true);
+    const t = T.addMyTask(staff, { jobId, title: "Collect the skip key", dueDate: todayKey() });
+    expect(t).toMatchObject({ ok: true });
+    if (t.ok) expect(T.updateMyTask(staff, t.value.id, { title: "Collect the skip key from site" })).toMatchObject({ ok: true });
+    expect(T.addMyMaterial(staff, { jobId, item: "18mm MDF", quantity: "10", unit: "sheets" })).toMatchObject({ ok: true, value: { status: "to_order" } });
+    // A job they aren't booked on: refused on the server.
+    const other = (await import("@/server/services/records")).listJobs(ctxFor(RDG_OWNER)).find((j) => !T.workerJobIds(staff).has(j.id))!;
+    expect(T.addMyTask(staff, { jobId: other.id, title: "Sneaky" })).toMatchObject({ ok: false, code: "not_found" });
+    expect(T.addMyMaterial(staff, { jobId: other.id, item: "Sneaky" })).toMatchObject({ ok: false, code: "not_found" });
+    // My work only can't do either.
+    expect(T.addMyTask(ctxFor("dan@price-plastering.example"), { jobId, title: "x" })).toMatchObject({ ok: false, code: "forbidden" });
   });
 
   it("an office user can't approve settings-level actions and staff can't approve a pending payment", async () => {

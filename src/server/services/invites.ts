@@ -18,7 +18,7 @@ import { getDb, scoped } from "@/server/db";
 import { denied, fail, ok, type Ctx, type Result } from "@/server/context";
 import { inviteEmail, sendSystemEmail, type MailStatus } from "@/server/mail";
 import { audit } from "./records";
-import { createInvite, createPerson, updatePerson, type InviteRole } from "./team";
+import { createInvite, createPerson, isInviteRole, updatePerson, type InviteRole } from "./team";
 
 export interface SentInvite {
   personId: string;
@@ -40,7 +40,7 @@ export async function sendInvite(ctx: Ctx, args: { personId: string; email?: str
   const person = scoped(ctx).get<Person>("people", args.personId)!;
   const existingAccount = !!getDb().prepare("SELECT 1 FROM users WHERE email = ?").get(inv.email);
   const url = `${args.origin.replace(/\/$/, "")}${inv.path}`;
-  const msg = inviteEmail({ businessName: ctx.org.name, inviterName: ctx.userName, personName: person.name, url, expiresAt: inv.expiresAt, existingAccount, myWorkOnly: inv.role === "worker" });
+  const msg = inviteEmail({ businessName: ctx.org.name, inviterName: ctx.userName, personName: person.name, url, expiresAt: inv.expiresAt, existingAccount, myWorkOnly: inv.role === "worker", access: inv.role });
   const sent = await sendSystemEmail({ orgId: ctx.orgId, sample: ctx.org.dataMode === "sample", kind: "invite", refId: inv.inviteId, to: inv.email, subject: msg.subject, text: msg.text, html: msg.html, storedText: msg.storedText, createdBy: ctx.userName });
   audit(
     ctx,
@@ -61,7 +61,7 @@ export async function inviteSomeone(ctx: Ctx, raw: { personId?: unknown; name?: 
   if (no) return no;
   const email = typeof raw.email === "string" ? raw.email.trim().toLowerCase() : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("invalid", "Enter their email address.", { email: "Enter a valid email" });
-  const role: InviteRole = raw.role === "office" ? "office" : "worker";
+  const role: InviteRole = isInviteRole(raw.role) ? raw.role : "worker";
   const db = scoped(ctx);
   const people = db.list<Person>("people");
   const sameEmail = people.find((p) => (p.email ?? "").toLowerCase() === email);
@@ -104,5 +104,5 @@ export async function resendInvite(ctx: Ctx, args: { personId: string; origin: s
   if (no) return no;
   const last = getDb().prepare("SELECT email, role FROM invites WHERE org_id = ? AND person_id = ? ORDER BY created_at DESC LIMIT 1").get(ctx.orgId, args.personId) as { email: string; role: string } | undefined;
   if (!last) return fail("not_found", "There's no invite to resend. Use Invite to Bob.");
-  return sendInvite(ctx, { personId: args.personId, email: last.email, role: last.role === "office" ? "office" : "worker", origin: args.origin });
+  return sendInvite(ctx, { personId: args.personId, email: last.email, role: isInviteRole(last.role) ? last.role : "worker", origin: args.origin });
 }

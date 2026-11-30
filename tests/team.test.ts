@@ -333,11 +333,9 @@ describe("Ask Bob: schedule and ordering questions", () => {
     await c.say("Who haven't I replied to?");
     expect(c.text).not.toMatch(/booked/);
   });
-  it("site team can ask, workers can't reach Bob's data", async () => {
+  it("the site team can't reach Ask Bob (it sees company data); they use My work", async () => {
     const { Chat } = await import("./helpers");
-    const staff = new Chat(ctxFor(N93_STAFF));
-    await staff.say("Who's working tomorrow?");
-    expect(staff.text).not.toMatch(/can't see/);
+    await expect(new Chat(ctxFor(N93_STAFF)).say("Who's working tomorrow?")).rejects.toThrow(/isn't available on your account/);
   });
 });
 

@@ -93,15 +93,13 @@ describe("Calendar feeds", () => {
 });
 
 describe("Merchants", () => {
-  it("restricted fields reach owners only; site team sees contact details; workers nothing", () => {
+  it("restricted fields reach owners only; the site team and workers see no merchants list", () => {
     const owner = buildSnapshot(ctxFor(N93_OWNER));
     const ct = owner.merchants.find((m) => m.name === "Crawley Timber Supplies")!;
     expect(ct.accountRef).toBe("N93-4471");
     expect(ct.passwordManagerUrl).toMatch(/^https:/);
-    const staff = buildSnapshot(ctxFor(N93_STAFF)).merchants.find((m) => m.name === "Crawley Timber Supplies")!;
-    expect(staff.phone).toBeTruthy();
-    expect(staff).not.toHaveProperty("accountRef");
-    expect(staff).not.toHaveProperty("passwordManagerUrl");
+    expect(M.listMerchants(ctxFor(N93_STAFF))).toEqual([]);
+    expect(JSON.stringify(T.myWork(ctxFor(N93_STAFF)))).not.toMatch(/N93-4471|vault\.example|merchantId/);
     expect(M.listMerchants(ctxFor(SAM))).toEqual([]);
     expect(JSON.stringify(T.myWork(ctxFor(SAM)))).not.toMatch(/N93-4471|vault\.example|merchantId/);
     expect(M.saveMerchant(ctxFor(N93_STAFF), undefined, { name: "X Ltd" })).toMatchObject({ ok: false, code: "forbidden" });

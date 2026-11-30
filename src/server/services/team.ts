@@ -21,6 +21,7 @@ import { getDb, scoped, tx } from "@/server/db";
 import { denied, fail, ok, type Ctx, type Result } from "@/server/context";
 import { hashPassword, randomToken, sha256, verifyPassword } from "@/server/auth/password";
 import { createSession } from "@/server/auth/session";
+import { isPlatformAdminUser } from "@/server/auth/platform";
 import { latestDeliveries } from "@/server/mail";
 import { audit, getCustomer, getJob, listJobs } from "./records";
 import { ABSENCE_LABEL, absenceClashes, absenceWhen } from "./absences";
@@ -127,6 +128,152 @@ function revokeAccessInner(ctx: Ctx, p: Person, ownerChecked = false) {
   }
 }
 
+/**
+ * Change someone's access without re-inviting them: My work only, Site team,
+ * Admin or Owner. Takes effect on their next click (the role is re-read on
+ * every request). For a pending invite, changes what the invite will grant.
+ * Safeguards: only an owner grants or removes Admin/Owner; nobody changes their
+ * own access; the last owner can't be changed.
+ */
+export function setAccess(ctx: Ctx, personId: string, roleInput: unknown): Result<{ role: InviteRole }> {
+  const no = denied(ctx, "team.manage");
+  if (no) return no;
+  if (!isInviteRole(roleInput)) return fail("invalid", "Choose My work only, Site team, Admin or Owner.");
+  const role = roleInput;
+  const p = scoped(ctx).get<Person>("people", personId);
+  if (!p) return fail("not_found", "Person not found");
+  if (p.archivedAt) return fail("invalid", "Restore this person first.");
+  const db = getDb();
+  if (p.userId) {
+    const current = memberRole(ctx.orgId, p.userId);
+    if (!current) return fail("not_found", `${p.name} doesn't have access at the moment. Invite them instead.`);
+    if (p.userId === ctx.userId) return fail("forbidden", "You can't change your own access. Ask another owner.");
+    if ((ownerOnly(role) || ownerOnly(current)) && ctx.role !== "owner") return fail("forbidden", "Only an owner can give or take away admin or owner access.");
+    if (current === role) return ok({ role });
+    if (current === "owner" && ownerCount(ctx.orgId) < 2) return fail("forbidden", "The business must always have at least one owner.");
+    tx(() => {
+      db.prepare("UPDATE memberships SET role = ? WHERE org_id = ? AND user_id = ?").run(role, ctx.orgId, p.userId!);
+      audit(ctx, "team.access_changed", `${p.name}'s access changed from ${ACCESS_WORD[current as InviteRole] ?? current} to ${ACCESS_WORD[role]}`, "person", p.id);
+    });
+    return ok({ role });
+  }
+  const pending = db.prepare("SELECT * FROM invites WHERE org_id = ? AND person_id = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1").get(ctx.orgId, p.id, now()) as InviteRow | undefined;
+  if (!pending) return fail("not_found", `${p.name} hasn't been invited yet. Use Invite to Bob.`);
+  if ((ownerOnly(role) || ownerOnly(pending.role)) && ctx.role !== "owner") return fail("forbidden", "Only an owner can give or take away admin or owner access.");
+  tx(() => {
+    db.prepare("UPDATE invites SET role = ? WHERE id = ?").run(role, pending.id);
+    audit(ctx, "team.invite_access_changed", `${p.name}'s invite now gives ${ACCESS_WORD[role]} access`, "person", p.id);
+  });
+  return ok({ role });
+}
+
+/**
+ * Permanently delete someone added by mistake or never used: their Team
+ * record, invites and login access here. Refused if they have any history
+ * (archive them instead, so job records stay). Their email can then be invited
+ * again. If their login belongs to no other business, the login itself is
+ * deleted too.
+ */
+export function deletePerson(ctx: Ctx, personId: string): Result<{ loginDeleted: boolean }> {
+  const no = denied(ctx, "team.manage");
+  if (no) return no;
+  const p = scoped(ctx).get<Person>("people", personId);
+  if (!p) return fail("not_found", "Person not found");
+  const role = p.userId ? memberRole(ctx.orgId, p.userId) : undefined;
+  if (p.userId && p.userId === ctx.userId) return fail("forbidden", "You can't delete yourself.");
+  if (ownerOnly(role) && ctx.role !== "owner") return fail("forbidden", "Only an owner can delete an admin or an owner.");
+  if (role === "owner" && ownerCount(ctx.orgId) < 2) return fail("forbidden", "The business must always have at least one owner.");
+  if (personHasHistory(ctx, p)) return fail("conflict", `${p.name} has history in Bob (bookings, time off, tasks or updates). Archive them instead, so those records stay.`);
+  const db = getDb();
+  let loginDeleted = false;
+  tx(() => {
+    db.prepare("DELETE FROM invites WHERE org_id = ? AND person_id = ?").run(ctx.orgId, p.id);
+    if (p.userId) {
+      db.prepare("DELETE FROM memberships WHERE org_id = ? AND user_id = ?").run(ctx.orgId, p.userId);
+      db.prepare("DELETE FROM sessions WHERE org_id = ? AND user_id = ?").run(ctx.orgId, p.userId);
+      db.prepare("UPDATE calendar_feeds SET revoked_at = ? WHERE org_id = ? AND user_id = ? AND revoked_at IS NULL").run(now(), ctx.orgId, p.userId);
+    }
+    db.prepare("DELETE FROM people WHERE org_id = ? AND id = ?").run(ctx.orgId, p.id);
+    if (p.userId) {
+      const elsewhere = db.prepare("SELECT 1 FROM memberships WHERE user_id = ? LIMIT 1").get(p.userId);
+      if (!elsewhere && !isPlatformAdminUser(p.userId)) {
+        const u = db.prepare("SELECT email FROM users WHERE id = ?").get(p.userId) as { email: string } | undefined;
+        db.prepare("DELETE FROM users WHERE id = ?").run(p.userId);
+        if (u) db.prepare("DELETE FROM login_attempts WHERE key = ?").run(`email:${u.email}`);
+        loginDeleted = true;
+      }
+    }
+    audit(ctx, "team.person_deleted", `${p.name} deleted (no history)${p.email ? `; ${p.email} can be invited again` : ""}`, "person", p.id);
+  });
+  return ok({ loginDeleted });
+}
+
+/* ------------------------------ Site team (My work) ------------------------------ */
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** Site team: add a task for themselves on a job they're booked on. */
+export function addMyTask(ctx: Ctx, input: { title?: unknown; dueDate?: unknown; jobId?: unknown }): Result<Task> {
+  const no = denied(ctx, "site.contribute");
+  if (no) return no;
+  const person = myPerson(ctx);
+  const jobId = str(input.jobId, 80);
+  if (!person || !workerJobIds(ctx).has(jobId)) return fail("not_found", "Job not found");
+  const title = str(input.title, 200);
+  if (title.length < 2) return fail("invalid", "Say what needs doing.", { title: "Say what needs doing" });
+  const dueDate = typeof input.dueDate === "string" && DATE.test(input.dueDate) ? input.dueDate : todayKey();
+  const job = getJob(ctx, jobId)!;
+  const task: Task = { id: uid("task"), title, dueDate, done: false, customerId: job.customerId, relatedType: "job", relatedId: jobId, assignedPersonId: person.id, createdAt: now(), createdBy: ctx.userName };
+  tx(() => {
+    scoped(ctx).insert("tasks", task);
+    audit(ctx, "task.created", `${person.name} added a task on ${job.title}: ${title}`, "task", task.id);
+  });
+  return ok(task);
+}
+
+/** Site team: change the wording or date of a task that's theirs. */
+export function updateMyTask(ctx: Ctx, taskId: string, input: { title?: unknown; dueDate?: unknown }): Result<Task> {
+  const no = denied(ctx, "site.contribute");
+  if (no) return no;
+  const person = myPerson(ctx);
+  const t = scoped(ctx).get<Task>("tasks", taskId);
+  if (!person || !t || t.assignedPersonId !== person.id) return fail("not_found", "Task not found");
+  const title = input.title === undefined ? t.title : str(input.title, 200);
+  if (title.length < 2) return fail("invalid", "Say what needs doing.", { title: "Say what needs doing" });
+  const dueDate = typeof input.dueDate === "string" && DATE.test(input.dueDate) ? input.dueDate : t.dueDate;
+  const out = tx(() => {
+    const row = scoped(ctx).update<Task>("tasks", taskId, { title, dueDate })!;
+    audit(ctx, "task.updated", `${person.name} updated a task: ${title}`, "task", taskId);
+    return row;
+  });
+  return ok(out);
+}
+
+/** Site team: add a material requirement to a job they're booked on (to order; no prices or supplier accounts). */
+export function addMyMaterial(ctx: Ctx, input: { jobId?: unknown; item?: unknown; quantity?: unknown; unit?: unknown; neededBy?: unknown; notes?: unknown }): Result<Material> {
+  const no = denied(ctx, "site.contribute");
+  if (no) return no;
+  const person = myPerson(ctx);
+  const jobId = str(input.jobId, 80);
+  if (!person || !workerJobIds(ctx).has(jobId)) return fail("not_found", "Job not found");
+  const item = str(input.item, 120);
+  const quantity = str(input.quantity, 30) || "1";
+  if (item.length < 2) return fail("invalid", "What's needed?", { item: "What's needed?" });
+  const job = getJob(ctx, jobId)!;
+  const row: Material = {
+    id: uid("mat"), jobId, item, quantity, unit: str(input.unit, 20) || undefined,
+    neededBy: typeof input.neededBy === "string" && DATE.test(input.neededBy) ? input.neededBy : undefined,
+    notes: str(input.notes, 300) ? `${str(input.notes, 300)} (added by ${person.name})` : `Added by ${person.name}`,
+    status: "to_order", createdAt: now(), updatedAt: now(),
+  };
+  tx(() => {
+    scoped(ctx).insert("materials", row);
+    audit(ctx, "materials.added", `${person.name} added ${quantity}${row.unit ? ` ${row.unit}` : ""} × ${item} for ${job.title} (to order)`, "job", jobId);
+  });
+  return ok(row);
+}
+
 /* --------------------------------- Invites --------------------------------- */
 
 interface InviteRow {
@@ -148,8 +295,35 @@ function memberRole(orgId: string, userId: string): Role | undefined {
   return (getDb().prepare("SELECT role FROM memberships WHERE org_id = ? AND user_id = ?").get(orgId, userId) as { role: Role } | undefined)?.role;
 }
 
-/** Roles an invite can grant. Owner invites only come from provisioning. */
-export type InviteRole = "worker" | "office";
+/**
+ * Roles an invite (or Change access) can grant: My work only, Site team, Admin,
+ * Owner. Only an owner can grant or remove Admin or Owner.
+ */
+export type InviteRole = "worker" | "staff" | "office" | "owner";
+export const INVITE_ROLES: readonly InviteRole[] = ["worker", "staff", "office", "owner"];
+export const isInviteRole = (r: unknown): r is InviteRole => typeof r === "string" && (INVITE_ROLES as readonly string[]).includes(r);
+const ACCESS_WORD: Record<InviteRole, string> = { worker: "My work only", staff: "Site team", office: "Admin", owner: "Owner" };
+const ownerOnly = (r: string | undefined) => r === "owner" || r === "office";
+const ownerCount = (orgId: string) => Number((getDb().prepare("SELECT COUNT(*) AS n FROM memberships WHERE org_id = ? AND role = 'owner'").get(orgId) as { n: number }).n);
+
+/**
+ * Has this person any history worth keeping (bookings, time off, tasks, bills,
+ * files or updates)? If so they can only be archived, never deleted.
+ */
+function personHasHistory(ctx: Ctx, p: Person): boolean {
+  const db = getDb();
+  const one = (sql: string, ...params: (string | null)[]) => !!db.prepare(sql).get(...params);
+  if (one("SELECT 1 FROM bookings WHERE org_id = ? AND person_ids LIKE ? LIMIT 1", ctx.orgId, `%"${p.id}"%`)) return true;
+  if (one("SELECT 1 FROM absences WHERE org_id = ? AND person_id = ? LIMIT 1", ctx.orgId, p.id)) return true;
+  if (one("SELECT 1 FROM tasks WHERE org_id = ? AND assigned_person_id = ? LIMIT 1", ctx.orgId, p.id)) return true;
+  const billCols = (db.prepare("PRAGMA table_info(bills)").all() as { name: string }[]).map((c) => c.name);
+  if (billCols.includes("person_id") && one("SELECT 1 FROM bills WHERE org_id = ? AND person_id = ? LIMIT 1", ctx.orgId, p.id)) return true;
+  if (p.userId) {
+    if (one("SELECT 1 FROM job_files WHERE org_id = ? AND uploaded_by_user_id = ? LIMIT 1", ctx.orgId, p.userId)) return true;
+    if (one("SELECT 1 FROM job_updates WHERE org_id = ? AND author_user_id = ? LIMIT 1", ctx.orgId, p.userId)) return true;
+  }
+  return false;
+}
 
 const inviteState = (r: InviteRow): PersonAccess["state"] =>
   r.accepted_at ? "accepted" : r.revoked_at ? "revoked" : new Date(r.expires_at).getTime() < Date.now() ? "expired" : "pending";
@@ -165,7 +339,8 @@ export function listAccess(ctx: Ctx): PersonAccess[] {
   return people.map((p) => {
     const r = latest.get(p.id);
     const role = p.userId ? memberRole(ctx.orgId, p.userId) : undefined;
-    if (!r) return { personId: p.id, state: p.userId ? "accepted" : "not_invited", role };
+    const deletable = !personHasHistory(ctx, p);
+    if (!r) return { personId: p.id, state: p.userId ? "accepted" : "not_invited", role, deletable };
     const state = inviteState(r);
     // An accepted invite whose login was later removed reads as "revoked".
     const effective = state === "accepted" && !p.userId ? "revoked" : state;
@@ -175,6 +350,7 @@ export function listAccess(ctx: Ctx): PersonAccess[] {
       role: role ?? (effective === "pending" ? (r.role as Role) : undefined),
       invitedBy: r.created_by === "provisioning" ? undefined : r.created_by,
       emailStatus: mail?.status, emailError: mail?.error, emailedAt: mail?.status === "sent" ? mail.at : undefined,
+      deletable,
     };
   });
 }
@@ -186,9 +362,9 @@ export function listAccess(ctx: Ctx): PersonAccess[] {
 export function createInvite(ctx: Ctx, personId: string, emailInput?: string, roleInput: InviteRole = "worker"): Result<{ inviteId: string; path: string; expiresAt: string; email: string; emailed: false; role: InviteRole }> {
   const no = denied(ctx, "team.manage");
   if (no) return no;
-  if (roleInput !== "worker" && roleInput !== "office") return fail("invalid", "Choose My work only or Admin.");
-  // Admins can invite staff and subcontractors; only the owner can make someone an admin.
-  if (roleInput === "office" && ctx.role !== "owner") return fail("forbidden", "Only the owner can give someone admin access.");
+  if (!isInviteRole(roleInput)) return fail("invalid", "Choose My work only, Site team, Admin or Owner.");
+  // Admins can invite the site team and subcontractors; only an owner can make someone an admin or an owner.
+  if (ownerOnly(roleInput) && ctx.role !== "owner") return fail("forbidden", "Only an owner can give someone admin or owner access.");
   const p = scoped(ctx).get<Person>("people", personId);
   if (!p) return fail("not_found", "Person not found");
   if (p.archivedAt) return fail("invalid", "Restore this person before inviting them.");
@@ -207,7 +383,7 @@ export function createInvite(ctx: Ctx, personId: string, emailInput?: string, ro
       id, ctx.orgId, personId, email, roleInput, sha256(token), ctx.userName, now(), expiresAt,
     );
     if (!p.email) scoped(ctx).update<Person>("people", personId, { email });
-    audit(ctx, "team.invite_created", `${roleInput === "office" ? "Admin invite" : "Invite"} link created for ${p.name} (${email}), expires in ${INVITE_DAYS} days`, "person", personId);
+    audit(ctx, "team.invite_created", `Invite link (${ACCESS_WORD[roleInput]}) created for ${p.name} (${email}), expires in ${INVITE_DAYS} days`, "person", personId);
   });
   // No email is sent from here: the owner shares the link (WhatsApp, text, email).
   return ok({ inviteId: id, path: `/invite/${token}`, expiresAt, email, emailed: false, role: roleInput });
@@ -225,7 +401,7 @@ export function revokeInvite(ctx: Ctx, inviteId: string): Result<true> {
 }
 
 /** The role an invite grants. Anything unexpected falls back to the least access. */
-const inviteRoleOf = (r: InviteRow): Role => (r.role === "owner" || r.role === "office" ? r.role : "worker");
+const inviteRoleOf = (r: InviteRow): Role => (r.role === "owner" || r.role === "office" || r.role === "staff" ? r.role : "worker");
 
 function inviteByToken(token: string): InviteRow | undefined {
   if (!token || token.length < 20 || token.length > 200) return undefined;
@@ -285,7 +461,7 @@ export function acceptInvite(token: string, input: { password?: unknown; name?: 
     db.prepare("INSERT OR IGNORE INTO memberships (org_id, user_id, role) VALUES (?, ?, ?)").run(r.org_id, userId, role);
     db.prepare("UPDATE invites SET accepted_user_id = ? WHERE id = ?").run(userId, r.id);
     if (person.id) db.prepare("UPDATE people SET user_id = ? WHERE org_id = ? AND id = ?").run(userId, r.org_id, person.id);
-    const what = role === "worker" ? "can now see their work in Bob" : `signed in as ${role === "owner" ? "the owner" : "an admin"}`;
+    const what = role === "worker" ? "can now see their work in Bob" : role === "staff" ? "joined the site team in Bob" : `signed in as ${role === "owner" ? "an owner" : "an admin"}`;
     db.prepare("INSERT INTO activity (id, org_id, at, actor, via, action, summary, entity_type, entity_id) VALUES (?, ?, ?, ?, 'system', 'team.invite_accepted', ?, 'person', ?)").run(
       uid("act"), r.org_id, now(), person.name, `${person.name} accepted their invite and ${what}`, person.id || null,
     );
@@ -572,6 +748,8 @@ export interface MyWork {
   updates?: JobUpdate[];
   /** Their own leave / unavailability (added by the My work route). */
   absences?: Absence[];
+  /** Site team: may add tasks and material requirements on these jobs. */
+  canContribute?: boolean;
   generatedAt: string;
 }
 
@@ -615,7 +793,7 @@ export function myWork(ctx: Ctx): Result<MyWork> {
   const no = denied(ctx, "mywork.read");
   if (no) return no;
   const person = myPerson(ctx);
-  const base = { businessName: ctx.org.name, wordmarkOnDark: ctx.org.wordmark?.onDark, sample: ctx.org.dataMode === "sample", today: todayKey(), generatedAt: now() };
+  const base = { businessName: ctx.org.name, wordmarkOnDark: ctx.org.wordmark?.onDark, sample: ctx.org.dataMode === "sample", today: todayKey(), generatedAt: now(), canContribute: can(ctx.role, "site.contribute") || undefined };
   if (!person) return ok({ ...base, person: null, bookings: [], tasks: [], materials: [] });
   const bookings = accessibleBookings(ctx, person);
   const jobIds = new Set(bookings.map((b) => b.jobId));

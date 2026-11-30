@@ -64,7 +64,13 @@ There's no sign-up screen. The workspace is created from a Secret File when the 
 6. Lost link: add `"newLink": true` to that user in the Secret File and restart. **Remove it again once they've set up their account** (while it's there and they haven't signed up, every restart replaces their link). Once someone has set up their account, they're skipped.
 7. Removing a temporary owner (e.g. a Cresaro test login): another owner opens **Team → that person → Remove access**. An owner can remove a co-owner, but never themselves and never the last owner. Also delete them from the Secret File.
 
-Later invitations (employees, admins and subcontractors) are made in the app: **Team → Invite someone** (name, email, and My work only or Admin; only an owner can make someone an admin). Those *are* emailed, if `BOB_MAIL_TRANSPORT` is set up. Otherwise Bob shows the link and says plainly that nothing was sent.
+Later invitations are made in the app: **Team → Invite someone** (name, email and access level). Access levels:
+- **My work only:** their own bookings, site details and tasks.
+- **Site team:** My work, plus adding tasks and materials on the jobs they're booked on. No money, customers, enquiries, settings or Ask Bob.
+- **Admin:** the whole business except Settings.
+- **Owner:** everything.
+
+Only an owner can grant or remove Admin or Owner. In **Team**, tap a person to **Change access** (takes effect on their next click), **Remove access**, **Archive** (keeps their history), or **Delete permanently** (only when they have no history; their email can then be invited again). Nobody can change or delete their own access, and the last owner can't be removed. Those *are* emailed, if `BOB_MAIL_TRANSPORT` is set up. Otherwise Bob shows the link and says plainly that nothing was sent.
 
 ## 4-support. Cresaro support access (platform administrators)
 

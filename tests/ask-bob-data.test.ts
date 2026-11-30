@@ -121,13 +121,10 @@ describe("Answers match the records", () => {
 });
 
 describe("Permissions", () => {
-  it("a site account gets the schedule and materials but no money in a job profile", () => {
+  it("a site account gets no money from Bob's tools (and Ask Bob refuses it at the door)", async () => {
     const ctx = ctxFor(N93_STAFF);
-    const p = tool<Record<string, unknown>>(ctx, "get_job_profile", { job_id: "n93_job_kitchen_crawley" });
-    expect(p.money).toBeUndefined();
-    expect(p.recorded_costs).toBeUndefined();
-    expect(p.handover_report).toBeUndefined();
-    expect(tool(ctx, "list_jobs", { stage: "ready_to_invoice" })).toMatchObject({ error: expect.stringMatching(/money/) });
+    await expect(new Chat(ctx).say("What's on the kitchen job?")).rejects.toThrow(/isn't available on your account/);
+    expect(() => tool(ctx, "get_job_profile", { job_id: "n93_job_kitchen_crawley" })).toThrow(/doesn't have access/);
     expect(runReadTool(ctx, "list_quotes", { status: "all" }).ok).toBe(false);
   });
 
@@ -205,14 +202,11 @@ describe("Claude engine", () => {
     expect(cards).toEqual([{ type: "job_detail", jobId: "n93_job_kitchen_crawley" }]);
   });
 
-  it("a site account's Claude tools exclude money tools", async () => {
+  it("a site account never reaches Claude at all", async () => {
     const seen: Req[] = [];
     fakeClaude([say("ok")], seen);
-    await new Chat(ctxFor(N93_STAFF)).say("What's booked tomorrow?");
-    const names = seen[0].tools.map((t) => t.name);
-    expect(names).toContain("get_schedule");
-    expect(names).not.toContain("list_quotes");
-    expect(names).not.toContain("get_job_billing");
+    await expect(new Chat(ctxFor(N93_STAFF)).say("What's booked tomorrow?")).rejects.toThrow(/isn't available on your account/);
+    expect(seen).toHaveLength(0);
   });
 
   it("an API failure is counted and labelled — never a silent fallback", async () => {

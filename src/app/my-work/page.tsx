@@ -7,7 +7,7 @@
  * Only their own bookings ever reach this screen.
  */
 import * as React from "react";
-import { AlertTriangle, CalendarOff, Camera, Check, ChevronDown, ClipboardList, FileText, FlaskConical, Loader2, LogOut, MapPin, Package, Phone, Plane, RefreshCw, Users } from "lucide-react";
+import { AlertTriangle, CalendarOff, Camera, Check, ChevronDown, ClipboardList, FileText, FlaskConical, Loader2, LogOut, MapPin, Package, Pencil, Phone, Plane, RefreshCw, Users } from "lucide-react";
 import { BobLogo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { toast, Toaster } from "@/components/ui/toaster";
@@ -32,6 +32,7 @@ export default function MyWorkPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [seen, setSeen] = React.useState<Record<string, string>>({});
+  const [editingTask, setEditingTask] = React.useState<MyWork["tasks"][number] | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -169,7 +170,7 @@ export default function MyWorkPage() {
                 <h2 id="next-title" className="t-eyebrow mb-2">
                   Next
                 </h2>
-                <BookingCard b={next} today={data.today} expanded changed={changed(next)} files={(data.files ?? []).filter((f) => f.jobId === next.job.id)} updates={(data.updates ?? []).filter((u) => u.jobId === next.job.id)} onUploaded={load} />
+                <BookingCard b={next} today={data.today} expanded changed={changed(next)} files={(data.files ?? []).filter((f) => f.jobId === next.job.id)} updates={(data.updates ?? []).filter((u) => u.jobId === next.job.id)} onUploaded={load} canContribute={!!data.canContribute} />
               </section>
             ) : (
               <div className="panel mt-4 p-5 text-center">
@@ -186,7 +187,7 @@ export default function MyWorkPage() {
                 <ul className="flex flex-col gap-2">
                   {rest.map((b) => (
                     <li key={b.id}>
-                      <BookingCard b={b} today={data.today} changed={changed(b)} files={(data.files ?? []).filter((f) => f.jobId === b.job.id)} updates={(data.updates ?? []).filter((u) => u.jobId === b.job.id)} onUploaded={load} />
+                      <BookingCard b={b} today={data.today} changed={changed(b)} files={(data.files ?? []).filter((f) => f.jobId === b.job.id)} updates={(data.updates ?? []).filter((u) => u.jobId === b.job.id)} onUploaded={load} canContribute={!!data.canContribute} />
                     </li>
                   ))}
                 </ul>
@@ -206,15 +207,22 @@ export default function MyWorkPage() {
                           <Check className="size-4" strokeWidth={3} aria-hidden />
                         </span>
                       </button>
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1">
                         <span className="block text-[15.5px] font-medium leading-snug">{t.title}</span>
                         <span className="block text-[14.5px] text-muted-foreground">Due {relativeDayInline(t.dueDate, data.today)}</span>
                       </span>
+                      {data.canContribute ? (
+                        <button type="button" onClick={() => setEditingTask(t)} aria-label={`Edit: ${t.title}`} className="grid size-11 shrink-0 place-items-center rounded-full text-subtle hover:bg-surface-2">
+                          <Pencil className="size-4" aria-hidden />
+                        </button>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
               </section>
             ) : null}
+
+            {editingTask ? <SiteTaskDialog task={editingTask} today={data.today} onClose={() => setEditingTask(null)} onSaved={load} /> : null}
 
             <TimeOff data={data} onChanged={load} />
 
@@ -231,8 +239,9 @@ export default function MyWorkPage() {
   );
 }
 
-function BookingCard({ b, today, expanded = false, changed, files, updates, onUploaded }: { b: MyBooking; today: string; expanded?: boolean; changed?: boolean; files: JobFile[]; updates: JobUpdate[]; onUploaded: () => Promise<void> | void }) {
+function BookingCard({ b, today, expanded = false, changed, files, updates, onUploaded, canContribute = false }: { b: MyBooking; today: string; expanded?: boolean; changed?: boolean; files: JobFile[]; updates: JobUpdate[]; onUploaded: () => Promise<void> | void; canContribute?: boolean }) {
   const [open, setOpen] = React.useState(expanded);
+  const [adding, setAdding] = React.useState<"task" | "material" | null>(null);
   const when = `${relativeDay(b.date, today)}${b.endDate ? ` – ${formatDayShort(b.endDate)}` : ""}`;
   return (
     <article className={cn("panel overflow-hidden", expanded && "ring-2 ring-copper-500/40")}>
@@ -274,7 +283,19 @@ function BookingCard({ b, today, expanded = false, changed, files, updates, onUp
           ) : null}
           {b.job.contactName ? <p className="text-[15px] text-muted-foreground">Customer: {b.job.contactName}</p> : null}
           <WorkerUpdates jobId={b.job.id} jobTitle={b.job.title} updates={updates} files={files} onSaved={onUploaded} />
+          {canContribute ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" className="h-12" onClick={() => setAdding("task")}>
+                <ClipboardList /> Add a task
+              </Button>
+              <Button variant="secondary" className="h-12" onClick={() => setAdding("material")}>
+                <Package /> Add materials
+              </Button>
+            </div>
+          ) : null}
           <JobFilesForWorker jobId={b.job.id} files={files} onUploaded={onUploaded} />
+          {adding === "task" ? <SiteTaskDialog jobId={b.job.id} jobTitle={b.job.title} today={today} onClose={() => setAdding(null)} onSaved={onUploaded} /> : null}
+          {adding === "material" ? <SiteMaterialDialog jobId={b.job.id} jobTitle={b.job.title} onClose={() => setAdding(null)} onSaved={onUploaded} /> : null}
         </div>
       ) : null}
     </article>
@@ -556,5 +577,101 @@ function MyCalendar() {
         }}
       />
     </section>
+  );
+}
+
+async function postMyWork(body: Record<string, unknown>): Promise<{ ok: boolean; error?: string; fieldErrors?: Record<string, string> }> {
+  const r = await fetch("/api/my-work", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const json = (await r?.json().catch(() => ({}))) as { error?: string; fieldErrors?: Record<string, string> } | undefined;
+  if (!r?.ok) return { ok: false, error: json?.error ?? "Couldn't save — check your signal and try again.", fieldErrors: json?.fieldErrors };
+  return { ok: true };
+}
+
+/** Site team: add a task on this job (or edit one of theirs). Phone-first: two fields and a big button. */
+function SiteTaskDialog({ jobId, jobTitle, task, today, onClose, onSaved }: { jobId?: string; jobTitle?: string; task?: MyWork["tasks"][number]; today: string; onClose: () => void; onSaved: () => Promise<void> | void }) {
+  const [title, setTitle] = React.useState(task?.title ?? "");
+  const [due, setDue] = React.useState(task?.dueDate ?? today);
+  const [err, setErr] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title={task ? "Edit task" : "Add a task"} description={task ? undefined : jobTitle}>
+        <form
+          className="space-y-3"
+          noValidate
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setErr(null);
+            const r = await postMyWork(task ? { action: "updateTask", taskId: task.id, title, dueDate: due } : { action: "addTask", jobId, title, dueDate: due });
+            setBusy(false);
+            if (!r.ok) return setErr(r.fieldErrors?.title ?? r.error ?? "Couldn't save.");
+            toast(task ? "Task updated" : "Task added", "success");
+            await onSaved();
+            onClose();
+          }}
+        >
+          <Field label="What needs doing?" htmlFor="st-title" error={err ?? undefined}>
+            <Input id="st-title" autoFocus value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Fit the skirting in the hallway" />
+          </Field>
+          <Field label="By when" htmlFor="st-due">
+            <Input id="st-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+          </Field>
+          <Button type="submit" className="h-12 w-full" disabled={busy}>
+            {busy ? "Saving…" : task ? "Save" : "Add task"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Site team: say what materials this job needs. The office orders them; no prices here. */
+function SiteMaterialDialog({ jobId, jobTitle, onClose, onSaved }: { jobId: string; jobTitle: string; onClose: () => void; onSaved: () => Promise<void> | void }) {
+  const [v, setV] = React.useState({ item: "", quantity: "", unit: "", neededBy: "", notes: "" });
+  const [err, setErr] = React.useState<Record<string, string>>({});
+  const [busy, setBusy] = React.useState(false);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title="Add materials" description={`${jobTitle}. The office will order them.`}>
+        <form
+          className="space-y-3"
+          noValidate
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setErr({});
+            const r = await postMyWork({ action: "addMaterial", jobId, ...v });
+            setBusy(false);
+            if (!r.ok) return setErr({ _: r.error ?? "Couldn't save.", ...(r.fieldErrors ?? {}) });
+            toast("Added to the order list", "success");
+            await onSaved();
+            onClose();
+          }}
+        >
+          {err._ && !err.item ? <p role="alert" className="text-[15px] text-danger-fg">{err._}</p> : null}
+          <Field label="What's needed?" htmlFor="sm-item" error={err.item}>
+            <Input id="sm-item" autoFocus value={v.item} maxLength={120} onChange={(e) => setV({ ...v, item: e.target.value })} placeholder="e.g. 18mm MDF sheets" />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="How many" htmlFor="sm-qty">
+              <Input id="sm-qty" inputMode="decimal" value={v.quantity} maxLength={30} onChange={(e) => setV({ ...v, quantity: e.target.value })} placeholder="10" />
+            </Field>
+            <Field label="Unit (optional)" htmlFor="sm-unit">
+              <Input id="sm-unit" value={v.unit} maxLength={20} onChange={(e) => setV({ ...v, unit: e.target.value })} placeholder="sheets" />
+            </Field>
+          </div>
+          <Field label="Needed by (optional)" htmlFor="sm-by">
+            <Input id="sm-by" type="date" value={v.neededBy} onChange={(e) => setV({ ...v, neededBy: e.target.value })} />
+          </Field>
+          <Field label="Note (optional)" htmlFor="sm-notes">
+            <Input id="sm-notes" value={v.notes} maxLength={300} onChange={(e) => setV({ ...v, notes: e.target.value })} />
+          </Field>
+          <Button type="submit" className="h-12 w-full" disabled={busy}>
+            {busy ? "Adding…" : "Add to the order list"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
