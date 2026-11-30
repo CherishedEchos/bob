@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   AlertTriangle, ClipboardList,
   AudioLines, BookOpen, Building2, CalendarDays, House, LayoutGrid, Check, CheckSquare, ChevronLeft, ChevronsUpDown, FlaskConical, Package, Store, UsersRound, HardHat, History, Inbox, LogOut,
-  Gauge, Mic, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Users,
+  Gauge, ChevronRight, Mic, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Users,
 } from "lucide-react";
 import { StoreProvider, api, useStore } from "@/lib/store/store";
 import { UIProvider, useUI } from "@/lib/store/ui";
@@ -243,17 +243,17 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
       </div>
 
       {/* Ask Bob: always one tap away, and unmistakably Bob. Opens beside the page, so Bob knows what's on screen. */}
-      <div className={cn("shrink-0", collapsed ? "px-3 pb-3" : "px-3.5 pb-4")}>
+      <div className={cn("shrink-0", collapsed ? "px-3 pb-3" : "px-3.5 pb-3")}>
         <AskBobSideButton collapsed={collapsed} active={bobActive} />
       </div>
 
-      <nav className={cn("scrollbar-none flex-1 overflow-y-auto pb-4", collapsed ? "px-3" : "px-3.5")} aria-label="Main">
+      <nav className={cn("scrollbar-none flex-1 overflow-y-auto pb-1", collapsed ? "px-3" : "px-3.5")} aria-label="Main">
         {NAV_GROUPS.map((g, gi) => {
           const items = g.items.filter((i) => !i.perm || can(i.perm));
           if (!items.length) return null;
           return (
-            <div key={gi} className={cn(gi > 0 && "mt-5")}>
-              {g.label && !collapsed ? <div className="mb-1.5 px-3 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-subtle/90">{g.label}</div> : null}
+            <div key={gi} className={cn(gi > 0 && "mt-[22px]")}>
+              {g.label && !collapsed ? <div className="mb-2 px-3 text-[12px] font-semibold uppercase tracking-[0.07em] text-subtle/90">{g.label}</div> : null}
               {g.label && collapsed ? <div className="mx-auto mb-2.5 h-px w-6 bg-line-strong" /> : null}
               <div className="space-y-0.5">
                 {items.map((item) => (
@@ -263,7 +263,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
             </div>
           );
         })}
-        <div className="mt-5 space-y-0.5">
+        <div className="mt-4 space-y-0.5">
           <SideLink item={{ href: "/settings", label: "Settings", icon: Settings }} active={isActive(pathname, "/settings")} count={0} collapsed={collapsed} />
         </div>
       </nav>
@@ -285,6 +285,11 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   );
 }
 
+/**
+ * Ask Bob in the sidebar: a quiet, pale-orange card with Bob's waveform, so it
+ * stands apart from the navigation (and from the selected page) without
+ * shouting. Opens Bob beside the page, so Bob knows what's on screen.
+ */
 function AskBobSideButton({ collapsed, active }: { collapsed: boolean; active: boolean }) {
   const ui = useUI();
   const label = ui.pageContext ? `Ask Bob about ${ui.pageContext.label}` : "Ask Bob";
@@ -295,19 +300,22 @@ function AskBobSideButton({ collapsed, active }: { collapsed: boolean; active: b
       aria-label={label}
       title={collapsed ? label : undefined}
       className={cn(
-        "group flex w-full items-center rounded-xl bg-[#1d1b19] text-left text-white shadow-[0_6px_16px_-8px_rgb(0_0_0/0.45)] transition hover:bg-[#262320]",
-        collapsed ? "h-12 justify-center" : "h-[54px] gap-3 pl-2 pr-3",
-        active && "ring-2 ring-copper-500/70",
+        "group flex w-full items-center rounded-xl border text-left transition-[background-color,border-color] duration-200 ease-out",
+        "border-[#F5D9C2] bg-[#FDF5EE] hover:border-[#EFC29E] hover:bg-[#FCEEE2]",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper-500/40",
+        collapsed ? "h-11 justify-center" : "h-[50px] gap-3 pl-3 pr-2.5",
+        active && "border-[#EBB48A] bg-[#FCEADB]",
       )}
     >
-      <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-copper-500 shadow-[0_0_0_3px_rgb(243_135_53/0.18)]">
-        <Mic className="size-[18px]" strokeWidth={2.2} aria-hidden />
-      </span>
+      <AudioLines className="size-5 shrink-0 text-copper-500" strokeWidth={2} aria-hidden />
       {collapsed ? null : (
-        <span className="min-w-0 leading-tight">
-          <span className="block text-[15.5px] font-semibold">Ask Bob</span>
-          <span className="block truncate text-[12.5px] text-white/60">{ui.pageContext ? `About ${ui.pageContext.label}` : "Talk or type"}</span>
-        </span>
+        <>
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block text-[15px] font-semibold text-heading">Ask Bob</span>
+            <span className="block truncate text-[12.5px] text-muted-foreground">Your assistant</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-copper-500/60 transition-transform duration-200 ease-out group-hover:translate-x-0.5" strokeWidth={2} aria-hidden />
+        </>
       )}
     </button>
   );
@@ -320,7 +328,7 @@ function SideLink({ item, active, count, collapsed }: { item: NavItem; active: b
       aria-current={active ? "page" : undefined}
       title={collapsed ? item.label : undefined}
       className={cn(
-        "group relative flex h-11 items-center rounded-lg text-[15px] font-medium transition-colors duration-100",
+        "group relative flex h-10 items-center rounded-lg text-[15px] font-medium transition-colors duration-150",
         collapsed ? "justify-center" : "gap-3 pl-3 pr-2.5",
         active ? "bg-nav-active font-semibold text-heading" : "text-muted-foreground hover:bg-nav-hover hover:text-heading",
       )}
