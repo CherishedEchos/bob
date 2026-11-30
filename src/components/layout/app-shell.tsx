@@ -441,8 +441,8 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             </>
           ) : null}
           <div className="my-1 h-px bg-line" />
-          <a role="menuitem" href="/guide/getting-started-with-bob.pdf" target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[15px] text-foreground hover:bg-surface-2">
-            <BookOpen className="size-4 text-subtle" /> Help & user guide
+          <a role="menuitem" href="/guide/meet-bob-quick-start.pdf" target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[15px] text-foreground hover:bg-surface-2">
+            <BookOpen className="size-4 text-subtle" /> Help & quick-start guide
           </a>
           <Link role="menuitem" href="/settings" onClick={() => setOpen(false)} className="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[14.5px] text-foreground hover:bg-surface-2">
             <Settings className="size-4 text-subtle" /> Settings
