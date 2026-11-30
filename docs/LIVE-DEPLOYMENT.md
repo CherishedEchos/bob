@@ -31,13 +31,13 @@ This is a **separate** Render web service from the sales demo (`bob`, free plan,
 | `BOB_PERSISTENT_STORAGE` | Yes | Tells Bob the disk is permanent; without it owners see a "storage isn't permanent" warning | `true`, once the disk is attached |
 | `BOB_DEMO_WORKSPACES` | Yes | **Live-only:** no fictional workspaces or demo logins are ever created | `off` |
 | `BOB_SHOW_DEMO_LOGINS` | Yes | Hides "Try the demo" on the sign-in page (also hidden automatically when the setting above is `off`) | `false` |
-| `BOB_WORKSPACES_FILE` | Yes | The workspace and its first two users (Luke and Ryan) | `/etc/secrets/workspaces.json` (a Secret File, see step 4) |
+| `BOB_WORKSPACES_FILE` | Yes | The workspace and its first users (Luke and Ryan, both owners) | `/etc/secrets/workspaces.json` (a Secret File, see step 4) |
 | `BOB_PUBLIC_URL` | Yes | The address in invite links | `https://bob.cresaro.co` |
 | `BOB_ENCRYPTION_KEY` | Yes | Encrypts connected-account tokens (email or accounting) | Render: **Generate** (or `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`) |
 | `BOB_PLATFORM_ADMINS` | Yes | Cresaro staff who can download backups and see AI usage (customers never can) | Your own login email, e.g. `<you@cresaro.co>` |
 | `ANTHROPIC_API_KEY` | Optional | Ask Bob uses Claude (otherwise Bob's built-in rules engine answers) | Anthropic Console → API keys: `<sk-ant-…>` |
 | `ELEVENLABS_API_KEY` | Optional | Bob's spoken replies | ElevenLabs → Profile → API key: `<…>` |
-| `BOB_MAIL_TRANSPORT`, `RESEND_API_KEY`, `BOB_MAIL_FROM` | Optional | Email team invites from Bob (otherwise Bob shows the link to send by hand) | Resend account with a verified sending domain: `resend`, `<re_…>`, `Ninety3 via Bob <invites@cresaro.co>` |
+| `BOB_MAIL_TRANSPORT`, `RESEND_API_KEY`, `BOB_MAIL_FROM` | Strongly recommended | Emails team invites and password reset links (otherwise Bob shows invite links to send by hand, and "Forgotten your password?" says to contact Cresaro) | Resend account with a verified sending domain: `resend`, `<re_…>`, `Ninety3 via Bob <invites@cresaro.co>` |
 | `BOB_MAIL_ALLOWED_RECIPIENTS` | Optional | While testing: only these addresses or `@domains` can receive invite emails | e.g. `<you@cresaro.co>` |
 
 **Leave unset on the live service:**
@@ -55,14 +55,31 @@ There's no sign-up screen. The workspace is created from a Secret File when the 
 1. Copy `docs/workspaces.ninety3-live.example.json` (name **"Ninety3 Carpentry & Build"**).
 2. Replace `LUKE_LOGIN_EMAIL` and `RYAN_LOGIN_EMAIL` with the emails they'll sign in with.
 3. Render → live service → **Environment → Secret Files → Add Secret File**: filename `workspaces.json`, paste the contents.
-4. On start, Bob creates the empty live workspace and Team records for Luke and Ryan, and prints **one single-use invite link each** to **Logs**:
-   - Luke as **owner**, Ryan as **admin**;
+4. Within seconds of each start, Bob creates the empty live workspace and Team records for each person, and prints **one single-use invite link each** to **Logs**:
+   - the role is whatever the file says: `"owner"` (Owner) or `"office"` (Admin). Co-owners are simply two `"owner"` users;
+   - this happens when the database is first opened. The sign-in page opens it, and Render's health check (`/login`) loads that page every few seconds, so keep the health check path as `/login`. (Before this fix, nothing opened the database until someone tried to sign in, so no links appeared in the logs after a deploy);
    - search the logs for `invite link for`;
    - each link expires after 7 days and works only for that email.
 5. **Nothing is emailed.** Provisioning never sends email, even if email delivery is set up. You copy each link from the log and send it yourself, when you choose. Creating the workspace doesn't create accounts either: each person sets their own password when they open their link.
-6. Lost link: add `"newLink": true` to that user in the Secret File and restart (remove it afterwards).
+6. Lost link: add `"newLink": true` to that user in the Secret File and restart. **Remove it again once they've set up their account** (while it's there and they haven't signed up, every restart replaces their link). Once someone has set up their account, they're skipped.
+7. Removing a temporary owner (e.g. a Cresaro test login): another owner opens **Team → that person → Remove access**. An owner can remove a co-owner, but never themselves and never the last owner. Also delete them from the Secret File.
 
-Later invitations (subcontractors and staff) are made in the app: **Team → Invite someone**. Those *are* emailed, if `BOB_MAIL_TRANSPORT` is set up. Otherwise Bob shows the link and says plainly that nothing was sent.
+Later invitations (employees, admins and subcontractors) are made in the app: **Team → Invite someone** (name, email, and My work only or Admin; only an owner can make someone an admin). Those *are* emailed, if `BOB_MAIL_TRANSPORT` is set up. Otherwise Bob shows the link and says plainly that nothing was sent.
+
+## 4a. Passwords
+
+- **Forgotten your password?** on the sign-in page emails a link that works once, for 60 minutes. The page gives the same answer whether or not the email has a login. Limit: 3 requests per email per hour. Choosing a new password signs that login out on every other device.
+- If email isn't set up, or a link doesn't arrive, Cresaro can make a link by hand: Render → live service → **Shell**, then run `node scripts/reset-link.cjs person@example.com`. Give the printed link only to that person.
+- Passwords are stored as scrypt hashes; nobody, including Cresaro, can see them.
+
+## 4b. Email (invites and password resets)
+
+Bob sends its own emails through **Resend** (resend.com). The free plan covers 3,000 emails a month (100 a day), far more than a small team needs. Set up:
+1. Create a Resend account and **Domains → Add domain** `cresaro.co`.
+2. Add the DNS records Resend shows (an MX and TXT record on `send.cresaro.co`, and a DKIM TXT record) at the DNS provider for `cresaro.co`. Wait for Resend to show **Verified**.
+3. **API Keys → Create** (permission: Sending access, domain: cresaro.co).
+4. On the live service add `BOB_MAIL_TRANSPORT=resend`, `RESEND_API_KEY=<the key>`, `BOB_MAIL_FROM=Bob <invites@cresaro.co>`. Don't set `BOB_MAIL_ALLOWED_RECIPIENTS` on the live service (it limits who can receive email, for testing only).
+5. Test: Team → Invite someone, using your own email. The Team screen shows "Sent" only when Resend accepted it, and "Failed" with the reason otherwise.
 
 ## 5. Subcontractor access on this release
 
@@ -101,7 +118,7 @@ Nothing below is done for you. Each step is yours.
 
 **D. Check it before inviting anyone**
 1. Open `https://bob.cresaro.co/login`. There's no "Try the demo"; `owner@ninety3.example` with `bob-demo` must fail.
-2. **Logs:** search `Created live workspace "Ninety3 Carpentry & Build"` and `invite link for` (one line for Luke, one for Ryan).
+2. **Logs:** search `Created live workspace "Ninety3 Carpentry & Build"` and `invite link for` (one line per person who hasn't set up their account yet).
 3. **Manual Deploy → Restart service.** Logs show **no new** links (the unexpired ones are kept), which proves the database survived the restart.
 4. Sign in with your `BOB_PLATFORM_ADMINS` email if you have an account. Otherwise skip this and download a backup later from `/api/cresaro/backup` once you've been added. Keep the backup safe.
 

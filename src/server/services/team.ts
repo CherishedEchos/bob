@@ -96,23 +96,31 @@ export function revokeAccess(ctx: Ctx, personId: string): Result<Person> {
   const p = scoped(ctx).get<Person>("people", personId);
   if (!p) return fail("not_found", "Person not found");
   const theirRole = p.userId ? memberRole(ctx.orgId, p.userId) : undefined;
-  if (theirRole === "owner") return fail("forbidden", "An owner's access can't be removed here.");
+  // Co-owners: an owner can remove another owner (e.g. a temporary login), never
+  // themselves, and never the last owner — the business always keeps one.
+  if (theirRole === "owner") {
+    if (ctx.role !== "owner") return fail("forbidden", "Only an owner can remove another owner's access.");
+    if (p.userId === ctx.userId) return fail("forbidden", "You can't remove your own access.");
+    const owners = Number((getDb().prepare("SELECT COUNT(*) AS n FROM memberships WHERE org_id = ? AND role = 'owner'").get(ctx.orgId) as { n: number }).n);
+    if (owners < 2) return fail("forbidden", "The business must always have at least one owner.");
+  }
   if (theirRole === "office" && ctx.role !== "owner") return fail("forbidden", "Only the owner can remove an admin's access.");
   tx(() => {
-    revokeAccessInner(ctx, p);
+    revokeAccessInner(ctx, p, theirRole === "owner");
     audit(ctx, "team.access_revoked", `${p.name}'s access to Bob removed`, "person", personId);
   });
   return ok(scoped(ctx).get<Person>("people", personId)!);
 }
 
-function revokeAccessInner(ctx: Ctx, p: Person) {
+function revokeAccessInner(ctx: Ctx, p: Person, ownerChecked = false) {
   const db = getDb();
   db.prepare("UPDATE invites SET revoked_at = ? WHERE org_id = ? AND person_id = ? AND accepted_at IS NULL AND revoked_at IS NULL").run(now(), ctx.orgId, p.id);
   if (p.userId) {
     const role = (db.prepare("SELECT role FROM memberships WHERE org_id = ? AND user_id = ?").get(ctx.orgId, p.userId) as { role: Role } | undefined)?.role;
-    // Never removes an owner. Only an owner can remove an admin (office) login.
-    if (role === "owner" || (role === "office" && ctx.role !== "owner")) return;
-    db.prepare("DELETE FROM memberships WHERE org_id = ? AND user_id = ? AND role IN ('worker','office')").run(ctx.orgId, p.userId);
+    // Removes an owner only when revokeAccess has checked it (an owner acting, not themselves, not the last owner).
+    // Only an owner can remove an admin (office) login.
+    if ((role === "owner" && (!ownerChecked || ctx.role !== "owner" || p.userId === ctx.userId)) || (role === "office" && ctx.role !== "owner")) return;
+    db.prepare(`DELETE FROM memberships WHERE org_id = ? AND user_id = ? AND role IN ('worker','office'${role === "owner" ? ",'owner'" : ""})`).run(ctx.orgId, p.userId);
     db.prepare("DELETE FROM sessions WHERE org_id = ? AND user_id = ?").run(ctx.orgId, p.userId);
     db.prepare("UPDATE calendar_feeds SET revoked_at = ? WHERE org_id = ? AND user_id = ? AND revoked_at IS NULL").run(now(), ctx.orgId, p.userId);
     scoped(ctx).update<Person>("people", p.id, { userId: null as unknown as undefined });

@@ -3,7 +3,7 @@ import { DEMO_PASSWORD } from "@/server/db/seed";
 import { getContext } from "@/server/auth/session";
 import { demoAccountsConfigured } from "@/server/db/demo-accounts";
 import { redirect } from "next/navigation";
-import { demoWorkspacesEnabled } from "@/server/db";
+import { demoWorkspacesEnabled, getDb } from "@/server/db";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,12 @@ export const dynamic = "force-dynamic";
  * BOB_SHOW_DEMO_LOGINS=false — turn that off before any real data is added.
  */
 export default async function LoginPage() {
+  // Open the database on every server start-up. Render's health check loads
+  // this page every few seconds from boot, so start-up work — migrations and
+  // creating the workspaces in BOB_WORKSPACES_FILE, which prints their
+  // account-setup links to the log — happens straight after each deploy.
+  // (Without it, nothing opened the database until someone signed in.)
+  getDb();
   if (await getContext()) redirect("/");
   // Never offered on a live-only server (no demo workspaces exist there).
   const showDemo = process.env.BOB_SHOW_DEMO_LOGINS !== "false" && demoWorkspacesEnabled();

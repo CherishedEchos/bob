@@ -236,7 +236,11 @@ export function LoginForm({ demo, demoPassword }: { demo: DemoGroup[]; demoPassw
               </span>
             </form>
 
-            <p className="mt-5 text-[13.5px] leading-relaxed text-[#8A8A8F]">Forgotten your password? Ask your workspace owner to reset it, or contact Cresaro.</p>
+            <p className="mt-5 text-center text-[14px]">
+              <a href="/forgot-password" className="font-medium text-[#6B6B70] underline-offset-4 hover:text-[#18181B] hover:underline">
+                Forgotten your password?
+              </a>
+            </p>
 
             {/* Fictional demo access — only when the server allows it */}
             {primary && demoPassword ? (

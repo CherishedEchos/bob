@@ -509,7 +509,7 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
                     Cancel invite
                   </Button>
                 ) : null}
-                {a.state === "accepted" && confirm !== "revoke" && admin !== "owner" && (admin !== "office" || isOwner) ? (
+                {a.state === "accepted" && confirm !== "revoke" && p.userId !== data.user.id && (admin !== "owner" || isOwner) && (admin !== "office" || isOwner) ? (
                   <Button size="sm" variant="ghost" className="text-danger-fg" onClick={() => setConfirm("revoke")}>
                     <ShieldOff /> Remove access
                   </Button>

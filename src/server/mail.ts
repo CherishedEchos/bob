@@ -30,7 +30,7 @@ export interface SystemEmail {
   orgId: string;
   /** Sample workspaces never send real email. */
   sample: boolean;
-  kind: "invite";
+  kind: "invite" | "password_reset";
   refId?: string;
   to: string;
   subject: string;
@@ -118,6 +118,42 @@ export function latestDeliveries(orgId: string): Map<string, { status: MailStatu
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+/**
+ * Bob's email layout: Bob's mark and name at the top, one clear button, the
+ * link written out underneath (for mail apps that block buttons), and a quiet
+ * footer. Inline styles and a PNG logo only, so it looks right in Gmail,
+ * Outlook and phone mail apps. Light background, readable in dark mode.
+ */
+export function brandedEmailHtml(a: { origin: string; preheader: string; paragraphs: string[]; button: { label: string; url: string }; footnote: string; footer: string }): string {
+  const logo = `${a.origin.replace(/\/$/, "")}/icons/icon-192.png`;
+  const p = (t: string) => `<p style="margin:0 0 16px">${t}</p>`;
+  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Bob</title></head>
+<body style="margin:0;padding:0;background:#f4f2ee">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(a.preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2ee"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
+<tr><td style="padding:0 4px 18px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="vertical-align:middle"><img src="${esc(logo)}" width="36" height="36" alt="" style="display:block;border:0;border-radius:9px"></td>
+<td style="vertical-align:middle;padding-left:10px;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:22px;font-weight:700;letter-spacing:-0.02em;color:#18181b">Bob</td>
+</tr></table></td></tr>
+<tr><td style="background:#ffffff;border:1px solid #e7e4de;border-radius:14px;padding:28px 28px 8px;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:#1d1b19">
+${a.paragraphs.map(p).join("\n")}
+<p style="margin:8px 0 24px"><a href="${esc(a.button.url)}" style="display:inline-block;background:#e4752f;color:#ffffff;text-decoration:none;font-weight:600;font-size:16px;padding:13px 22px;border-radius:10px">${esc(a.button.label)}</a></p>
+<p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:#6b6560">Button not working? Copy this link into your browser:<br><a href="${esc(a.button.url)}" style="color:#b85a1f;word-break:break-all">${esc(a.button.url)}</a></p>
+<p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:#6b6560">${esc(a.footnote)}</p>
+</td></tr>
+<tr><td style="padding:16px 4px 0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:12.5px;line-height:1.5;color:#8a8a8f">${esc(a.footer)}<br>Bob — you do the work, Bob does the admin. Powered by Cresaro.</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+const originOf = (url: string) => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "";
+  }
+};
+
 /** The invitation email: names the business and who invited them. Plain and short. */
 export function inviteEmail(a: { businessName: string; inviterName: string; personName: string; url: string; expiresAt: string; existingAccount: boolean; myWorkOnly: boolean }): { subject: string; text: string; html: string; storedText: string } {
   const until = new Date(a.expiresAt).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/London" });
@@ -126,6 +162,7 @@ export function inviteEmail(a: { businessName: string; inviterName: string; pers
     ? "You'll see the jobs you're booked on: dates, times, the site address, directions and what to know when you arrive. You can add progress photos and updates from your phone."
     : `You'll be able to see and manage ${a.businessName}'s work in Bob.`;
   const how = a.existingAccount ? "You already have a Bob login with this email. Open the link and sign in with your usual password to accept." : "Open the link on your phone and choose a password. That's it.";
+  const footnote = `The link works once, only for this email address, until ${until}. If you weren't expecting this, you can ignore it.`;
   const lines = (link: string) => [
     `Hi ${a.personName.split(/\s+/)[0]},`,
     "",
@@ -137,19 +174,44 @@ export function inviteEmail(a: { businessName: string; inviterName: string; pers
     "",
     link,
     "",
-    `The link works once, only for this email address, until ${until}. If you weren't expecting this, you can ignore it.`,
+    footnote,
     "",
     `${a.businessName}, via Bob`,
   ];
   const text = lines(a.url).join("\n");
   const storedText = lines("[invite link — shown only to the person who sent it]").join("\n");
-  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:16px;line-height:1.5;color:#1d1b19;max-width:520px">
-<p>Hi ${esc(a.personName.split(/\s+/)[0])},</p>
-<p><strong>${esc(a.inviterName)}</strong> at <strong>${esc(a.businessName)}</strong> has invited you to Bob.</p>
-<p>${esc(what)}</p>
-<p>${esc(how)}</p>
-<p><a href="${esc(a.url)}" style="display:inline-block;background:#e4752f;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">Accept the invite</a></p>
-<p style="color:#6b6560;font-size:14px">The link works once, only for this email address, until ${esc(until)}. If you weren't expecting this, you can ignore it.</p>
-<p style="color:#6b6560;font-size:14px">${esc(a.businessName)}, via Bob</p></div>`;
+  const html = brandedEmailHtml({
+    origin: originOf(a.url),
+    preheader: `${a.inviterName} has invited you to ${a.businessName} on Bob.`,
+    paragraphs: [
+      `Hi ${esc(a.personName.split(/\s+/)[0])},`,
+      `<strong>${esc(a.inviterName)}</strong> at <strong>${esc(a.businessName)}</strong> has invited you to Bob.`,
+      esc(what),
+      esc(how),
+    ],
+    button: { label: a.existingAccount ? "Accept the invite" : "Set up your account", url: a.url },
+    footnote,
+    footer: `Sent by Bob on behalf of ${a.businessName}.`,
+  });
   return { subject, text, html, storedText };
+}
+
+/** The password reset email. Says nothing about the account beyond the email it was sent to. */
+export function passwordResetEmail(a: { name: string; url: string; minutes: number }): { subject: string; text: string; html: string; storedText: string } {
+  const subject = "Reset your Bob password";
+  const footnote = `The link works once and expires in ${a.minutes} minutes. If you didn't ask to reset your password, ignore this email: your password stays the same.`;
+  const lines = (link: string) => [`Hi ${a.name.split(/\s+/)[0]},`, "", "Someone (hopefully you) asked to reset your Bob password. Open this link to choose a new one:", "", link, "", footnote, "", "Bob"];
+  return {
+    subject,
+    text: lines(a.url).join("\n"),
+    storedText: lines("[reset link — never stored]").join("\n"),
+    html: brandedEmailHtml({
+      origin: originOf(a.url),
+      preheader: "Choose a new password for Bob.",
+      paragraphs: [`Hi ${esc(a.name.split(/\s+/)[0])},`, "Someone (hopefully you) asked to reset your Bob password. Use the button below to choose a new one."],
+      button: { label: "Choose a new password", url: a.url },
+      footnote,
+      footer: "You're getting this because a password reset was requested for your Bob login.",
+    }),
+  };
 }
