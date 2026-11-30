@@ -71,7 +71,9 @@ export function LoginForm({ demo, demoPassword }: { demo: DemoGroup[]; demoPassw
     if (res.ok) {
       // Keep the loading state until the workspace has loaded.
       // Back to the page they were trying to open (a job link, say), otherwise Home.
-      window.location.href = returnTo();
+      // (Cresaro staff without a business of their own go to /support.)
+      const ok = (await res.json().catch(() => ({}))) as { next?: string };
+      window.location.href = ok.next === "/support" ? "/support" : returnTo();
       return;
     }
     const json = (await res.json().catch(() => ({}))) as { error?: string };

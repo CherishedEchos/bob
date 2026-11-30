@@ -66,7 +66,19 @@ There's no sign-up screen. The workspace is created from a Secret File when the 
 
 Later invitations (employees, admins and subcontractors) are made in the app: **Team → Invite someone** (name, email, and My work only or Admin; only an owner can make someone an admin). Those *are* emailed, if `BOB_MAIL_TRANSPORT` is set up. Otherwise Bob shows the link and says plainly that nothing was sent.
 
-## 4a. Passwords
+## 4-support. Cresaro support access (platform administrators)
+
+Cresaro staff are **not** team members of a customer's business. Anyone whose email is in `BOB_PLATFORM_ADMINS`:
+- signs in at the normal sign-in page and lands on **/support** (or opens it from the account menu → **Cresaro support**);
+- chooses a workspace and types a **reason**; the visit lasts up to 2 hours, with owner permissions;
+- never appears on that business's team, diary, availability, assignment or member lists;
+- is shown a blue "Cresaro support access" strip the whole time, with **Exit support**.
+
+Every visit (who, which business, why, when it started and ended) is recorded twice: in the business's own **Activity**, which its owners can read, and in the **Recent support access** list on /support. Changes made during a visit show as "<name> (Cresaro support)". Removing someone from `BOB_PLATFORM_ADMINS` ends their access on their next click.
+
+A platform admin listed in `BOB_WORKSPACES_FILE` is skipped (the log says so), so no team login or Team record is made for them. If one was added as a team member earlier, open **/support → Leave team, keep support access**. This removes them from the team and its lists. It's refused if it would leave the business with no owner, either signed up or with an unused setup link waiting.
+
+
 
 - **Forgotten your password?** on the sign-in page emails a link that works once, for 60 minutes. The page gives the same answer whether or not the email has a login. Limit: 3 requests per email per hour. Choosing a new password signs that login out on every other device.
 - If email isn't set up, or a link doesn't arrive, Cresaro can make a link by hand: Render → live service → **Shell**, then run `node scripts/reset-link.cjs person@example.com`. Give the printed link only to that person.

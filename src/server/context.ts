@@ -12,6 +12,13 @@ export interface Ctx {
   userName: string;
   role: Role;
   org: OrgConfig;
+  /**
+   * Cresaro support access: a platform administrator working in this business
+   * without being a member of it (src/server/auth/support.ts). They act with
+   * owner permissions, every action is recorded under "<name> (Cresaro support)",
+   * and they never appear on the team, diary or member lists.
+   */
+  support?: boolean;
   /** Where the request came from — recorded in the audit log. */
   via: "dashboard" | "bob" | "system" | "integration";
 }

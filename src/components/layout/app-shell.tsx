@@ -124,6 +124,16 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
  */
 function DemoBanner() {
   const { org, data } = useStore();
+  // Cresaro support access: always visible, so it's never mistaken for a normal login.
+  if (data.mode.support)
+    return (
+      <div role="note" className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-[rgb(29_78_216/0.2)] bg-[#eff6ff] px-4 py-1.5 text-center text-[13.5px] text-[#1e3a8a]">
+        <span>
+          <strong className="font-semibold">Cresaro support access</strong> to {org.name}. You&apos;re not on their team; this visit and your changes are recorded in their Activity.
+        </span>
+        <a href="/support" className="font-semibold underline underline-offset-2">Exit support</a>
+      </div>
+    );
   // A live workspace on storage that isn't permanent yet: say so plainly (owners and admins only).
   if (org.dataMode === "live" && data.mode.storageAtRisk)
     return (
@@ -349,6 +359,7 @@ async function signOut() {
 
 export function Avatar({ name, size = 32, className }: { name: string; size?: number; className?: string }) {
   const initials = name
+    .replace(/\(.*\)/, "")
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
@@ -436,6 +447,11 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           <Link role="menuitem" href="/settings" onClick={() => setOpen(false)} className="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[14.5px] text-foreground hover:bg-surface-2">
             <Settings className="size-4 text-subtle" /> Settings
           </Link>
+          {data?.mode.platformAdmin ? (
+            <a role="menuitem" href="/support" onClick={() => setOpen(false)} className="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[14.5px] text-foreground hover:bg-surface-2">
+              <Gauge className="size-4 text-subtle" /> Cresaro support
+            </a>
+          ) : null}
           {data?.mode.platformAdmin ? (
             <Link role="menuitem" href="/cresaro" onClick={() => setOpen(false)} className="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[14.5px] text-foreground hover:bg-surface-2">
               <Gauge className="size-4 text-subtle" /> Cresaro admin

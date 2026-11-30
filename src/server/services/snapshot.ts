@@ -1,5 +1,6 @@
 import "server-only";
 import { isPlatformAdmin } from "@/server/auth/platform";
+import { getDb } from "@/server/db";
 import { listPhotos } from "@/server/services/photos";
 import type { Snapshot } from "@/lib/types";
 import { can } from "@/lib/auth/permissions";
@@ -36,7 +37,7 @@ export function buildSnapshot(ctx: Ctx): Snapshot {
   const jobs = listJobs(ctx).map((j) => (finance ? j : { ...j, quotedValue: 0, depositRequired: 0 }));
   return {
     org: ctx.org,
-    user: { id: ctx.userId, name: ctx.userName, email: usersInOrg(ctx.orgId).find((u) => u.id === ctx.userId)?.email ?? "", role: ctx.role },
+    user: { id: ctx.userId, name: ctx.userName, email: (getDb().prepare("SELECT email FROM users WHERE id = ?").get(ctx.userId) as { email?: string } | undefined)?.email ?? "", role: ctx.role },
     members: usersInOrg(ctx.orgId),
     customers: listCustomers(ctx),
     enquiries: listEnquiries(ctx),
@@ -68,6 +69,7 @@ export function buildSnapshot(ctx: Ctx): Snapshot {
       database: "local-sqlite",
       aiEngine: activeEngine(),
       platformAdmin: isPlatformAdmin(ctx) || undefined,
+      support: ctx.support || undefined,
       storageAtRisk: ctx.org.dataMode === "live" && can(ctx.role, "team.manage") && !storagePersistent() ? true : undefined,
       inviteEmail: ctx.org.dataMode === "live" && mailStatus().configured ? true : undefined,
     },

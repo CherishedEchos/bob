@@ -199,6 +199,25 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   count INTEGER NOT NULL,
   window_start TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS platform_sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS support_access_log (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  user_email TEXT NOT NULL,
+  user_name TEXT NOT NULL,
+  org_id TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  session_hash TEXT,
+  started_at TEXT NOT NULL,
+  ended_at TEXT,
+  end_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS support_access_log_org_idx ON support_access_log(org_id, started_at);
 CREATE TABLE IF NOT EXISTS password_resets (
   token_hash TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -359,6 +378,8 @@ export function initDb(db: DatabaseSync) {
   db.exec(SYSTEM_DDL);
   db.exec(businessDDL());
   addMissingColumns(db);
+  // Support sessions (Cresaro staff in a customer's workspace without being a member). Additive column.
+  if (!(db.prepare("PRAGMA table_info(sessions)").all() as { name: string }[]).some((c) => c.name === "support_log_id")) db.exec("ALTER TABLE sessions ADD COLUMN support_log_id TEXT");
   // A retried upload (same client reference) never creates a second file.
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS job_files_client_ref_idx ON job_files(org_id, client_ref) WHERE client_ref IS NOT NULL");
   db.exec("CREATE INDEX IF NOT EXISTS job_files_job_idx ON job_files(org_id, job_id)");

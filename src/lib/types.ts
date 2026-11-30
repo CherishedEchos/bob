@@ -514,6 +514,8 @@ export interface ModeInfo {
   aiEngine: "rules" | "claude";
   /** A Cresaro platform administrator (sees the restricted admin area). */
   platformAdmin?: boolean;
+  /** This session is Cresaro support access (not a member of the business). */
+  support?: boolean;
   /** Live workspace on storage that isn't declared permanent: records could be lost on a redeploy. Owners/admins only. */
   storageAtRisk?: boolean;
   /** Invite emails are delivered by this server (otherwise the inviter shares the link). */
