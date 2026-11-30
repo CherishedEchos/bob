@@ -98,8 +98,9 @@ function Section({ icon: Icon, title, subtitle, children, defaultOpen = false }:
   );
 }
 
-/** The customer user guide, served from /public so it works for everyone signed in. */
-const GUIDE_URL = "/guide/getting-started-with-bob.pdf";
+/** The guides, served from /public so they work for everyone signed in. The quick start is the default. */
+const QUICK_START_URL = "/guide/meet-bob-quick-start.pdf";
+const MANUAL_URL = "/guide/getting-started-with-bob.pdf";
 
 function SettingsInner() {
   const { data, org, can, setSnapshot, user } = useStore();
@@ -219,30 +220,47 @@ function SettingsInner() {
       </Group>
 
       <Group title="Help & support">
-        <Section icon={BookOpen} title="User guide" subtitle="Getting started with Bob — a step-by-step guide to every part of Bob." defaultOpen={params.get("open") === "help"}>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild>
-              <a href={GUIDE_URL} target="_blank" rel="noreferrer">
-                <BookOpen /> Open the user guide
-              </a>
-            </Button>
-            <Button asChild variant="secondary">
-              <a href={GUIDE_URL} download>
-                <Download /> Download PDF
-              </a>
-            </Button>
+        <Section icon={BookOpen} title="Guides" subtitle="Meet Bob: a five-minute quick start. Plus the full user manual for every screen." defaultOpen={params.get("open") === "help"}>
+          <div className="space-y-4">
+            <div>
+              <p className="text-[15.5px] font-semibold">Meet Bob. Let&apos;s get to work.</p>
+              <p className="t-meta mt-0.5">Eight pages, about five minutes. Start here.</p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <Button asChild>
+                  <a href={QUICK_START_URL} target="_blank" rel="noreferrer">
+                    <BookOpen /> Open the quick-start guide
+                  </a>
+                </Button>
+                <Button asChild variant="secondary">
+                  <a href={QUICK_START_URL} download>
+                    <Download /> Download PDF
+                  </a>
+                </Button>
+              </div>
+            </div>
+            <div className="border-t border-line pt-4">
+              <p className="text-[15.5px] font-semibold">Full user manual</p>
+              <p className="t-meta mt-0.5">Every screen, step by step. Handy when you want the detail.</p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <Button asChild variant="secondary">
+                  <a href={MANUAL_URL} target="_blank" rel="noreferrer">
+                    <BookOpen /> Open the full manual
+                  </a>
+                </Button>
+              </div>
+            </div>
           </div>
         </Section>
         <Section icon={LifeBuoy} title="Getting help" subtitle="Forgotten passwords, the microphone, and who to contact.">
           <ul className="space-y-2.5 text-[15.5px] leading-relaxed">
             <li>
-              <strong className="font-semibold">Forgotten your password?</strong> Ask your workspace owner to set a new one in Settings → User accounts & roles, or contact Cresaro.
+              <strong className="font-semibold">Forgotten your password?</strong> On the sign-in page, tap &ldquo;Forgotten your password?&rdquo; and enter your email. We&apos;ll email you a link that works once, for 60 minutes.
             </li>
             <li>
               <strong className="font-semibold">Microphone not working?</strong> Allow microphone access for this site in your browser or phone settings, then tap Bob&apos;s microphone again. You can always type instead.
             </li>
             <li>
-              <strong className="font-semibold">Something not right?</strong> Contact Cresaro using the details in your welcome email. Tell us what you were doing and, if you can, send a screenshot.
+              <strong className="font-semibold">Something not right?</strong> Contact Cresaro at cresaro.co. Tell us what you were doing and, if you can, send a screenshot.
             </li>
           </ul>
         </Section>

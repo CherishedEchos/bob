@@ -9,7 +9,7 @@
 | `capture.cjs` | Retakes the screenshots from a running copy of Bob. |
 | `build.cjs` | Builds the PDF, the Word file and the HTML page from `content.cjs`. |
 
-Customers open the guide in Bob from **Help & user guide** (account menu), **More → Help** on a phone, or **Settings → Help & support**. These all link to `public/guide/getting-started-with-bob.pdf`, which `build.cjs` updates.
+This is the **full reference manual**. The default guide customers see is the eight-page quick start, *Meet Bob. Let's get to work.* (`docs/quickstart`). The account menu's **Help & quick-start guide** opens the quick start; **Settings → Help & support → Guides** offers both. The manual is served from `public/guide/getting-started-with-bob.pdf`, which `build.cjs` updates.
 
 ## Updating the guide
 
