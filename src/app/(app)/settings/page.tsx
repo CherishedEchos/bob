@@ -192,10 +192,6 @@ function SettingsInner() {
 
       <Group title="Bob preferences">
         <BobSection org={org} owner={owner} save={save} />
-        <Section icon={Smartphone} title="Bob on your phone" subtitle="Add Bob to your home screen so it opens like an app.">
-          <InstallBob />
-          <p className="text-[15px] text-muted-foreground">Already installed? Bob opens full-screen from your home screen icon.</p>
-        </Section>
       </Group>
 
       <Group title="Account">
@@ -248,6 +244,10 @@ function SettingsInner() {
               </div>
             </div>
           </div>
+        </Section>
+        <Section icon={Smartphone} title="Bob on your phone" subtitle="Add Bob to your home screen so it opens like an app.">
+          <InstallBob />
+          <p className="text-[15px] text-muted-foreground">Already installed? Bob opens full-screen from your home screen icon.</p>
         </Section>
         <Section icon={LifeBuoy} title="Getting help" subtitle="Forgotten passwords, the microphone, and who to contact.">
           <ul className="space-y-2.5 text-[15.5px] leading-relaxed">

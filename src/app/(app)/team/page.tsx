@@ -73,6 +73,7 @@ function TeamInner() {
   return (
     <div className="flex flex-col gap-5 lg:gap-6">
       <PageHeader
+        stackActions
         title="Team"
         subtitle={
           <>
