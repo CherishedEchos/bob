@@ -86,10 +86,10 @@ export default function InvitePage() {
             <div>
               <h1 className="text-[22px] font-bold leading-tight tracking-tight">Hi {info.personName?.split(" ")[0]}</h1>
               <p className="t-meta mt-1">
-                {info.owner
-                  ? `Set up your login for ${info.businessName} in Bob. You'll be the owner.`
-                  : info.role === "office"
-                    ? `Set up your login for ${info.businessName} in Bob. You'll be an admin: the diary, jobs, team, customers, materials and money.`
+                {info.owner || info.role === "office"
+                  ? `Set up your login for ${info.businessName} in Bob. You'll be an admin, with full access including money, settings and the team.`
+                  : info.role === "staff"
+                    ? `Set up your login for ${info.businessName} in Bob. You'll have staff access: the diary, jobs, enquiries, customers, tasks, materials and Ask Bob.`
                     : `${info.businessName} has invited you to see your jobs in Bob — when and where you're booked, directions and instructions.`}
               </p>
             </div>
@@ -121,7 +121,7 @@ export default function InvitePage() {
               </p>
             ) : null}
             <Button type="submit" className="w-full" disabled={busy}>
-              {busy ? <Loader2 className="animate-spin" /> : <ArrowRight />} {busy ? "Setting up…" : info.signedInAs && !info.signedInAs.isInvitee ? `Sign in as ${info.personName?.split(" ")[0] ?? "the invited person"}` : info.owner || info.role === "office" ? "Set up my login" : "Accept and see my work"}
+              {busy ? <Loader2 className="animate-spin" /> : <ArrowRight />} {busy ? "Setting up…" : info.signedInAs && !info.signedInAs.isInvitee ? `Sign in as ${info.personName?.split(" ")[0] ?? "the invited person"}` : info.owner || info.role === "office" || info.role === "staff" ? "Set up my login" : "Accept and see my work"}
             </Button>
           </form>
         ) : null}

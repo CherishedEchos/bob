@@ -10,7 +10,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { HolidaysView, PersonLeave } from "@/components/team/leave";
 import { FreshInvite, InviteSomeone, InviteStatusLine, type SentInvite } from "@/components/team/invite";
 import { Archive, CalendarDays, CalendarOff, CalendarPlus, KeyRound, Link2, Mail, Pencil, Phone, RefreshCw, Search, Send, ShieldOff, Trash2, UserPlus, Users } from "lucide-react";
-import { ACCESS_NAME, AccessChoice, type AccessLevel } from "@/components/team/access-choice";
+import { ACCESS_NAME, AccessChoice, asAccessLevel, type AccessLevel } from "@/components/team/access-choice";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import { addDays, formatDayShort, formatTimeRange, relativeDay, weekStart } from "@/lib/dates";
@@ -338,11 +338,11 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
   const [busy, setBusy] = React.useState(false);
   const [confirm, setConfirm] = React.useState<"revoke" | "archive" | "delete" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [inviteRole, setInviteRole] = React.useState<AccessLevel>("worker");
+  const [inviteRole, setInviteRole] = React.useState<AccessLevel>("staff");
   const [changing, setChanging] = React.useState(false);
-  const [newRole, setNewRole] = React.useState<AccessLevel>("worker");
+  const [newRole, setNewRole] = React.useState<AccessLevel>("staff");
   React.useEffect(() => {
-    setInviteRole("worker");
+    setInviteRole("staff");
     setChanging(false);
     setLink(null);
     setConfirm(null);
@@ -453,17 +453,13 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
                 <StatusText tone={ACCESS_LABEL[a.state].tone}>{ACCESS_LABEL[a.state].label}</StatusText>
               </div>
               <p className="mt-1 text-[15px] text-muted-foreground">
-                {a.state === "accepted" && admin === "owner"
-                  ? "Owner: full access, including Settings and connected accounts."
-                  : a.state === "accepted" && admin === "office"
-                    ? "Admin: Diary, Jobs, Team, Enquiries, Customers, Materials, Merchants, Tasks and Money. Can schedule work and invite staff. Can't change Settings or connected accounts."
-                    : a.state === "accepted" && admin === "staff"
-                      ? "Site team: only the jobs they're booked on, with site details, drawings, photos and updates. They can add tasks and materials on those jobs. No money, customers list or wider schedule."
-                    : a.state === "accepted"
-                      ? "They sign in to My work: only the jobs they're booked on, the site details and their tasks. No prices, customers list or the wider schedule."
-                      : a.state === "pending"
-                        ? `${ACCESS_NAME[a.role ?? "worker"]} invite sent. They get that access when they accept.`
-                        : "Invite them to see their own bookings, site addresses and instructions on their phone. They can be booked without it."}
+                {a.state === "accepted" && (admin === "owner" || admin === "office")
+                  ? "Admin: everything, including money, settings and the team."
+                  : a.state === "accepted"
+                    ? "Staff: the diary, jobs, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings."
+                    : a.state === "pending"
+                      ? `${ACCESS_NAME[a.role ?? "staff"]} invite sent. They get that access when they accept.`
+                      : "Invite them so they can sign in to Bob. They can be booked without it."}
               </p>
               {!p.archivedAt && a.state !== "accepted" && a.state !== "pending" && !link ? (
                 <div className="mt-3">
@@ -476,7 +472,7 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
                   <div className="mt-3 flex gap-2">
                     <Button
                       size="sm"
-                      disabled={busy || newRole === (a.role ?? "worker")}
+                      disabled={busy || newRole === asAccessLevel(a.role)}
                       onClick={async () => {
                         setBusy(true);
                         const r = await actions.run("setAccess", { personId: p.id, role: newRole });
@@ -525,8 +521,8 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
                     Cancel invite
                   </Button>
                 ) : null}
-                {(a.state === "accepted" || a.state === "pending") && !changing && !p.archivedAt && p.userId !== data.user.id && (isOwner || (a.role !== "owner" && a.role !== "office")) ? (
-                  <Button size="sm" variant="secondary" onClick={() => { setNewRole((a.role as AccessLevel) ?? "worker"); setChanging(true); setError(null); }}>
+                {(a.state === "accepted" || a.state === "pending") && !changing && !p.archivedAt && p.userId !== data.user.id && isOwner ? (
+                  <Button size="sm" variant="secondary" onClick={() => { setNewRole(asAccessLevel(a.role)); setChanging(true); setError(null); }}>
                     <KeyRound /> Change access
                   </Button>
                 ) : null}
@@ -572,7 +568,7 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
                   <Archive /> Archive
                 </Button>
               ) : null}
-              {a.deletable && p.userId !== data.user.id && (isOwner || (a.role !== "owner" && a.role !== "office")) && confirm !== "delete" ? (
+              {a.deletable && p.userId !== data.user.id && isOwner && confirm !== "delete" ? (
                 <Button size="sm" variant="ghost" className="text-danger-fg" onClick={() => setConfirm("delete")}>
                   <Trash2 /> Delete permanently
                 </Button>

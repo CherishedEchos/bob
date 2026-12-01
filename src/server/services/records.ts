@@ -277,6 +277,12 @@ export function createJob(ctx: Ctx, input: unknown): Result<Job> {
   const parsed = jobInputSchema.safeParse(input);
   if (!parsed.success) return fail("invalid", "Check the job details.", toFieldErrors(parsed.error));
   const v = parsed.data;
+  // Staff never set money: the job's value and deposit come from an admin (or the accepted quote).
+  if (!can(ctx.role, "finance.read")) {
+    v.quotedValue = 0;
+    v.depositRequired = 0;
+    v.depositDueDate = undefined;
+  }
   if (v.customerId && !getCustomer(ctx, v.customerId)) return fail("not_found", "Customer not found");
   const fromEnquiry = v.enquiryId ? getEnquiry(ctx, v.enquiryId) : undefined;
   if (v.enquiryId && !fromEnquiry) return fail("not_found", "Enquiry not found");
@@ -341,6 +347,12 @@ export function updateJob(ctx: Ctx, id: string, patch: unknown): Result<Job> {
   const parsed = jobPatchSchema.safeParse(patch);
   if (!parsed.success) return fail("invalid", "Check the job details.", toFieldErrors(parsed.error));
   const p = parsed.data as Record<string, unknown>;
+  // Staff can't change money on a job, whatever the request says.
+  if (!can(ctx.role, "finance.read")) {
+    delete p.quotedValue;
+    delete p.depositRequired;
+    delete p.depositDueDate;
+  }
   const quoted = (p.quotedValue as number | undefined) ?? j.quotedValue;
   const deposit = (p.depositRequired as number | undefined) ?? j.depositRequired;
   if (deposit > quoted) return fail("invalid", "Deposit can't be more than the quote", { depositRequired: "Deposit can't be more than the quote" });

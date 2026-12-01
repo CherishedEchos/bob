@@ -48,7 +48,7 @@ This is a **separate** Render web service from the sales demo (`bob`, free plan,
 - **Demo sign-ins and sample-data seeding:** `BOB_DEMO_WORKSPACES=off` means no demo workspaces or demo users exist. The sign-in page offers no demo, and `owner@ninety3.example` with `bob-demo` is refused.
 - **Reset controls:** "Reset sample data" is refused by the server for any live workspace (it only works on `dataMode: "sample"`), and provisioned workspaces are always live.
 
-## 4. Create the workspace, make Luke Owner and Ryan Admin, invite them
+## 4. Create the workspace, make Luke and Ryan Admins, invite them
 
 There's no sign-up screen. The workspace is created from a Secret File when the service first starts:
 
@@ -56,7 +56,7 @@ There's no sign-up screen. The workspace is created from a Secret File when the 
 2. Replace `LUKE_LOGIN_EMAIL` and `RYAN_LOGIN_EMAIL` with the emails they'll sign in with.
 3. Render → live service → **Environment → Secret Files → Add Secret File**: filename `workspaces.json`, paste the contents.
 4. Within seconds of each start, Bob creates the empty live workspace and Team records for each person, and prints **one single-use invite link each** to **Logs**:
-   - the role is whatever the file says: `"owner"` (Owner) or `"office"` (Admin). Co-owners are simply two `"owner"` users;
+   - everyone listed in the file becomes an **Admin** (full access); `"owner"` and `"office"` both mean Admin;
    - this happens when the database is first opened. The sign-in page opens it, and Render's health check (`/login`) loads that page every few seconds, so keep the health check path as `/login`. (Before this fix, nothing opened the database until someone tried to sign in, so no links appeared in the logs after a deploy);
    - search the logs for `invite link for`;
    - each link expires after 7 days and works only for that email.
@@ -65,12 +65,12 @@ There's no sign-up screen. The workspace is created from a Secret File when the 
 7. Removing a temporary owner (e.g. a Cresaro test login): another owner opens **Team → that person → Remove access**. An owner can remove a co-owner, but never themselves and never the last owner. Also delete them from the Secret File.
 
 Later invitations are made in the app: **Team → Invite someone** (name, email and access level). Access levels:
-- **My work only:** their own bookings, site details and tasks.
-- **Site team:** My work, plus adding tasks and materials on the jobs they're booked on. No money, customers, enquiries, settings or Ask Bob.
-- **Admin:** the whole business except Settings.
-- **Owner:** everything.
+- **Admin:** everything, including money, settings, the team and permissions.
+- **Staff:** the operational side: overview, the whole diary, jobs, enquiries, customers, tasks, materials, documents shared with the team, photos and Ask Bob. No money or commercially sensitive information (job values, quotes, invoices, payments, costs, prices, office-only files), no settings, no team management. Ask Bob follows the same rules.
 
-Only an owner can grant or remove Admin or Owner. In **Team**, tap a person to **Change access** (takes effect on their next click), **Remove access**, **Archive** (keeps their history), or **Delete permanently** (only when they have no history; their email can then be invited again). Nobody can change or delete their own access, and the last owner can't be removed. Those *are* emailed, if `BOB_MAIL_TRANSPORT` is set up. Otherwise Bob shows the link and says plainly that nothing was sent.
+Employee or Subcontractor is a separate choice (employment type) and doesn't change access. Older roles convert automatically on start-up: the old Admin becomes Admin, and My work only / Site team become Staff (the log says how many were converted).
+
+Only an Admin can invite people or change access. In **Team**, tap a person to **Change access** (takes effect on their next click), **Remove access**, **Archive** (keeps their history), or **Delete permanently** (only when they have no history; their email can then be invited again). Nobody can change or delete their own access, and the last Admin can't be removed. Those *are* emailed, if `BOB_MAIL_TRANSPORT` is set up. Otherwise Bob shows the link and says plainly that nothing was sent.
 
 ## 4-support. Cresaro support access (platform administrators)
 
@@ -142,4 +142,4 @@ Nothing below is done for you. Each step is yours.
 
 **E. When you're ready, and not before**
 1. Send Luke his link, and Ryan his, yourself.
-2. After they accept: Luke is shown as **Owner** and Ryan as **Admin** in Settings → Team, and there's **no** "storage isn't permanent" strip.
+2. After they accept: Luke and Ryan are both shown as **Admin** in Settings → Team, and there's **no** "storage isn't permanent" strip.

@@ -119,7 +119,7 @@ describe("Co-owners", () => {
     const again = ok(await Inv.resendInvite(ryan, { personId: inv.personId, origin: ORIGIN }));
     expect(T.inviteInfo(inv.path.split("/").pop()!).state).toBe("revoked");
     const s = session(ok(T.acceptInvite(again.path.split("/").pop()!, { password: "sam-test-pass" })).token);
-    expect(s.role).toBe("worker");
+    expect(s.role).toBe("staff"); // new invites default to Staff
     expect(T.acceptInvite(again.path.split("/").pop()!, { password: "sam-test-pass" }).ok).toBe(false);
   });
 });

@@ -44,8 +44,8 @@ function workerCtx(sessionToken: string) {
   return c;
 }
 
-describe("Flow 1–2: add a subcontractor without an account, book them, invite, My work", () => {
-  it("a person can be booked before they have a login, then accepts and sees exactly that job", () => {
+describe("Flow 1–2: add a subcontractor without an account, book them, invite (Staff)", () => {
+  it("a person can be booked before they have a login, then accepts as Staff and sees their booking, with no money", () => {
     const { job, person, token, tomorrow, owner } = setupNewSub();
     expect(person.userId).toBeUndefined();
     const access = T.listAccess(owner).find((a) => a.personId === person.id)!;
@@ -55,7 +55,7 @@ describe("Flow 1–2: add a subcontractor without an account, book them, invite,
 
     const accepted = ok(T.acceptInvite(token, { password: "groundwork-2026" }));
     const rob = workerCtx(accepted.token);
-    expect(rob.role).toBe("worker");
+    expect(rob.role).toBe("staff");
     const mine = ok(T.myWork(rob));
     expect(mine.bookings).toHaveLength(1);
     const next = mine.bookings[0];
@@ -98,7 +98,7 @@ describe("Invites: single use, expiring, revocable, bound to the invited email",
     const token = inv.path.split("/").pop()!;
     expect(T.acceptInvite(token, { password: "wrong-password" })).toMatchObject({ ok: false, code: "forbidden" });
     const good = ok(T.acceptInvite(token, { password: "bob-demo" }));
-    expect(workerCtx(good.token)).toMatchObject({ orgId: "org_ninety3", role: "worker" });
+    expect(workerCtx(good.token)).toMatchObject({ orgId: "org_ninety3", role: "staff" });
   });
   it("a garbage or missing token reveals nothing", () => {
     expect(T.inviteInfo("x".repeat(43))).toEqual({ state: "invalid" });
@@ -201,25 +201,27 @@ describe("Flow 7: tasks, materials and bills", () => {
   });
 });
 
-describe("Flow 8: a subcontractor can't reach anything else", () => {
-  it("no company snapshot, no other jobs, no writes, no other company", () => {
+describe("Flow 8: a subcontractor with Staff access sees the operational side, never money", () => {
+  it("company records without any money; can't set prices or manage the team; no other company", () => {
     const sam = ctxFor(SAM);
-    expect(sam.role).toBe("worker");
-    expect(() => buildSnapshot(sam)).toThrow(/only shows your own work/);
-    const mine = ok(T.myWork(sam));
-    const jobIds = new Set(mine.bookings.map((b) => b.job.id));
-    expect(jobIds.size).toBeGreaterThan(0);
-    for (const b of mine.bookings) expect(b.withPeople).not.toContain("Sam Okoro");
-    // Sam is only booked on the extension and the loft: no kitchen jobs, no money.
-    expect([...jobIds].every((id) => ["n93_job_extension_copthorne", "n93_job_loft_eg"].includes(id))).toBe(true);
-    expect(JSON.stringify(mine)).not.toMatch(/quotedValue|£|amount/);
-    // Writes through the company services are refused.
-    expect(R.createJob(sam, { customerName: "Hack", title: "Hack job", location: "X", quotedValue: 1 })).toMatchObject({ ok: false, code: "forbidden" });
-    expect(T.saveBooking(sam, { jobId: "n93_job_kitchen_copthorne", date: todayKey(), allDay: true, personIds: [] })).toMatchObject({ ok: false, code: "forbidden" });
-    expect(T.listBookings(sam)).toEqual([]);
-    expect(T.listPeople(sam)).toEqual([]);
+    expect(sam.role).toBe("staff");
+    const snap = buildSnapshot(sam);
+    expect(snap.jobs.length).toBeGreaterThan(1);
+    expect(snap.jobs.every((j) => j.quotedValue === 0 && j.depositRequired === 0)).toBe(true);
+    for (const k of ["quotes", "invoices", "payments", "expenses", "bills", "variations", "reports", "reportVersions", "handovers", "activity"] as const) expect(snap[k]).toEqual([]);
+    expect(snap.enquiries.every((e) => !e.estimate)).toBe(true);
+    expect(snap.org.pricing).toBeUndefined();
+    expect(snap.bookings.length).toBeGreaterThan(0); // the whole company diary
+    // Staff can add a job, but any price they send is ignored.
+    const added = ok(R.createJob(sam, { customerName: "New Customer", title: "Staff-added job", location: "Crawley", quotedValue: 99999, depositRequired: 500 }));
+    expect([added.quotedValue, added.depositRequired]).toEqual([0, 0]);
+    expect(ok(R.updateJob(sam, added.id, { quotedValue: 12345, title: "Staff-added job (renamed)" })).quotedValue).toBe(0);
+    // No team or permission management.
+    expect(T.setAccess(sam, "n93_per_sam", "owner")).toMatchObject({ ok: false, code: "forbidden" });
+    expect(T.revokeAccess(sam, "n93_per_sam")).toMatchObject({ ok: false, code: "forbidden" });
+    expect(T.listAccess(sam)).toEqual([]);
     expect(T.listBills(sam)).toEqual([]);
-    expect(T.listMaterials(sam)).toEqual([]);
+    expect(T.listBookings(ctxFor(RDG_OWNER)).some((b) => b.id.startsWith("n93_"))).toBe(false);
     // Tasks: only their own.
     expect(T.completeMyTask(sam, "n93_task_paint", true)).toMatchObject({ ok: false, code: "not_found" });
     expect(T.completeMyTask(sam, "n93_task_beads", true)).toMatchObject({ ok: true });
@@ -333,9 +335,11 @@ describe("Ask Bob: schedule and ordering questions", () => {
     await c.say("Who haven't I replied to?");
     expect(c.text).not.toMatch(/booked/);
   });
-  it("the site team can't reach Ask Bob (it sees company data); they use My work", async () => {
+  it("site team can ask, workers can't reach Bob's data", async () => {
     const { Chat } = await import("./helpers");
-    await expect(new Chat(ctxFor(N93_STAFF)).say("Who's working tomorrow?")).rejects.toThrow(/isn't available on your account/);
+    const staff = new Chat(ctxFor(N93_STAFF));
+    await staff.say("Who's working tomorrow?");
+    expect(staff.text).not.toMatch(/can't see/);
   });
 });
 

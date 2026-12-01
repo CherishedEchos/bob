@@ -153,9 +153,10 @@ describe("Jobs", () => {
     expect(listUpdates(ctx).some((u) => u.jobId === "n93_job_loft_eg" && /Steels delivered/.test(u.note ?? ""))).toBe(true);
   });
 
-  it("a site account can't change prices or customers", async () => {
+  it("a staff account can update customers but can't touch money or the team's leave", async () => {
     const ctx = ctxFor(N93_STAFF);
-    expect((await propose(ctx, "update_customer", { customerId: "n93_cus_mackay", name: "X Y" })).kind).toBe("forbidden");
+    expect((await propose(ctx, "update_customer", { customerId: "n93_cus_mackay", name: "X Y" })).kind).toBe("action");
+    expect((await propose(ctx, "record_payment", { jobId: "n93_job_loft_eg", amount: 5600, type: "deposit", method: "bank_transfer", receivedAt: nextMon() })).kind).toBe("forbidden");
     expect((await propose(ctx, "book_holiday", { person: "Liam", startDate: nextMon() })).kind).toBe("forbidden");
   });
 

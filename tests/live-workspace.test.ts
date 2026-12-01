@@ -92,20 +92,21 @@ describe("Provisioning a live workspace", () => {
     expect(db.prepare("SELECT 1 FROM invites WHERE token_hash = ?").get(tok)).toBeUndefined();
     // Invite page shows the right role, without an account yet.
     expect(T.inviteInfo(tok)).toMatchObject({ state: "pending", personName: "Luke", owner: true, hasAccount: false });
-    expect(T.inviteInfo(second.invites[1].path.split("/").pop()!)).toMatchObject({ personName: "Ryan", role: "office", owner: false });
+    // "office" in the workspaces file now also means Admin (full access).
+    expect(T.inviteInfo(second.invites[1].path.split("/").pop()!)).toMatchObject({ personName: "Ryan", role: "owner", owner: true });
   });
 
-  it("Luke becomes owner and Ryan admin, linked to their Team records; both sign in to the live workspace", () => {
+  it("Luke and Ryan both become Admin, linked to their Team records; both sign in to the live workspace", () => {
     const { luke, ryan } = liveTeam();
     expect(luke.role).toBe("owner");
-    expect(ryan.role).toBe("office");
+    expect(ryan.role).toBe("owner");
     expect(luke.orgId).toBe(ryan.orgId);
     expect(luke.org.slug).toBe("live-test");
     const people = T.listPeople(luke);
     expect(people.find((p) => p.name === "Luke")!.userId).toBe(luke.userId);
     expect(people.find((p) => p.name === "Ryan")!.userId).toBe(ryan.userId);
     const access = T.listAccess(luke);
-    expect(access.find((a) => a.personId === people.find((p) => p.name === "Ryan")!.id)).toMatchObject({ state: "accepted", role: "office" });
+    expect(access.find((a) => a.personId === people.find((p) => p.name === "Ryan")!.id)).toMatchObject({ state: "accepted", role: "owner" });
     // Signing in with a password lands in the same workspace.
     const s = authenticate(RYAN, "ryan-test-pass");
     expect(s.ok && session(s.token).orgId).toBe(luke.orgId);
@@ -123,27 +124,26 @@ describe("Owner (Luke) and Admin (Ryan) capabilities", () => {
       expect(can("office", p), p).toBe(true);
     }
   });
-  it("differences: only the owner manages Settings, connected accounts and data deletion", () => {
+  it("no differences: Luke and Ryan both manage Settings, connected accounts and data deletion", () => {
     for (const p of ["settings.manage", "integrations.manage", "data.delete"] as const) {
       expect(can("owner", p)).toBe(true);
-      expect(can("office", p)).toBe(false);
+      expect(can("office", p)).toBe(true);
     }
   });
-  it("Ryan can add and invite a subcontractor, but can't make anyone an admin or remove Luke", () => {
+  it("either admin can invite Staff or another Admin; neither can remove themselves; the last admin always stays", () => {
     const { luke, ryan } = liveTeam();
     const sub = ok(T.createPerson(ryan, { name: "Dan Price", kind: "subcontractor", trade: "Electrician", email: "dan@sparks-test.example" }));
-    expect(ok(T.createInvite(ryan, sub.id)).role).toBe("worker");
+    expect(ok(T.createInvite(ryan, sub.id)).role).toBe("staff");
     const temp = ok(T.createPerson(ryan, { name: "Office Temp", kind: "employee", email: "temp@live-test.example" }));
-    expect(T.createInvite(ryan, temp.id, undefined, "office")).toMatchObject({ ok: false, code: "forbidden" });
-    expect(ok(T.createInvite(luke, temp.id, undefined, "office")).role).toBe("office");
+    expect(ok(T.createInvite(ryan, temp.id, undefined, "owner")).role).toBe("owner");
     const lukePerson = T.listPeople(ryan).find((p) => p.name === "Luke")!;
-    expect(T.revokeAccess(ryan, lukePerson.id)).toMatchObject({ ok: false });
     const ryanPerson = T.listPeople(ryan).find((p) => p.name === "Ryan")!;
-    expect(T.revokeAccess(luke, lukePerson.id)).toMatchObject({ ok: false });
-    // The owner can remove an admin login.
+    expect(T.revokeAccess(luke, lukePerson.id)).toMatchObject({ ok: false }); // not yourself
+    // Luke can remove Ryan (two admins), but then Ryan can't remove Luke, and Luke is the last admin.
     expect(T.revokeAccess(luke, ryanPerson.id).ok).toBe(true);
     expect(getDb().prepare("SELECT 1 FROM memberships WHERE org_id = ? AND user_id = ?").get(luke.orgId, ryan.userId)).toBeUndefined();
     expect(getDb().prepare("SELECT role FROM memberships WHERE org_id = ? AND user_id = ?").get(luke.orgId, luke.userId)).toMatchObject({ role: "owner" });
+    expect(T.setAccess(luke, lukePerson.id, "staff")).toMatchObject({ ok: false });
   });
 });
 
@@ -194,27 +194,23 @@ describe("Privacy between companies", () => {
   });
 });
 
-describe("Subcontractors only see their own work", () => {
-  it("an invited subcontractor sees the job they're booked on and nothing else", () => {
+describe("Subcontractors with Staff access", () => {
+  it("an invited subcontractor (Staff) sees the company's jobs and diary but no money, and can't manage the team", () => {
     const { luke, ryan } = liveTeam();
     const mine = ok(R.createJob(luke, { customerName: "Customer A", title: "Garden room", location: "Lingfield", quotedValue: 9000 }));
-    const other = ok(R.createJob(luke, { customerName: "Customer B", title: "Kitchen fit", location: "Crawley", quotedValue: 15000 }));
+    ok(R.createJob(luke, { customerName: "Customer B", title: "Kitchen fit", location: "Crawley", quotedValue: 15000 }));
     const sub = ok(T.createPerson(ryan, { name: "Dan Price", kind: "subcontractor", trade: "Electrician", email: "dan@sparks-test.example" }));
     const day = addDays(todayKey(), 1);
     ok(T.saveBooking(ryan, { jobId: mine.id, date: day, startTime: "08:00", endTime: "16:00", personIds: [sub.id] }));
-    ok(T.saveBooking(ryan, { jobId: other.id, date: day, startTime: "08:00", endTime: "16:00", personIds: [] }));
     const link = ok(T.createInvite(ryan, sub.id)).path.split("/").pop()!;
     const dan = session(ok(T.acceptInvite(link, { password: "dan-test-pass" })).token);
-    expect(dan.role).toBe("worker");
-    const work = ok(T.myWork(dan));
-    expect(work.bookings.map((b) => b.job.title)).toEqual(["Garden room"]);
-    expect(JSON.stringify(work)).not.toContain("Kitchen fit");
-    expect(JSON.stringify(work)).not.toContain("9000");
-    expect(() => buildSnapshot(dan)).toThrow();
-    expect(R.listJobs(dan).length === 0 || !can(dan.role, "records.read")).toBe(true);
-    expect(T.listBookings(dan)).toHaveLength(0);
-    expect(T.listPeople(dan)).toHaveLength(0);
-    expect(T.saveBooking(dan, { jobId: mine.id, date: day, allDay: true }).ok).toBe(false);
+    expect(dan.role).toBe("staff");
+    const snap = buildSnapshot(dan);
+    expect(snap.jobs.map((j) => j.title).sort()).toEqual(["Garden room", "Kitchen fit"]);
+    expect(JSON.stringify(snap)).not.toMatch(/9000|15000/);
+    expect(T.listBookings(dan).length).toBeGreaterThan(0);
+    expect(T.createInvite(dan, sub.id)).toMatchObject({ ok: false, code: "forbidden" });
+    expect(T.listAccess(dan)).toEqual([]);
   });
 });
 

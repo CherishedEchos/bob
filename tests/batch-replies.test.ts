@@ -126,7 +126,8 @@ describe("Batch replies — drafting", () => {
     const someId = outstandingIds(n93)[0];
     const other = prepareBatch(ctxFor(RDG_OWNER), [someId]);
     expect(other.ok && other.value.items).toEqual([]);
-    expect(prepareBatch(ctxFor(N93_STAFF)).ok).toBe(false);
+    // Staff handle enquiries too (drafting only; sending needs an admin's email access).
+    expect(prepareBatch(ctxFor(N93_STAFF)).ok).toBe(true);
   });
 });
 

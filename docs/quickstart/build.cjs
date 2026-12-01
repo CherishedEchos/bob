@@ -98,7 +98,7 @@ const P2 = `<section class="page">
       ${card('Invite your team', `${steps([
         'Go to <b>Team</b> and tap <b>Invite someone</b>.',
         'Add their name and email, and choose <b>Employee</b> or <b>Subcontractor</b>.',
-        'Choose what they see: <b>My work only</b> or <b>Site team</b> (just their own jobs), <b>Admin</b> (everything except Settings) or <b>Owner</b>.',
+        'Choose <b>Staff</b> (everything day to day, but no money or settings) or <b>Admin</b> (everything).',
         'Tap <b>Send invite</b>. Bob emails them a secure link.',
       ])}<p class="small">Email not arrived? Tap <b>Resend invite</b>; the old link stops working. Tap someone in <b>Team</b> to change their access, remove it, or archive them.</p>`, I.team)}
     </div>
@@ -141,7 +141,7 @@ const P4 = `<section class="page">
   </div>
   <div class="grid g-2 tight">
     <div class="note"><b>Week, Month or Team view.</b> Switch views at the top of the diary. On a phone, swipe through the days.</div>
-    <div class="note"><b>Your team sees their own work.</b> People on <b>My work only</b> see just their bookings: the address, directions, times and notes.</div>
+    <div class="note"><b>Everyone sees the same diary.</b> Staff see the whole diary and every job, but never prices, invoices or payments.</div>
   </div>
   ${say(["Who's free on Friday?", "Book Tom on the loft conversion next Monday and Tuesday", "Jack is on holiday from 14 to 18 December"], 'Say to Bob')}
   ${foot(4)}

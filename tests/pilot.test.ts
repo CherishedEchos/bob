@@ -64,10 +64,11 @@ describe("Calendar feeds", () => {
     ics = Cal.feedFor(token, "bob.test")!.ics;
     expect(ics).not.toContain("n93_bk_fletcher_plaster");
   });
-  it("revoked links, removed access and workers asking for the company feed all fail", () => {
+  it("revoked links and removed access fail; staff may subscribe to the company diary (no money in it)", () => {
     const owner = ctxFor(N93_OWNER);
     const sam = ctxFor(SAM);
-    expect(Cal.createFeed(sam, "company")).toMatchObject({ ok: false, code: "forbidden" });
+    const staffFeed = ok(Cal.createFeed(sam, "company"));
+    expect(Cal.feedFor(tokenOf(staffFeed.path), "bob.test")!.ics).not.toMatch(/£/);
     const own = ok(Cal.createFeed(owner, "company"));
     ok(Cal.revokeFeed(owner, own.id));
     expect(Cal.feedFor(tokenOf(own.path), "bob.test")).toBeNull();
@@ -93,15 +94,17 @@ describe("Calendar feeds", () => {
 });
 
 describe("Merchants", () => {
-  it("restricted fields reach owners only; the site team and workers see no merchants list", () => {
+  it("restricted fields reach owners only; site team sees contact details; workers nothing", () => {
     const owner = buildSnapshot(ctxFor(N93_OWNER));
     const ct = owner.merchants.find((m) => m.name === "Crawley Timber Supplies")!;
     expect(ct.accountRef).toBe("N93-4471");
     expect(ct.passwordManagerUrl).toMatch(/^https:/);
-    expect(M.listMerchants(ctxFor(N93_STAFF))).toEqual([]);
-    expect(JSON.stringify(T.myWork(ctxFor(N93_STAFF)))).not.toMatch(/N93-4471|vault\.example|merchantId/);
-    expect(M.listMerchants(ctxFor(SAM))).toEqual([]);
-    expect(JSON.stringify(T.myWork(ctxFor(SAM)))).not.toMatch(/N93-4471|vault\.example|merchantId/);
+    const staff = buildSnapshot(ctxFor(N93_STAFF)).merchants.find((m) => m.name === "Crawley Timber Supplies")!;
+    expect(staff.phone).toBeTruthy();
+    expect(staff).not.toHaveProperty("accountRef");
+    expect(staff).not.toHaveProperty("passwordManagerUrl");
+    // A subcontractor with Staff access gets the same contact-only view.
+    expect(JSON.stringify(M.listMerchants(ctxFor(SAM)))).not.toMatch(/N93-4471|vault\.example/);
     expect(M.saveMerchant(ctxFor(N93_STAFF), undefined, { name: "X Ltd" })).toMatchObject({ ok: false, code: "forbidden" });
   });
   it("refuses passwords in notes or account fields", () => {

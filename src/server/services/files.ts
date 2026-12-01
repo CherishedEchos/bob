@@ -120,7 +120,8 @@ export function listFiles(ctx: Ctx, opts: { includeDeleted?: boolean } = {}): Jo
   const all = scoped(ctx).list<Row>("job_files", { where: opts.includeDeleted ? undefined : "deleted_at IS NULL", order: "created_at DESC" });
   // Exported handover reports can show money: owners and admins only.
   const rows = isManager(ctx) ? all : all.filter((f) => !f.reportId);
-  if (can(ctx.role, "records.read")) return rows.map(meta);
+  // Staff see files shared with the team (and their own uploads); "office only" files are for admins.
+  if (can(ctx.role, "records.read")) return (isManager(ctx) ? rows : rows.filter((f) => f.visibility === "team" || f.uploadedByUserId === ctx.userId)).map(meta);
   if (!can(ctx.role, "mywork.read")) return [];
   const jobs = workerJobIds(ctx);
   return rows.filter((f) => f.jobId && jobs.has(f.jobId) && f.visibility === "team").map(meta);
@@ -134,7 +135,7 @@ const meta = (r: Row): JobFile => {
 
 function canSee(ctx: Ctx, f: Row): boolean {
   if ((f.deletedAt || f.reportId) && !isManager(ctx)) return false;
-  if (can(ctx.role, "records.read")) return true;
+  if (can(ctx.role, "records.read")) return isManager(ctx) || f.visibility === "team" || f.uploadedByUserId === ctx.userId;
   if (!can(ctx.role, "mywork.read")) return false;
   return !!f.jobId && f.visibility === "team" && workerJobIds(ctx).has(f.jobId);
 }

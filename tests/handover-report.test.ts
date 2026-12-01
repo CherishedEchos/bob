@@ -55,10 +55,10 @@ describe("Job updates", () => {
     expect(f.updateId).toBe(b.id);
     expect(U.listUpdates(owner).filter((u) => u.jobId === GR && (u.id === a.id || u.id === b.id))).toHaveLength(2);
   });
-  it("crew can add updates only on jobs they're booked on; only author or managers edit", () => {
+  it("staff can add updates on any job; only the author or an admin edits one; other companies can't", () => {
     const sam = ctxFor(SAM);
     expect(U.createUpdate(sam, { jobId: "n93_job_extension_copthorne", note: "Skimmed" })).toMatchObject({ ok: true });
-    expect(U.createUpdate(sam, { jobId: GR, note: "x" })).toMatchObject({ ok: false, code: "not_found" });
+    expect(U.createUpdate(sam, { jobId: GR, note: "Checked the doors" })).toMatchObject({ ok: true });
     const owners = ok(U.createUpdate(ctxFor(N93_OWNER), { jobId: "n93_job_extension_copthorne", note: "Office note" }));
     expect(U.editUpdate(sam, owners.id, { note: "changed" })).toMatchObject({ ok: false });
     expect(U.createUpdate(ctxFor(RDG_OWNER), { jobId: GR, note: "x" })).toMatchObject({ ok: false, code: "not_found" });

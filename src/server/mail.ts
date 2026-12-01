@@ -155,14 +155,14 @@ const originOf = (url: string) => {
 };
 
 /** The invitation email: names the business and who invited them. Plain and short. */
-export function inviteEmail(a: { businessName: string; inviterName: string; personName: string; url: string; expiresAt: string; existingAccount: boolean; myWorkOnly: boolean; access?: "worker" | "staff" | "office" | "owner" }): { subject: string; text: string; html: string; storedText: string } {
+export function inviteEmail(a: { businessName: string; inviterName: string; personName: string; url: string; expiresAt: string; existingAccount: boolean; myWorkOnly: boolean; access?: "staff" | "owner" }): { subject: string; text: string; html: string; storedText: string } {
   const until = new Date(a.expiresAt).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/London" });
   const subject = `${a.inviterName} has invited you to ${a.businessName} on Bob`;
   const what =
     a.access === "staff"
-      ? "You'll see the jobs you're booked on: dates, times, the site address, directions, drawings and what to know when you arrive. From your phone you can add progress photos and updates, keep track of your tasks and add materials that are needed."
+      ? `You'll have staff access to ${a.businessName} in Bob: the diary, jobs, enquiries, customers, tasks, materials, photos and documents, and Ask Bob.`
       : a.access === "owner"
-        ? `You'll be an owner of ${a.businessName} in Bob, with full access to the business.`
+        ? `You'll be an admin of ${a.businessName} in Bob, with full access to the business, including money, settings and the team.`
         : a.myWorkOnly
           ? "You'll see the jobs you're booked on: dates, times, the site address, directions and what to know when you arrive. You can add progress photos and updates from your phone."
           : `You'll be able to see and manage ${a.businessName}'s work in Bob.`;

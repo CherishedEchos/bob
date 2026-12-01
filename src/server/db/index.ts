@@ -401,28 +401,22 @@ export function initDb(db: DatabaseSync) {
   provisionWorkspaces(db);
   addNinety3Wordmark(db);
   applyDemoAccounts(db);
-  linkDemoSiteTeam(db);
+  normaliseRoles(db);
 }
 
 /**
- * Sample workspaces only: Site team logins see My work, so each demo site-team
- * login is linked to the demo employee with the most bookings (once). Live
- * workspaces are never touched.
+ * Customers have two roles: Admin (owner) and Staff (staff). Older roles are
+ * converted on every start (idempotent, nothing else touched): office → owner,
+ * worker → staff, for logins and for invites not yet accepted.
  */
-function linkDemoSiteTeam(db: DatabaseSync) {
-  const rows = db
-    .prepare(
-      `SELECT m.org_id, m.user_id FROM memberships m JOIN orgs o ON o.id = m.org_id
-       WHERE m.role = 'staff' AND json_extract(o.config, '$.dataMode') = 'sample'
-       AND NOT EXISTS (SELECT 1 FROM people p WHERE p.org_id = m.org_id AND p.user_id = m.user_id)`,
-    )
-    .all() as { org_id: string; user_id: string }[];
-  for (const r of rows) {
-    const people = db.prepare("SELECT id FROM people WHERE org_id = ? AND kind = 'employee' AND user_id IS NULL AND archived_at IS NULL").all(r.org_id) as { id: string }[];
-    const bookings = (db.prepare("SELECT person_ids FROM bookings WHERE org_id = ?").all(r.org_id) as { person_ids: string | null }[]).map((b) => b.person_ids ?? "");
-    const best = people.map((p) => ({ id: p.id, n: bookings.filter((b) => b.includes(`"${p.id}"`)).length })).sort((a, b) => b.n - a.n)[0];
-    if (best?.n) db.prepare("UPDATE people SET user_id = ? WHERE org_id = ? AND id = ?").run(r.user_id, r.org_id, best.id);
-  }
+function normaliseRoles(db: DatabaseSync) {
+  const n = (sql: string) => Number(db.prepare(sql).run().changes);
+  const changed =
+    n("UPDATE memberships SET role = 'owner' WHERE role = 'office'") +
+    n("UPDATE memberships SET role = 'staff' WHERE role = 'worker'") +
+    n("UPDATE invites SET role = 'owner' WHERE role = 'office' AND accepted_at IS NULL") +
+    n("UPDATE invites SET role = 'staff' WHERE role = 'worker' AND accepted_at IS NULL");
+  if (changed) console.log(`[bob] Access levels: converted ${changed} older role${changed === 1 ? "" : "s"} to Admin or Staff.`);
 }
 
 /**

@@ -179,9 +179,13 @@ describe("Amend, ask, cancel", () => {
 
 describe("Permissions come from the session", () => {
   it("a site account can't see balances or draft invoices", async () => {
-    const c = new Chat(ctxFor(N93_STAFF));
-    await expect(c.say("what's left to pay on Sophie Mackay's kitchen?")).rejects.toThrow(/isn't available on your account/);
-    await expect(c.say("invoice Sophie Mackay for the final balance")).rejects.toThrow(/isn't available on your account/);
+    const ctx = ctxFor(N93_STAFF);
+    const c = new Chat(ctx);
+    await c.say("what's left to pay on Sophie Mackay's kitchen?");
+    expect(c.text).toMatch(/doesn't have access to prices or balances/);
+    expect(c.text).not.toMatch(/£/);
+    await c.say("invoice Sophie Mackay for the final balance");
+    expect(c.text).toMatch(/doesn't have access to invoices/);
     expect(drafts(ctxFor(N93_OWNER), KITCHEN)).toHaveLength(0);
   });
 });
@@ -255,11 +259,13 @@ describe("Claude tool use (simulated client)", () => {
     expect(seen[seen.length - 1].system).toContain(d[0].draftRef);
   });
 
-  it("a site account doesn't get billing tools (it never reaches Claude)", async () => {
+  it("a site account doesn't get billing tools", async () => {
     const seen: Req[] = [];
     fakeClaude([say("Luke or Ryan can tell you that.")], seen);
-    await expect(new Chat(ctxFor(N93_STAFF)).say("what's Sophie Mackay still owe?")).rejects.toThrow(/isn't available on your account/);
-    expect(seen).toHaveLength(0);
+    await new Chat(ctxFor(N93_STAFF)).say("what's Sophie Mackay still owe?");
+    const names = seen[0].tools.map((t) => t.name);
+    expect(names).not.toContain("get_job_billing");
+    expect(names).not.toContain("save_invoice_draft");
   });
 
   it("tool calls per turn are bounded", async () => {

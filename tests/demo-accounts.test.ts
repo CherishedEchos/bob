@@ -35,7 +35,7 @@ describe("individual demo sign-ins", () => {
     const luke = login("luke.demo@ninety3-demo.example", "luke-secret-1234");
     const ryan = login("ryan.demo@ninety3-demo.example", "ryan-secret-5678");
     expect(luke).toMatchObject({ orgId: "org_ninety3", role: "owner", userName: "Luke" });
-    expect(ryan).toMatchObject({ orgId: "org_ninety3", role: "office", userName: "Ryan" });
+    expect(ryan).toMatchObject({ orgId: "org_ninety3", role: "owner", userName: "Ryan" }); // Admin: full access, like Luke
   });
 
   it("the shared demo password and old addresses no longer open Luke's or Ryan's account", () => {
