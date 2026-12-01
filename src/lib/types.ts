@@ -518,6 +518,8 @@ export interface ModeInfo {
   platformAdmin?: boolean;
   /** This session is Cresaro support access (not a member of the business). */
   support?: boolean;
+  /** Show the first-login welcome (once per person, live workspaces, never in support sessions). */
+  welcome?: boolean;
   /** Live workspace on storage that isn't declared permanent: records could be lost on a redeploy. Owners/admins only. */
   storageAtRisk?: boolean;
   /** Invite emails are delivered by this server (otherwise the inviter shares the link). */

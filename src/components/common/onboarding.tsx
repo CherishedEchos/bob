@@ -15,28 +15,51 @@ import { cn } from "@/lib/utils";
 /** Set once someone has had an answer from Bob on this device (the last onboarding step). */
 export const TALKED_KEY = "bob.talked";
 
-export function Onboarding() {
-  const { data, can, org } = useStore();
+export interface StartStep {
+  id: "business" | "team" | "job" | "diary" | "bob";
+  label: string;
+  done: boolean;
+  run: () => void;
+}
+
+/**
+ * The getting-started steps, shared by this checklist and the first-login
+ * welcome so there's one onboarding, not two. Each ticks itself off from real
+ * records (Bob: the first conversation on this device).
+ */
+export function useGettingStartedSteps(): StartStep[] {
+  const { data, org } = useStore();
   const ui = useUI();
-  const key = `bob.onboarding.skipped:${org.id}`;
-  const [skipped, setSkipped] = React.useState(true);
   const [talked, setTalked] = React.useState(false);
   React.useEffect(() => {
     try {
-      setSkipped(localStorage.getItem(key) === "1");
       setTalked(localStorage.getItem(TALKED_KEY) === "1");
+    } catch {
+      /* private mode */
+    }
+  }, []);
+  return [
+    { id: "business", label: "Your business", done: !!(org.contact.phone || org.contact.email) && org.services.length > 0, run: () => (window.location.href = "/settings") },
+    { id: "team", label: "Add your team", done: data.people.length > 0, run: () => ui.openForm({ form: "person" }) },
+    { id: "job", label: "Add a job", done: data.jobs.length > 0, run: () => ui.openForm({ form: "job" }) },
+    { id: "diary", label: "Put it in the diary", done: data.bookings.some((b) => b.personIds.length > 0), run: () => ui.openForm({ form: "booking" }) },
+    { id: "bob", label: "Talk to Bob", done: talked, run: () => (window.location.href = "/assistant?listen=1") },
+  ];
+}
+
+export function Onboarding() {
+  const { can, org } = useStore();
+  const key = `bob.onboarding.skipped:${org.id}`;
+  const [skipped, setSkipped] = React.useState(true);
+  React.useEffect(() => {
+    try {
+      setSkipped(localStorage.getItem(key) === "1");
     } catch {
       setSkipped(false);
     }
   }, [key]);
+  const steps = useGettingStartedSteps();
   if (!can("team.manage") || !can("schedule.manage") || skipped) return null;
-  const steps = [
-    { label: "Your business", done: !!(org.contact.phone || org.contact.email) && org.services.length > 0, run: () => (window.location.href = "/settings") },
-    { label: "Add your team", done: data.people.length > 0, run: () => ui.openForm({ form: "person" }) },
-    { label: "Add a job", done: data.jobs.length > 0, run: () => ui.openForm({ form: "job" }) },
-    { label: "Put it in the diary", done: data.bookings.some((b) => b.personIds.length > 0), run: () => ui.openForm({ form: "booking" }) },
-    { label: "Talk to Bob", done: talked, run: () => (window.location.href = "/assistant?listen=1") },
-  ];
   const done = steps.filter((s) => s.done).length;
   // For new workspaces only: once the business is up and running (most steps done), it stays out of the way.
   if (done >= 3) return null;

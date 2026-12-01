@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { Bot, BookOpen, Building2, CalendarDays, LifeBuoy, Star, CreditCard, UserRound, ChevronRight, Copy, Smartphone, Download, ExternalLink, Globe, Link2, PoundSterling, RotateCcw, ShieldCheck, Unlink, Users } from "lucide-react";
+import { Bot, BookOpen, Building2, CalendarDays, LifeBuoy, Star, CreditCard, UserRound, ChevronRight, Copy, Smartphone, Sparkles, Download, ExternalLink, Globe, Link2, PoundSterling, RotateCcw, ShieldCheck, Unlink, Users } from "lucide-react";
 import { api, useStore } from "@/lib/store/store";
 import type { Connection, OrgConfig, Snapshot } from "@/lib/types";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { DEFAULT_TEMPLATE, contactLine, fillTemplate, followUpSettings, isGoogleReviewUrl } from "@/lib/followups";
 import { cn, timeAgo } from "@/lib/utils";
 import { InstallBob } from "@/components/common/install-bob";
+import { showWelcome } from "@/components/common/welcome";
 import { CalendarLink } from "@/components/settings/calendar-links";
 import { Button } from "@/components/ui/button";
 import { Field, Input, NativeSelect, Textarea } from "@/components/ui/input";
@@ -240,6 +241,15 @@ function SettingsInner() {
                   <a href={MANUAL_URL} target="_blank" rel="noreferrer">
                     <BookOpen /> Open the full manual
                   </a>
+                </Button>
+              </div>
+            </div>
+            <div className="border-t border-line pt-4">
+              <p className="text-[15.5px] font-semibold">The welcome</p>
+              <p className="t-meta mt-0.5">The short introduction you saw when you first signed in.</p>
+              <div className="mt-2.5">
+                <Button variant="secondary" onClick={showWelcome}>
+                  <Sparkles /> Show the welcome again
                 </Button>
               </div>
             </div>

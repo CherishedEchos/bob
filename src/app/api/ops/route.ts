@@ -16,6 +16,7 @@ import * as FU from "@/server/services/followups";
 import * as Inv from "@/server/services/invites";
 import * as Pr from "@/server/services/pricing";
 import * as Est from "@/server/services/estimates";
+import * as W from "@/server/services/welcome";
 
 export const runtime = "nodejs";
 
@@ -27,6 +28,7 @@ const s = (v: unknown) => (typeof v === "string" ? v : "");
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const OPS: Record<string, (ctx: Ctx, a: Record<string, any>) => Result<unknown> | Promise<Result<unknown>>> = {
+  completeWelcome: (c) => W.completeWelcome(c),
   createEnquiry: (c, a) => R.createEnquiry(c, a.input),
   // Jobs to price
   addToPricing: (c, a) => Pr.addToPricing(c, s(a.id)),
