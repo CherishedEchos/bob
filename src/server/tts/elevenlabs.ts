@@ -8,11 +8,13 @@ import { createHash } from "node:crypto";
  *   ELEVENLABS_API_KEY   required; never sent to the browser or logged
  *   ELEVENLABS_VOICE_ID  optional; defaults to Bob's current voice below.
  *                        Change it in Render to switch voice (e.g. Cockney).
- *   ELEVENLABS_MODEL_ID  optional; defaults to eleven_flash_v2_5 (fast, cheap)
+ *   ELEVENLABS_MODEL_ID  optional; defaults to eleven_multilingual_v2 (ElevenLabs'
+ *                        highest-quality voice model, closest to their website preview)
  */
 export const DEFAULT_VOICE_ID = "Hj01EoUVZleioJaYx5b0";
-const DEFAULT_MODEL_ID = "eleven_flash_v2_5";
-export const MAX_TTS_CHARS = 600;
+const DEFAULT_MODEL_ID = "eleven_multilingual_v2";
+/** Longer replies (e.g. the morning briefing) still use the ElevenLabs voice; beyond this the device voice reads it. */
+export const MAX_TTS_CHARS = 2000;
 
 export interface TtsConfig {
   apiKey: string;
@@ -78,7 +80,8 @@ export async function synthesize(text: string, opts: { env?: Record<string, stri
       method: "POST",
       headers: { "xi-api-key": config.apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
       body: JSON.stringify({ text: clean, model_id: config.modelId }),
-      signal: AbortSignal.timeout(15000),
+      // The higher-quality model takes longer on long replies.
+      signal: AbortSignal.timeout(30000),
     });
   } catch {
     // Network/timeout. Deliberately no request details in the log (they include the key header).

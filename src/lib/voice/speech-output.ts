@@ -299,6 +299,6 @@ export function spokenSummary(replies: BobMessage[], request?: string): string {
   if (assistant.some((m) => m.engine === "claude") && /\n\s*\n/.test(first)) return shorten(first.split(/\n\s*\n/)[0]);
   const text = assistant.map((m) => m.text).filter(Boolean).join(" ");
   // The briefing is meant to be heard in full (it's already kept under the voice limit).
-  if (request && /\bbriefing\b|\bread me my day\b|\bbrief me\b/i.test(request)) return shorten(text, 600);
+  if (request && /\bbriefing\b|\bread me my day\b|\bbrief me\b/i.test(request)) return shorten(text, 2000);
   return shorten(text);
 }
