@@ -402,6 +402,12 @@ export function initDb(db: DatabaseSync) {
   addNinety3Wordmark(db);
   applyDemoAccounts(db);
   normaliseRoles(db);
+  // First-login welcome (additive, last so it covers every login that exists now):
+  // people who already use Bob count as welcomed, so only new logins see it.
+  if (!(db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "welcomed_at")) {
+    db.exec("ALTER TABLE users ADD COLUMN welcomed_at TEXT");
+    db.exec("UPDATE users SET welcomed_at = created_at");
+  }
 }
 
 /**

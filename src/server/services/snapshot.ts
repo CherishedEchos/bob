@@ -1,6 +1,7 @@
 import "server-only";
 import { isPlatformAdmin } from "@/server/auth/platform";
 import { getDb } from "@/server/db";
+import { shouldWelcome } from "./welcome";
 import { listPhotos } from "@/server/services/photos";
 import type { Snapshot } from "@/lib/types";
 import { can } from "@/lib/auth/permissions";
@@ -73,6 +74,7 @@ export function buildSnapshot(ctx: Ctx): Snapshot {
       aiEngine: activeEngine(),
       platformAdmin: isPlatformAdmin(ctx) || undefined,
       support: ctx.support || undefined,
+      welcome: shouldWelcome(ctx) || undefined,
       storageAtRisk: ctx.org.dataMode === "live" && can(ctx.role, "team.manage") && !storagePersistent() ? true : undefined,
       inviteEmail: ctx.org.dataMode === "live" && mailStatus().configured ? true : undefined,
     },

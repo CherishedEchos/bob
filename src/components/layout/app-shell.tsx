@@ -19,6 +19,7 @@ import { InstallBob } from "@/components/common/install-bob";
 import { Toaster } from "@/components/ui/toaster";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { AssistantView } from "@/components/assistant/assistant-view";
+import { WelcomeModal } from "@/components/common/welcome";
 import { EnquirySheet } from "@/components/enquiries/enquiry-sheet";
 import { CustomerSheet } from "@/components/customers/customer-sheet";
 import { FormHost } from "@/components/forms/form-host";
@@ -33,6 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <CustomerSheet />
           <FormHost />
           <AssistantPanel />
+          <WelcomeModal />
           <Toaster />
         </BobProvider>
       </UIProvider>
