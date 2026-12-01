@@ -15,7 +15,6 @@ import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { needsReply, tasksDue } from "@/lib/derive";
 import { cn } from "@/lib/utils";
 import { BobLogo, OrgLogo, OrgWordmark } from "@/components/brand/logo";
-import { InstallBob } from "@/components/common/install-bob";
 import { Toaster } from "@/components/ui/toaster";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { AssistantView } from "@/components/assistant/assistant-view";
@@ -109,7 +108,7 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
           {assistant ? (
             children
           ) : (
-            <div className={cn("mx-auto w-full px-4 pt-3 sm:px-6 lg:px-8 lg:pt-7 2xl:px-10", focus ? "flex min-h-full flex-col pb-0 lg:pb-0" : "pb-[calc(112px+env(safe-area-inset-bottom))] lg:pb-12", pageWidth(pathname))}>{children}</div>
+            <div className={cn("mx-auto w-full px-4 pt-3 sm:px-6 lg:px-8 lg:pt-7 2xl:px-10", focus ? "flex min-h-full flex-col pb-0 lg:pb-0" : "pb-[calc(100px+env(safe-area-inset-bottom))] lg:pb-12", pageWidth(pathname))}>{children}</div>
           )}
         </main>
         {/* Ask Bob has its own back button and bottom controls. */}
@@ -501,14 +500,8 @@ function MobileHeader() {
           <ChevronLeft className="size-5" aria-hidden /> {parent.label}
         </Link>
       ) : (
-      <Link href="/home" aria-label="Overview" className="flex min-w-0 items-center gap-2.5">
-        <OrgLogo org={org} size={30} />
-        <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[15px] font-semibold text-heading">{org.shortName || org.name}</span>
-          <span className="flex items-center gap-1 text-[12.5px] text-subtle">
-            with <BobLogo height={9.5} tone="dark" />
-          </span>
-        </span>
+      <Link href="/home" aria-label={`Bob — ${org.shortName || org.name} overview`} className="flex h-11 min-w-0 items-center">
+        <BobLogo height={21} tone="dark" title="Bob" />
       </Link>
       )}
       <div className="flex items-center gap-1.5">
@@ -536,7 +529,6 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
   const orgs = useWorkspaces();
   const pathname = usePathname();
   const links = [
-    { href: "/assistant", label: "Ask Bob", icon: AudioLines, count: 0 },
     { href: "/enquiries", label: "Enquiries", icon: Inbox, count: counts.unanswered },
     { href: "/customers", label: "Customers", icon: Users, count: 0 },
     ...(can("schedule.read") ? [{ href: "/team", label: "Team", icon: UsersRound, count: 0 }] : []),
@@ -549,18 +541,17 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
   ];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" title="More" className="p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <div className="mb-5 flex items-center gap-3">
-          <Avatar name={user.name} size={44} />
+      <SheetContent side="bottom" title="More" className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="mb-3 flex items-center gap-3 pr-10">
+          <Avatar name={user.name} size={40} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[16px] font-semibold">{user.name}</div>
             <div className="truncate text-[14.5px] text-subtle">
               {ROLE_LABEL[user.role]} · {org.name}
             </div>
           </div>
-          <OrgLogo org={org} size={36} />
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-1.5">
           {links.map((l) => {
             const active = isActive(pathname, l.href);
             return (
@@ -570,23 +561,20 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
                 onClick={() => onOpenChange(false)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex aspect-[1.15] flex-col items-center justify-center gap-2 rounded-2xl text-[14.5px] font-medium ring-1 transition active:scale-[0.97]",
+                  "relative flex h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl text-[13.5px] font-medium ring-1 transition active:scale-[0.97]",
                   active ? "bg-copper-500/10 text-accent-fg ring-copper-500/40" : "bg-card text-foreground ring-line shadow-[var(--shadow-xs)]",
                 )}
               >
-                <l.icon className={cn("size-[22px]", active ? "text-accent-icon" : "text-foreground/70")} />
+                <l.icon className={cn("size-5", active ? "text-accent-icon" : "text-foreground/70")} />
                 {l.label}
-                {l.count ? <span className="tabular absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-copper-500 px-1.5 text-[12px] font-semibold text-white">{l.count}</span> : null}
+                {l.count ? <span className="tabular absolute right-1.5 top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-copper-500 px-1.5 text-[12px] font-semibold text-white">{l.count}</span> : null}
               </Link>
             );
           })}
         </div>
-        <div className="mt-4">
-          <InstallBob compact />
-        </div>
         {orgs.length > 1 ? (
           <>
-            <div className="mt-5 text-[12.5px] font-medium uppercase tracking-[0.08em] text-subtle">Switch business</div>
+            <div className="mt-4 text-[12.5px] font-medium uppercase tracking-[0.08em] text-subtle">Switch business</div>
             <div className="mt-2 space-y-1.5">
               {orgs.map((o) => (
                 <button
@@ -602,11 +590,11 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
             </div>
           </>
         ) : null}
-        <button onClick={() => void signOut()} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[15px] text-muted-foreground ring-1 ring-line">
+        <button onClick={() => void signOut()} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[15px] text-muted-foreground ring-1 ring-line">
           <LogOut className="size-4" /> Sign out
         </button>
-        <div className="mt-5 flex justify-center opacity-70">
-          <BobLogo height={14} tone="dark" byline />
+        <div className="mt-3 flex justify-center opacity-60">
+          <BobLogo height={12} tone="dark" byline />
         </div>
       </SheetContent>
     </Sheet>
@@ -623,10 +611,10 @@ function BottomNav() {
       <Link
         href={href}
         aria-current={active ? "page" : undefined}
-        className={cn("relative flex h-full flex-col items-center justify-center gap-1 text-[12px] font-medium transition-colors", active ? "text-copper-400" : "text-white/60 active:text-white")}
+        className={cn("relative flex h-full flex-col items-center justify-center gap-0.5 text-[11.5px] font-medium transition-colors", active ? "text-copper-400" : "text-white/60 active:text-white")}
       >
         <span className="relative">
-          <Icon className="size-[22px]" strokeWidth={active ? 2 : 1.7} />
+          <Icon className="size-5" strokeWidth={active ? 2 : 1.7} />
           {count ? <span className="tabular absolute -right-2 -top-1.5 grid h-[16px] min-w-[16px] place-items-center rounded-full bg-copper-500 px-1 text-[10px] font-semibold text-white ring-2 ring-sidebar">{count}</span> : null}
         </span>
         {label}
@@ -634,18 +622,18 @@ function BottomNav() {
     );
   };
   return (
-    <nav aria-label="Main" className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 pb-[max(10px,env(safe-area-inset-bottom))] lg:hidden">
-      <div className="pointer-events-auto relative mx-auto grid h-[66px] max-w-md grid-cols-5 rounded-[26px] bg-sidebar/95 shadow-[0_12px_32px_-8px_rgb(0_0_0/0.45),0_0_0_1px_rgb(255_255_255/0.06)_inset] backdrop-blur-xl">
+    <nav aria-label="Main" className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 pb-[max(8px,env(safe-area-inset-bottom))] lg:hidden">
+      <div className="pointer-events-auto relative mx-auto grid h-[58px] max-w-md grid-cols-5 rounded-[22px] bg-sidebar/95 shadow-[0_8px_24px_-8px_rgb(0_0_0/0.4),0_0_0_1px_rgb(255_255_255/0.06)_inset] backdrop-blur-xl">
         {side("/home", "Home", House)}
         {side("/week", "Diary", CalendarDays)}
         <div className="relative flex items-center justify-center">
           <Link
             href="/assistant?listen=1"
             aria-label="Ask Bob — tap to talk"
-            className="relative -mt-7 grid size-[62px] place-items-center rounded-full bg-gradient-to-b from-[#f9a25c] to-[#ea7424] text-white shadow-[0_0_0_5px_#19191b,0_6px_14px_rgb(243_135_53/0.22)] transition active:scale-95"
+            className="relative -mt-6 grid size-[56px] place-items-center rounded-full bg-gradient-to-b from-[#f9a25c] to-[#ea7424] text-white shadow-[0_0_0_4px_#19191b,0_5px_12px_rgb(243_135_53/0.22)] transition active:scale-95"
           >
             <span aria-hidden className="absolute inset-0 rounded-full ring-1 ring-white/25 motion-safe:animate-breathe" />
-            <Mic className="size-[26px]" strokeWidth={2} />
+            <Mic className="size-6" strokeWidth={2} />
           </Link>
         </div>
         {side("/jobs", "Jobs", HardHat)}
