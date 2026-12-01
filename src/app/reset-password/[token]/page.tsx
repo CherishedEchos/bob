@@ -29,13 +29,13 @@ export default function ResetPasswordPage() {
     setError(null);
     try {
       const res = await fetch("/api/auth/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, password }) });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; next?: string };
       if (!res.ok || !body.ok) {
         setError(body.error ?? "Couldn't change your password.");
         setBusy(false);
         return;
       }
-      window.location.href = "/";
+      window.location.href = body.next === "/support" ? "/support" : "/";
     } catch {
       setError("Couldn't reach Bob. Check your connection and try again.");
       setBusy(false);

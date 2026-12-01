@@ -18,7 +18,8 @@ import "server-only";
 import { getDb } from "@/server/db";
 import { passwordResetEmail, sendSystemEmail, mailTransport } from "@/server/mail";
 import { hashPassword, randomToken, sha256 } from "./password";
-import { createSession, membershipsFor, type LoginResult } from "./session";
+import { createPlatformSession, createSession, membershipsFor, type LoginResult } from "./session";
+import { isPlatformAdminEmail } from "./platform";
 
 export const RESET_MINUTES = 60;
 const PER_EMAIL_PER_HOUR = 3;
@@ -58,23 +59,31 @@ export type ResetRequestOutcome = "sent" | "no_account" | "rate_limited" | "emai
  */
 export async function requestPasswordReset(emailInput: unknown, origin: string, ip = "unknown"): Promise<ResetRequestOutcome> {
   const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
-  if (!EMAIL.test(email) || email.length > 200) return "no_account";
-  if (overLimit(`reset-ip:${ip}`, PER_IP_PER_15_MIN, 15)) return "rate_limited";
-  if (overLimit(`reset:${email}`, PER_EMAIL_PER_HOUR, 60)) return "rate_limited";
+  // Every outcome is logged on the server (email masked) so problems can be traced; the person
+  // asking always sees the same message, so the form never reveals who has a login.
+  const done = (outcome: ResetRequestOutcome, why?: string) => {
+    console.log(`[bob] Password reset for ${email.replace(/^(.)[^@]*@/, "$1***@") || "(no email)"}: ${outcome}${why ? ` (${why})` : ""}`);
+    return outcome;
+  };
+  if (!EMAIL.test(email) || email.length > 200) return done("no_account", "not an email address");
+  if (overLimit(`reset-ip:${ip}`, PER_IP_PER_15_MIN, 15)) return done("rate_limited", "too many from this address");
+  if (overLimit(`reset:${email}`, PER_EMAIL_PER_HOUR, 60)) return done("rate_limited", "too many for this email");
   const db = getDb();
   const user = db.prepare("SELECT id, name FROM users WHERE email = ?").get(email) as { id: string; name: string } | undefined;
-  if (!user) return "no_account";
+  if (!user) return done("no_account", "no login with this email");
   const memberships = membershipsFor(user.id);
   const live = memberships.find((m) => m.org.dataMode !== "sample" && !m.org.isDemo);
-  const org = live ?? memberships[0];
-  if (!org) return "no_account";
-  if (!mailTransport() || !live) return "email_off";
+  // Cresaro platform administrators needn't belong to any business (they use support access).
+  const platform = isPlatformAdminEmail(email);
+  if (!live && !platform) return done(memberships.length ? "email_off" : "no_account", memberships.length ? "only sample workspaces" : "not a member of any business");
+  if (!mailTransport()) return done("email_off", "email isn't set up on this server");
   const { token } = issueResetToken(user.id);
   const url = `${origin.replace(/\/$/, "")}/reset-password/${token}`;
   const msg = passwordResetEmail({ name: user.name, url, minutes: RESET_MINUTES });
-  const sent = await sendSystemEmail({ orgId: org.orgId, sample: false, kind: "password_reset", to: email, subject: msg.subject, text: msg.text, html: msg.html, storedText: msg.storedText, createdBy: "Password reset" });
+  // Recorded against the business it belongs to — never against a customer for Cresaro staff.
+  const sent = await sendSystemEmail({ orgId: live?.orgId ?? null, sample: false, kind: "password_reset", to: email, subject: msg.subject, text: msg.text, html: msg.html, storedText: msg.storedText, createdBy: "Password reset" });
   if (sent.status !== "sent") console.error(`[bob] Password reset email wasn't sent: ${sent.error ?? sent.status}`);
-  return sent.status === "sent" ? "sent" : "failed";
+  return done(sent.status === "sent" ? "sent" : "failed", platform && !live ? "Cresaro platform administrator" : undefined);
 }
 
 interface ResetRow {
@@ -119,6 +128,7 @@ export function completePasswordReset(token: string, passwordInput: unknown): Lo
     db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hashPassword(password), user.id);
     // Signed out everywhere: anyone using the old password loses access now.
     db.prepare("DELETE FROM sessions WHERE user_id = ?").run(user.id);
+    db.prepare("DELETE FROM platform_sessions WHERE user_id = ?").run(user.id);
     db.prepare("UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL").run(now(), user.id);
     db.prepare("DELETE FROM login_attempts WHERE key = ?").run(`email:${user.email}`);
     db.exec("COMMIT");
@@ -128,6 +138,8 @@ export function completePasswordReset(token: string, passwordInput: unknown): Lo
   }
   const memberships = membershipsFor(user.id);
   const chosen = memberships.find((m) => !m.org.isDemo) ?? memberships[0];
-  if (!chosen) return { ok: false, error: "Your password has been changed, but this login isn't part of any business yet.", status: 403 };
-  return createSession(user.id, chosen.orgId);
+  if (chosen) return createSession(user.id, chosen.orgId);
+  // Cresaro staff with no business of their own land on Cresaro support, never in a customer's workspace.
+  if (isPlatformAdminEmail(user.email)) return { ...createPlatformSession(user.id), platform: true };
+  return { ok: false, error: "Your password has been changed, but this login isn't part of any business yet.", status: 403 };
 }

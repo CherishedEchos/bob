@@ -27,7 +27,8 @@ import { uid } from "@/lib/utils";
 export type MailStatus = "sent" | "failed" | "not_configured";
 
 export interface SystemEmail {
-  orgId: string;
+  /** The business the email belongs to; null for Cresaro staff (never recorded against a customer). */
+  orgId: string | null;
   /** Sample workspaces never send real email. */
   sample: boolean;
   kind: "invite" | "password_reset";
@@ -72,6 +73,11 @@ export function recipientAllowed(to: string, list = allowList()): boolean {
 }
 
 function record(m: SystemEmail, transport: string, status: MailStatus, error?: string, providerId?: string): string {
+  // Cresaro staff emails (no business) are not stored in any customer's outbox; the server log has the outcome.
+  if (!m.orgId) {
+    console.log(`[bob] System email (${m.kind}) to ${m.to.replace(/^(.)[^@]*@/, "$1***@")}: ${status}${error ? ` — ${error}` : ""}`);
+    return "";
+  }
   const id = uid("out");
   getDb()
     .prepare("INSERT INTO outbox (id, org_id, kind, ref_id, to_address, subject, body, transport, status, error, provider_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")

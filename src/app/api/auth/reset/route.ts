@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, cookieOptions } from "@/server/auth/session";
+import { PLATFORM_COOKIE, SESSION_COOKIE, cookieOptions } from "@/server/auth/session";
 import { checkOrigin, errorResponse, readJson } from "@/server/http";
 import { completePasswordReset, resetInfo } from "@/server/auth/reset";
 
@@ -17,6 +17,11 @@ export async function POST(req: NextRequest) {
     const body = await readJson(req);
     const r = completePasswordReset(typeof body.token === "string" ? body.token : "", body.password);
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error, fieldErrors: "field" in r && r.field ? { password: r.error } : undefined }, { status: r.status });
+    if (r.platform) {
+      const res = NextResponse.json({ ok: true, next: "/support" });
+      res.cookies.set(PLATFORM_COOKIE, r.token, cookieOptions(r.expires));
+      return res;
+    }
     const res = NextResponse.json({ ok: true });
     res.cookies.set(SESSION_COOKIE, r.token, cookieOptions(r.expires));
     return res;
