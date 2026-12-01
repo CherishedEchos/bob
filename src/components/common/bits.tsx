@@ -214,11 +214,22 @@ export const pageSecondaryClass =
   "flex h-11 shrink-0 items-center gap-2 rounded-lg bg-card px-4 text-[15.5px] font-semibold tracking-[-0.006em] text-foreground ring-1 ring-line-strong transition-colors hover:bg-raised-hover active:bg-surface-3";
 
 /** One page header everywhere: strong title, a quiet summary line, actions on the right. */
-export function PageHeader({ title, subtitle, actions, className }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; className?: string }) {
+export function PageHeader({ title, subtitle, actions, className, stackActions }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; className?: string; /** Phones: put the actions on their own row under the title (for two wide buttons). */ stackActions?: boolean }) {
   return (
     <header className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 lg:items-end", className)}>
       <h1 className="t-page min-w-0 lg:col-start-1 lg:row-start-1">{title}</h1>
-      {actions ? <div className="col-start-2 row-start-1 flex shrink-0 flex-wrap items-center justify-end gap-2 lg:row-span-2">{actions}</div> : null}
+      {actions ? (
+        <div
+          className={cn(
+            "flex shrink-0 flex-wrap items-center justify-end gap-2 lg:row-span-2",
+            stackActions
+              ? "col-span-2 row-start-3 mt-2.5 grid grid-cols-2 [&>*]:justify-center sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:mt-0 sm:flex sm:[&>*]:justify-start"
+              : "col-start-2 row-start-1",
+          )}
+        >
+          {actions}
+        </div>
+      ) : null}
       {subtitle ? <p className="col-span-2 text-[14.5px] text-subtle lg:col-span-1 lg:text-[15px]">{subtitle}</p> : null}
     </header>
   );
