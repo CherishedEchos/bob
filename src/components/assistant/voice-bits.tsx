@@ -7,6 +7,7 @@ import type { BobMessage } from "@/lib/bob/types";
 import type { ComposerNotice, ComposerPhase } from "@/lib/voice/use-voice-composer";
 import { prime, speakReply, spokenSummary, stopSpeaking, useSpeechOutput } from "@/lib/voice/speech-output";
 import { cn } from "@/lib/utils";
+import { useStore } from "@/lib/store/store";
 
 /** One line under the mic button that says exactly what's happening. */
 export function ComposerStatus({
@@ -96,6 +97,8 @@ export function SpeakRepliesToggle({ className, withLabel = true }: { className?
 /** Read aloud / Stop speaking for one of Bob's replies, and which voice played it. */
 export function ReadAloudButton({ message, request }: { message: BobMessage; request?: string }) {
   const out = useSpeechOutput();
+  // Technical voice details (provider errors) are for Cresaro support only.
+  const diagnostics = !!useStore().data.mode.platformAdmin;
   if (!out.supported) return null;
   const loading = out.loadingId === message.id;
   const speaking = out.speakingId === message.id;
@@ -123,10 +126,10 @@ export function ReadAloudButton({ message, request }: { message: BobMessage; req
       </button>
       {played ? (
         <span data-voice={played} className={cn("rounded-md px-1.5 py-0.5 text-[13px] font-medium", played === "elevenlabs" ? "bg-copper-500/12 text-accent-fg" : "bg-surface-3 text-subtle")}>
-          {played === "elevenlabs" ? "ElevenLabs voice" : "Device voice (fallback)"}
+          {played === "elevenlabs" ? "Bob's voice" : "Device voice (fallback)"}
         </span>
       ) : null}
-      {played === "browser" && out.fallbackReason ? <span className="w-full text-[13px] text-subtle">Why: {out.fallbackReason}</span> : null}
+      {played === "browser" && out.fallbackReason ? <span className="w-full text-[13px] text-subtle">Why: {diagnostics ? out.fallbackReason : "Bob's voice wasn't available just now, so this device read it."}</span> : null}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { authed, readJson } from "@/server/http";
 import { HttpError } from "@/server/context";
 import { synthesize, ttsStatus } from "@/server/tts/elevenlabs";
+import { isPlatformAdmin } from "@/server/auth/platform";
 
 export const runtime = "nodejs";
 
@@ -17,8 +18,11 @@ function limited(userId: string) {
   return false;
 }
 
-/** Which voice is configured (never the key). */
-export const GET = authed(async () => ttsStatus());
+/** Whether Bob's voice is on. The voice ID and model are internal: Cresaro platform admins only. */
+export const GET = authed(async (_req, ctx) => {
+  const s = ttsStatus();
+  return isPlatformAdmin(ctx) ? s : { configured: s.configured };
+});
 
 /** Speak a short reply with the ElevenLabs voice. 503 = not configured → the app uses the browser voice. */
 export const POST = authed(async (req, ctx) => {
@@ -31,8 +35,7 @@ export const POST = authed(async (req, ctx) => {
     headers: {
       "Content-Type": r.contentType,
       "Cache-Control": "private, no-store",
-      "X-Bob-Voice": "elevenlabs",
-      "X-Bob-Voice-Id": r.voiceId,
+      "X-Bob-Voice": "bob",
     },
   });
 });
