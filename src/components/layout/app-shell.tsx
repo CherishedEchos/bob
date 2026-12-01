@@ -515,8 +515,11 @@ function MobileHeader() {
             <FlaskConical aria-hidden className="size-3" /> Demo
           </span>
         ) : null}
-        <button onClick={() => setMoreOpen(true)} aria-label="More: everything else, and your account" className="flex h-11 items-center gap-2 rounded-full bg-card pl-3.5 pr-1.5 text-[15px] font-semibold text-foreground ring-1 ring-line-strong">
-          <LayoutGrid className="size-4 text-subtle" aria-hidden /> More
+        {/* Two compact controls, both 44px touch targets: everything else (grid), and your account (avatar). */}
+        <button onClick={() => setMoreOpen(true)} aria-label="More: everything else" title="More" className="grid size-11 place-items-center rounded-full text-foreground transition-colors hover:bg-surface-2 active:bg-surface-3">
+          <LayoutGrid className="size-[22px]" strokeWidth={1.8} aria-hidden />
+        </button>
+        <button onClick={() => setMoreOpen(true)} aria-label={`Your account: ${user.name}`} title={user.name} className="grid size-11 place-items-center rounded-full transition-opacity active:opacity-80">
           <Avatar name={user.name} size={32} />
         </button>
       </div>

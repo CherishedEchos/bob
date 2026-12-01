@@ -112,7 +112,8 @@ export default function HomePage() {
             {waiting.length ? ` ${waiting.length} ${waiting.length === 1 ? "enquiry needs" : "enquiries need"} a reply.` : ""}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+        {/* Desktop only: on phones the orange microphone in the bottom bar is the way to Bob (the briefing is still available there). */}
+        <div className="hidden shrink-0 gap-2 lg:flex">
           <button type="button" onClick={hearBriefing} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-card px-4 text-[15.5px] font-semibold text-foreground ring-1 ring-line-strong transition-colors hover:bg-raised-hover">
             <Play className="size-[18px] text-copper-600" aria-hidden /> <span className="sm:hidden">Hear briefing</span>
             <span className="hidden sm:inline">Hear today&apos;s briefing</span>
