@@ -406,7 +406,11 @@ export function initDb(db: DatabaseSync) {
   // people who already use Bob count as welcomed, so only new logins see it.
   if (!(db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "welcomed_at")) {
     db.exec("ALTER TABLE users ADD COLUMN welcomed_at TEXT");
-    db.exec("UPDATE users SET welcomed_at = created_at");
+    // Only people who already belong to a real (live, non-demo) business count as welcomed.
+    // Anyone else — e.g. someone with only a demo login — still gets it on first live sign-in.
+    db.exec(`UPDATE users SET welcomed_at = created_at WHERE id IN (
+      SELECT m.user_id FROM memberships m JOIN orgs o ON o.id = m.org_id
+      WHERE json_extract(o.config, '$.dataMode') = 'live' AND COALESCE(json_extract(o.config, '$.isDemo'), 0) = 0)`);
   }
 }
 

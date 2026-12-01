@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ctxFor, freshDb, N93_OWNER } from "./helpers";
-import { getDb } from "@/server/db";
+import { getDb, initDb } from "@/server/db";
 import { provisionWorkspaces } from "@/server/db/provision";
 import { contextFromToken } from "@/server/auth/session";
 import { startSupport } from "@/server/auth/support";
@@ -67,10 +67,30 @@ describe("First-login welcome", () => {
     expect((getDb().prepare("SELECT welcomed_at FROM users WHERE id = 'usr_cs'").get() as { welcomed_at: string | null }).welcomed_at).toBeNull();
   });
 
-  it("not in sample (demo) workspaces, and people who already used Bob count as welcomed", () => {
+  it("never in sample (demo) workspaces", () => {
     const demo = ctxFor(N93_OWNER);
     expect(shouldWelcome(demo)).toBe(false);
-    const existing = getDb().prepare("SELECT COUNT(*) AS n FROM users WHERE welcomed_at IS NULL").get() as { n: number };
-    expect(existing.n).toBe(0); // every seeded (pre-existing) login is already marked welcomed
+  });
+
+  it("on upgrade: people already in a live business count as welcomed; demo-only logins and pending invitees don't", async () => {
+    const admin = liveBusiness();
+    const db = getDb();
+    // A login that only has a demo membership (e.g. someone who tried the demo with their real email).
+    const demoOrg = (db.prepare("SELECT org_id FROM memberships m JOIN orgs o ON o.id = m.org_id WHERE COALESCE(json_extract(o.config, '$.isDemo'), 0) = 1 LIMIT 1").get() as { org_id: string }).org_id;
+    db.prepare("INSERT INTO users (id, email, name, password_hash, created_at) VALUES ('usr_demo_only', 'demo-only@welcome.example', 'Dee', ?, ?)").run(hashPassword("x-pass-123"), new Date().toISOString());
+    db.prepare("INSERT INTO memberships (org_id, user_id, role) VALUES (?, 'usr_demo_only', 'owner')").run(demoOrg);
+    // Simulate the upgrade on a database that predates the column.
+    db.exec("ALTER TABLE users DROP COLUMN welcomed_at");
+    initDb(db);
+    const at = (id: string) => (db.prepare("SELECT welcomed_at FROM users WHERE id = ?").get(id) as { welcomed_at: string | null }).welcomed_at;
+    expect(at(admin.userId)).not.toBeNull(); // already using the live business
+    expect(at("usr_demo_only")).toBeNull(); // will be welcomed on first live sign-in
+    // A pending invitation has no login yet, so whoever accepts it is welcomed.
+    const sent = ok(await Inv.inviteSomeone(admin, { name: "Robin New", email: "robin@welcome.example", kind: "employee", role: "owner", origin: "https://bob.test" }));
+    db.exec("ALTER TABLE users DROP COLUMN welcomed_at");
+    initDb(db); // the upgrade runs while the invitation is still pending
+    const robin = session(ok(T.acceptInvite(sent.path.split("/").pop()!, { password: "robin-pass-123" })).token);
+    expect(robin.role).toBe("owner");
+    expect(shouldWelcome(robin)).toBe(true);
   });
 });
