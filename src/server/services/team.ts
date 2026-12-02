@@ -420,7 +420,8 @@ export function acceptInvite(token: string, input: { password?: unknown; name?: 
 
 export function listBookings(ctx: Ctx): Booking[] {
   if (!can(ctx.role, "schedule.read")) return [];
-  return scoped(ctx).list<Booking>("bookings", { order: "date, start_time" });
+  // Allocations on a deleted or archived project stay stored (history) but leave the diary with it.
+  return scoped(ctx).list<Booking>("bookings", { where: "job_id NOT IN (SELECT id FROM jobs WHERE org_id = bookings.org_id AND (deleted_at IS NOT NULL OR archived_at IS NOT NULL))", order: "date, start_time" });
 }
 
 const bookingEnd = (b: Pick<Booking, "date" | "endDate">) => b.endDate ?? b.date;
@@ -453,7 +454,7 @@ export function findClashes(ctx: Ctx, draft: Pick<Booking, "date" | "endDate" | 
         personId: pid,
         personName: people.get(pid)?.name ?? "Someone",
         bookingId: other.id,
-        jobTitle: j ? `${j.title} · ${j.customerName}` : "another job",
+        jobTitle: j ? `${j.title} · ${j.customerName}` : "another project",
         when: `${formatDayShort(days[0])}${days.length > 1 ? `–${formatDayShort(days.at(-1)!)}` : ""}, ${formatTimeRange(other.startTime, other.endTime)}`,
       });
     }
@@ -477,11 +478,16 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
   const parsed = bookingInputSchema.safeParse(input);
   if (!parsed.success) return fail("invalid", "Check the booking.", fieldErrors(parsed.error.issues));
   const v = parsed.data;
-  const job = getJob(ctx, v.jobId);
-  if (!job) return fail("not_found", "Job not found", { jobId: "Pick a job" });
-  // Only live projects take allocations — never one still being quoted (or lost/completed).
-  const blocked = allocationBlockedReason(job);
-  if (blocked) return fail("invalid", blocked, { jobId: "Choose a live project" });
+  // A diary entry (free-text title) may stand alone or link to any project; a resource
+  // allocation (no title) needs a LIVE project — never one still being quoted, lost or completed.
+  const entry = !!v.title;
+  const job = v.jobId ? getJob(ctx, v.jobId) : undefined;
+  if (v.jobId && !job) return fail("not_found", "Project not found", { jobId: "Pick a project" });
+  if (!entry) {
+    if (!job) return fail("invalid", "Pick a project to allocate people to.", { jobId: "Pick a project" });
+    const blocked = allocationBlockedReason(job);
+    if (blocked) return fail("invalid", blocked, { jobId: "Choose a live project" });
+  }
   const existing = v.id ? scoped(ctx).get<Booking>("bookings", v.id) : undefined;
   if (v.id && !existing) return fail("not_found", "That booking no longer exists — it may have been deleted.");
   const personIds = [...new Set(v.personIds)];
@@ -492,7 +498,8 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
   }
   const draft: Booking = {
     id: existing?.id ?? uid("bk"),
-    jobId: v.jobId,
+    jobId: v.jobId ?? "",
+    ...(entry ? { title: v.title } : {}),
     date: v.date,
     endDate: v.endDate && v.endDate !== v.date ? v.endDate : undefined,
     startTime: v.allDay ? undefined : v.startTime,
@@ -516,16 +523,17 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
         startTime: draft.startTime ?? (null as unknown as undefined),
         endTime: draft.endTime ?? (null as unknown as undefined),
         notes: draft.notes ?? (null as unknown as undefined),
+        title: draft.title ?? (null as unknown as undefined),
       });
     } else scoped(ctx).insert("bookings", draft);
-    // A booked job reads as booked: move it on from quoted / awaiting deposit only if it hasn't started.
-    if (!job.startDate || job.startDate > draft.date) scoped(ctx).update<Job>("jobs", job.id, { startDate: draft.date });
+    // Allocating people to a project with no start date yet gives it one (diary entries never move project dates).
+    if (!entry && job && (!job.startDate || job.startDate > draft.date)) scoped(ctx).update<Job>("jobs", job.id, { startDate: draft.date });
     audit(
       ctx,
-      existing ? "schedule.booking_updated" : "schedule.booking_created",
-      `${existing ? "Booking changed" : "Work scheduled"}: ${job.title} for ${job.customerName}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${formatTimeRange(draft.startTime, draft.endTime)} — ${names.length ? names.join(", ") : "nobody assigned yet"}${clashes.length ? " (overlap confirmed)" : ""}`,
-      "job",
-      job.id,
+      entry ? (existing ? "schedule.entry_updated" : "schedule.entry_created") : existing ? "schedule.booking_updated" : "schedule.booking_created",
+      `${entry ? `${existing ? "Diary entry changed" : "Diary entry added"}: ${draft.title}${job ? ` (${job.title})` : ""}` : `${existing ? "Booking changed" : "Work scheduled"}: ${job!.title} for ${job!.customerName}`}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${formatTimeRange(draft.startTime, draft.endTime)} — ${names.length ? names.join(", ") : "nobody assigned yet"}${clashes.length ? " (overlap confirmed)" : ""}`,
+      job ? "job" : undefined,
+      job?.id,
     );
   });
   return ok(scoped(ctx).get<Booking>("bookings", draft.id)!);
@@ -539,7 +547,8 @@ export function deleteBooking(ctx: Ctx, id: string): Result<true> {
   const job = getJob(ctx, b.jobId);
   tx(() => {
     scoped(ctx).remove("bookings", id);
-    audit(ctx, "schedule.booking_deleted", `Booking removed: ${job?.title ?? "job"} on ${formatDayShort(b.date)}`, "job", b.jobId);
+    if (b.title) audit(ctx, "schedule.entry_deleted", `Diary entry removed: ${b.title} on ${formatDayShort(b.date)}`, job ? "job" : undefined, job?.id);
+    else audit(ctx, "schedule.booking_deleted", `Booking removed: ${job?.title ?? "job"} on ${formatDayShort(b.date)}`, "job", b.jobId);
   });
   return ok(true);
 }
@@ -558,7 +567,7 @@ export function saveMaterial(ctx: Ctx, input: unknown): Result<Material> {
   if (!parsed.success) return fail("invalid", "Check the item.", fieldErrors(parsed.error.issues));
   const v = parsed.data;
   const job = getJob(ctx, v.jobId);
-  if (!job) return fail("not_found", "Job not found");
+  if (!job) return fail("not_found", "Project not found");
   const existing = v.id ? scoped(ctx).get<Material>("materials", v.id) : undefined;
   if (v.id && !existing) return fail("not_found", "That item no longer exists.");
   if (v.merchantId && !scoped(ctx).get("merchants", v.merchantId)) return fail("not_found", "Merchant not found", { merchantId: "Choose a merchant from the list" });
@@ -615,7 +624,7 @@ export function createBill(ctx: Ctx, input: unknown): Result<Bill> {
   if (no) return no;
   const parsed = billInputSchema.safeParse(input);
   if (!parsed.success) return fail("invalid", "Check the bill.", fieldErrors(parsed.error.issues));
-  if (parsed.data.jobId && !getJob(ctx, parsed.data.jobId)) return fail("not_found", "Job not found");
+  if (parsed.data.jobId && !getJob(ctx, parsed.data.jobId)) return fail("not_found", "Project not found");
   if (parsed.data.merchantId && !scoped(ctx).get("merchants", parsed.data.merchantId)) return fail("not_found", "Merchant not found");
   const bill: Bill = { id: uid("bill"), ...parsed.data, status: "due", createdAt: now() };
   tx(() => {

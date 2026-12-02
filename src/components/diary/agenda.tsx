@@ -14,6 +14,7 @@ import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { jobTone } from "@/components/common/people";
 import { LeaveBlock, dayNum, dow, firstName } from "./shared";
+import { bookingLabel } from "@/lib/schedule";
 
 export function Agenda({
   days,
@@ -117,7 +118,7 @@ export function Agenda({
                   <CalendarDays className="size-4" aria-hidden /> Nothing booked
                 </span>
                 {manage && !past ? (
-                  <button type="button" onClick={() => onAdd(d)} aria-label={`Schedule work on ${dow(d, "long")} ${dayNum(d)}`} className="h-9 rounded-md px-2 text-[14px] font-medium text-accent-fg">
+                  <button type="button" onClick={() => onAdd(d)} aria-label={`Allocate a resource on ${dow(d, "long")} ${dayNum(d)}`} className="h-9 rounded-md px-2 text-[14px] font-medium text-accent-fg">
                     Add work
                   </button>
                 ) : null}
@@ -145,7 +146,7 @@ function AgendaCard({ booking: b, day, job, people, clash, onOpen, onJob }: { bo
           {formatTimeRange(b.startTime, b.endTime)}
           {days.length > 1 ? <span className="font-medium text-subtle">· day {days.indexOf(day) + 1} of {days.length}</span> : null}
         </span>
-        <span className="mt-1 block text-[18px] font-bold leading-snug text-heading">{job?.title ?? "Job"}</span>
+        <span className="mt-1 block text-[18px] font-bold leading-snug text-heading">{bookingLabel(b, job)}</span>
         {jobTown(job) ? <span className="mt-0.5 block text-[15.5px] text-muted-foreground">{jobTown(job)}</span> : null}
         <span className="mt-2 block text-[15.5px] font-medium text-foreground">
           {who.length ? who.map((p) => firstName(p.name)).join(", ") : <span className="font-semibold text-warn-fg">Needs someone</span>}
@@ -163,7 +164,7 @@ function AgendaCard({ booking: b, day, job, people, clash, onOpen, onJob }: { bo
           </span>
         )}
         <button type="button" onClick={onJob} className="flex h-12 flex-1 items-center justify-center gap-1 border-l border-line text-[15px] font-semibold text-foreground active:bg-surface-2">
-          Open job <ChevronRight className="size-4 text-subtle" aria-hidden />
+          Open project <ChevronRight className="size-4 text-subtle" aria-hidden />
         </button>
       </div>
     </div>

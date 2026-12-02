@@ -113,8 +113,8 @@ export function AssistantView({ variant = "page", onClose }: { variant?: "page" 
   const examples: Shortcut[] = [
     ...(can("schedule.read") ? [{ label: "Where is everyone working tomorrow?", icon: Users, run: () => ask("Where is everyone working tomorrow?") }] : []),
     ...(can("invoices.draft") ? [{ label: "Prepare an invoice for Sophie in Copthorne", icon: ReceiptText, run: () => ask("Prepare an invoice for Sophie in Copthorne") }] : []),
-    { label: "What jobs still need quoting?", icon: ClipboardList, run: () => ask("What jobs still need quoting?") },
-    ...(can("jobs.write") ? [{ label: "Add 20 sheets of plasterboard to the kitchen job", icon: Package, run: () => ask("Add 20 sheets of plasterboard to the kitchen job") }] : []),
+    { label: "What projects still need quoting?", icon: ClipboardList, run: () => ask("What projects still need quoting?") },
+    ...(can("jobs.write") ? [{ label: "Add 20 sheets of plasterboard to the kitchen project", icon: Package, run: () => ask("Add 20 sheets of plasterboard to the kitchen project") }] : []),
     ...(can("schedule.read") ? [{ label: "Who is on holiday next week?", icon: CalendarDays, run: () => ask("Who is on holiday next week?") }] : []),
     ...(can("finance.read") ? [{ label: "How much money are we owed?", icon: PoundSterling, run: () => ask("How much money are we owed?") }] : []),
   ];
@@ -124,19 +124,19 @@ export function AssistantView({ variant = "page", onClose }: { variant?: "page" 
   const contextual: string[] = !pc
     ? []
     : pc.type === "job"
-      ? ["What's outstanding on this job?", ...(can("jobs.write") ? ["Add a £450 variation for extra shelving"] : []), ...(can("schedule.manage") ? ["Book the team in for next Monday"] : []), "Add a progress note"]
+      ? ["What's outstanding on this project?", ...(can("jobs.write") ? ["Add a £450 variation for extra shelving"] : []), ...(can("schedule.manage") ? ["Book the team in for next Monday"] : []), "Add a progress note"]
       : pc.type === "customer"
-        ? ["What jobs do they have with us?", ...(can("finance.read") ? ["Do they owe us anything?"] : []), "Remind me to call them tomorrow"]
+        ? ["What projects do they have with us?", ...(can("finance.read") ? ["Do they owe us anything?"] : []), "Remind me to call them tomorrow"]
         : ["Draft a reply", "Book a site visit", "Remind me to follow up on Friday"];
   const suggestions = [
     "What needs sorting today?",
     "How many enquiries have I had in the last month?",
-    "Who's on the kitchen job tomorrow?",
+    "Who's on the kitchen project tomorrow?",
     "What still needs ordering this week?",
     "Remind me to call Dave tomorrow",
     ...(can("finance.read") ? ["Who's not paid me?"] : []),
-    ...(can("jobs.write") ? ["Add a new kitchen job for Sarah in Crawley for £12,000"] : []),
-    ...(can("invoices.draft") ? ["Invoice Sophie £7,500 for the Copthorne job"] : []),
+    ...(can("jobs.write") ? ["Add a new kitchen project for Sarah in Crawley for £12,000"] : []),
+    ...(can("invoices.draft") ? ["Invoice Sophie £7,500 for the Copthorne project"] : []),
   ];
 
   return (

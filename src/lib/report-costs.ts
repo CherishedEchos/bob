@@ -36,7 +36,7 @@ export function reportCostSummary(job: Pick<Job, "id" | "quotedValue">, data: { 
   const lines: CostLine[] = [];
   const notes: string[] = [];
   const reliable = job.quotedValue > 0;
-  if (!reliable) return { lines, notes: ["There's no agreed price on this job, so Bob can't build a reliable summary. Leave costs out, or enter figures for this report."], reliable };
+  if (!reliable) return { lines, notes: ["There's no agreed price on this project, so Bob can't build a reliable summary. Leave costs out, or enter figures for this report."], reliable };
 
   lines.push({ key: "agreed", label: "Agreed price", amount: round2(job.quotedValue), note: "as quoted" });
   for (const v of variations) {

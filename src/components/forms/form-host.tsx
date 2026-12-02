@@ -24,17 +24,18 @@ import { toast } from "@/components/ui/toaster";
 import { BillForm, BookingForm, MaterialForm, MerchantForm, PersonForm } from "./team-forms";
 
 const TITLES: Record<FormPrefill["form"], [string, string]> = {
-  job: ["New job", "Add the basics now — you can fill in the rest later."],
-  payment: ["Record a payment", "Log money you've already received against a job."],
-  reminder: ["Add task", "A to-do for you or someone in the team. Link it to a job to see it there."],
+  job: ["New project", "Add the basics now — you can fill in the rest later."],
+  payment: ["Record a payment", "Log money you've already received against a project."],
+  reminder: ["Add task", "A to-do for you or someone in the team. Link it to a project to see it there."],
   enquiry: ["Add an enquiry", "A call, message, email or form that came in. Use made-up details in the demo."],
   customer: ["Customer details", "Only add details you actually have."],
   invoice: ["Invoice draft", "Saved as a draft. Nothing is sent from here."],
-  expense: ["Add a cost", "Record materials, labour or hire against a job."],
+  expense: ["Add a cost", "Record materials, labour or hire against a project."],
   quote: ["Record a quote", "Log a quote you've sent so Bob can chase it."],
-  booking: ["Schedule work", "Pick the job, the day and who's on it."],
+  booking: ["Allocate resource", "Pick the project, the days and times, and who's on it."],
+  entry: ["Diary entry", "Type what's happening. Link a project only if it's relevant."],
   person: ["Add person", "Add them now and book them straight away. Invite them to Bob whenever you're ready."],
-  material: ["Add to order list", "What the job needs, and where it's coming from."],
+  material: ["Add to order list", "What the project needs, and where it's coming from."],
   merchant: ["Merchant", "A supplier you order from. Never put passwords here — link your password manager instead."],
   bill: ["Add a bill to pay", "A supplier or subcontractor bill. Bob never pays it — mark it paid once you have."],
 };
@@ -55,6 +56,7 @@ export function FormHost() {
           {form.form === "expense" ? <ExpenseForm prefill={form} /> : null}
           {form.form === "quote" ? <QuoteForm prefill={form} /> : null}
           {form.form === "booking" ? <BookingForm prefill={form} /> : null}
+          {form.form === "entry" ? <BookingForm prefill={{ ...form, form: "booking" }} entry startTime={form.startTime} /> : null}
           {form.form === "person" ? <PersonForm prefill={form} /> : null}
           {form.form === "material" ? <MaterialForm prefill={form} /> : null}
           {form.form === "bill" ? <BillForm prefill={form} /> : null}
@@ -134,7 +136,7 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
     });
     f.setBusy(false);
     if (!res.ok) return f.setErrors(res.errors);
-    toast(`Job added for ${res.value.customerName} — schedule it from the job`);
+    toast(`Project added for ${res.value.customerName} — schedule it from the project`);
     ui.closeForm();
     ui.openJob(res.value.id);
   };
@@ -167,7 +169,7 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
             </Field>
           </>
         ) : null}
-        <Field label="Job" htmlFor="jf-title" error={errors.title}>
+        <Field label="Project" htmlFor="jf-title" error={errors.title}>
           <Input id="jf-title" value={values.title} onChange={set("title")} placeholder="e.g. Kitchen refit" aria-invalid={!!errors.title} />
         </Field>
         <Field label="Town" htmlFor="jf-loc" error={errors.location}>
@@ -180,7 +182,7 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
           label="what3words (optional)"
           htmlFor="jf-w3w"
           error={errors.what3words ?? (values.what3words.trim() && normaliseW3w(values.what3words) === null ? W3W_HELP : undefined)}
-          hint="Three words with dots, with or without ///. Kept with the job for the record."
+          hint="Three words with dots, with or without ///. Kept with the project for the record."
         >
           <Input id="jf-w3w" value={values.what3words} onChange={set("what3words")} placeholder="///filled.count.soap" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={!!errors.what3words} />
         </Field>
@@ -231,7 +233,7 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
           <Textarea id="jf-desc" value={values.description} onChange={set("description")} />
         </Field>
       </div>
-      <FormActions submitLabel="Add job" onCancel={ui.closeForm} busy={f.busy} />
+      <FormActions submitLabel="Add project" onCancel={ui.closeForm} busy={f.busy} />
     </form>
   );
 }
@@ -271,14 +273,14 @@ function PaymentForm({ prefill }: { prefill: Extract<FormPrefill, { form: "payme
       setChecking(false);
       return f.setErrors(res.errors);
     }
-    toast(`${gbp(parseFloat(values.amount))} recorded${res.value.statusAdvanced ? " — deposit covered, job booked in" : ""}`);
+    toast(`${gbp(parseFloat(values.amount))} recorded${res.value.statusAdvanced ? " — deposit covered, project booked in" : ""}`);
     ui.closeForm();
   };
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
       <FormError errors={errors} />
-      <Field label="Job" htmlFor="pf-job" error={errors.jobId}>
+      <Field label="Project" htmlFor="pf-job" error={errors.jobId}>
         <NativeSelect id="pf-job" value={values.jobId} onChange={set("jobId")} disabled={checking}>
           {owing.map((j) => (
             <option key={j.id} value={j.id}>
@@ -387,7 +389,7 @@ function ReminderForm({ prefill }: { prefill: Extract<FormPrefill, { form: "remi
         </div>
       </Field>
       {data.people.some((p) => !p.archivedAt) ? (
-        <Field label="Assign to (optional)" htmlFor="rf-person" hint={values.assignedPersonId ? "They'll see it in My work if they're booked on this job or it isn't linked to a job." : undefined}>
+        <Field label="Assign to (optional)" htmlFor="rf-person" hint={values.assignedPersonId ? "They'll see it in My work if they're booked on this project or it isn't linked to a project." : undefined}>
           <NativeSelect id="rf-person" value={values.assignedPersonId} onChange={set("assignedPersonId")}>
             <option value="">Nobody — it&apos;s for the office</option>
             {data.people
@@ -460,7 +462,7 @@ function EnquiryForm() {
         <Field label="Instagram" htmlFor="ef-ig">
           <Input id="ef-ig" value={values.instagramHandle} onChange={set("instagramHandle")} placeholder="@handle" />
         </Field>
-        <Field label="What's the job?" htmlFor="ef-title" error={errors.title}>
+        <Field label="What's the project?" htmlFor="ef-title" error={errors.title}>
           <Input id="ef-title" value={values.title} onChange={set("title")} placeholder="e.g. Fitted wardrobes" aria-invalid={!!errors.title} />
         </Field>
         <Field label="Where?" htmlFor="ef-loc" error={errors.location}>
@@ -651,9 +653,9 @@ function InvoiceForm({ prefill }: { prefill: Extract<FormPrefill, { form: "invoi
             ))}
           </NativeSelect>
         </Field>
-        <Field label="Job (optional)" htmlFor="if-job">
+        <Field label="Project (optional)" htmlFor="if-job">
           <NativeSelect id="if-job" value={values.jobId} onChange={set("jobId")} disabled={!values.customerId}>
-            <option value="">No job</option>
+            <option value="">No project</option>
             {jobs.map((j) => (
               <option key={j.id} value={j.id}>
                 {j.title}, {j.location}
@@ -719,7 +721,7 @@ function ExpenseForm({ prefill }: { prefill: Extract<FormPrefill, { form: "expen
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
       <FormError errors={errors} />
-      <Field label="Job" htmlFor="xf-job">
+      <Field label="Project" htmlFor="xf-job">
         <NativeSelect id="xf-job" value={values.jobId} onChange={set("jobId")}>
           {data.jobs.map((j) => (
             <option key={j.id} value={j.id}>

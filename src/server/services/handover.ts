@@ -54,14 +54,14 @@ export function createHandover(ctx: Ctx, input: { jobId?: unknown; fileIds?: unk
   if (!(ctx.role === "owner" || ctx.role === "office")) return fail("forbidden", "Only an owner or admin can create a customer handover.");
   const db = scoped(ctx);
   const job = typeof input.jobId === "string" ? db.get<Job>("jobs", input.jobId) : undefined;
-  if (!job) return fail("not_found", "Job not found");
+  if (!job) return fail("not_found", "Project not found");
   const ids = Array.isArray(input.fileIds) ? [...new Set(input.fileIds.filter((x): x is string => typeof x === "string"))] : [];
   if (!ids.length) return fail("invalid", "Choose at least one file or photo to include.", { fileIds: "Choose at least one file" });
   if (ids.length > 500) return fail("invalid", "That's too many files for one handover (500 max).");
   const files: JobFile[] = [];
   for (const id of ids) {
     const f = db.get<JobFile>("job_files", id);
-    if (!f || f.deletedAt || f.jobId !== job.id) return fail("not_found", "One of the selected files is no longer on this job. Refresh and choose again.");
+    if (!f || f.deletedAt || f.jobId !== job.id) return fail("not_found", "One of the selected files is no longer on this project. Refresh and choose again.");
     files.push(f);
   }
   const total = files.reduce((s, f) => s + f.bytes, 0);

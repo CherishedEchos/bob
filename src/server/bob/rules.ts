@@ -27,6 +27,7 @@ import { cancelAction } from "./actions";
 import { invoiceFollowUp, isInvoiceRequest, runInvoice, startInvoice, type InvoiceFlow, type InvoiceIO, type InvoiceMemory } from "./invoice-chat";
 import { requestAction } from "./actions";
 import { runReadTool } from "./tools";
+import { findTender, lostDates, tenders } from "./tools-tenders";
 import { NEEDS_ORDERING, WHO_IS_ON, needsOrdering, whoIsOn } from "./schedule-answers";
 import { friendlyError } from "./friendly";
 import { HANDOVER_REQUEST, OUTSTANDING_ON, jobOutstanding, MERCHANTS_TO_CONTACT, NEEDS_QUOTING, ON_HOLIDAY, PRIORITISE, READY_TO_INVOICE, WHO_IS_AVAILABLE, handoverHelp, merchantsToContact, DOUBLE_BOOKED, doubleBookings, needsQuoting, onHoliday, personPriorities, readyToInvoice, whoIsAvailable } from "./extra-answers";
@@ -291,7 +292,8 @@ async function combinedCorrection(t: Turn, text: string): Promise<boolean> {
 
 export async function rulesTurn(ctx: Ctx, raw: string, state: BobState, conversationId: string): Promise<TurnOutput> {
   const t: Turn = { ctx, conversationId, state: { ...state }, replies: [], changed: false };
-  const text = cleanUtterance(raw);
+  // People say "project" and "job" interchangeably; the built-in rules were written for "job".
+  const text = cleanUtterance(raw).replace(/\blive projects\b/gi, "active jobs").replace(/\bprojects\b/gi, "jobs").replace(/\bproject\b/gi, "job");
   const lower = text.toLowerCase();
 
   // 1) Answering a "which one?" question
@@ -406,6 +408,9 @@ async function route(t: Turn, text: string, lower: string) {
   if (/^(hi|hello|hey|morning|afternoon|evening|alright)\W*$/.test(lower) || lower === "") return summary(t, true);
   if (/\b(what can you do|help me|how do (i|you) use|what do you do)\b/.test(lower) || lower === "help") return help(t);
 
+  // Tenders (formerly "jobs to price"): to price, waiting to hear back, lost, and won/lost/priced.
+  if (/\btenders?\b/.test(lower)) return tenderAnswer(t, lower);
+
   // Today / priorities (not "what's happening with the kitchen job")
   if (BRIEFING_REQUEST.test(lower)) {
     const b = morningBriefing(t.ctx);
@@ -510,7 +515,7 @@ async function route(t: Turn, text: string, lower: string) {
 
   say(
     t,
-    "I'm not sure how to help with that yet. I can check enquiries, jobs and money, set reminders, add jobs and costs, draft replies and prepare invoices.",
+    "I'm not sure how to help with that yet. I can check enquiries, projects and money, set reminders, add projects and costs, draft replies and prepare invoices.",
     { chips: defaultChips(ctx) },
   );
 }
@@ -723,7 +728,7 @@ function jobsWon(t: Turn, text: string) {
   const r = runReadTool(t.ctx, "get_job_statistics", { period: spec });
   const s = r.data as Rep.JobStats & { period: string };
   const value = can(t.ctx.role, "finance.read") && s.won ? `, worth ${gbp(s.wonValue)}` : "";
-  say(t, `You've won ${plural(s.won, "job")} over ${s.period}${value}. You've got ${plural(s.active, "active job")} in total.`, { cards: r.cards });
+  say(t, `You've won ${plural(s.won, "job")} over ${s.period}${value}. You've got ${plural(s.active, "active project")} in total.`, { cards: r.cards });
 }
 
 function jobsBooked(t: Turn, text: string) {
@@ -731,10 +736,10 @@ function jobsBooked(t: Turn, text: string) {
   const r = runReadTool(t.ctx, "get_job_statistics", { period: spec });
   const s = r.data as Rep.JobStats & { period: string };
   if (!s.booked.length) {
-    say(t, `Nothing is booked to start ${s.period}.${s.active ? ` You've got ${plural(s.active, "active job")} carrying on.` : ""}`);
+    say(t, `Nothing is booked to start ${s.period}.${s.active ? ` You've got ${plural(s.active, "active project")} carrying on.` : ""}`);
     return;
   }
-  say(t, `${plural(s.booked.length, "job starts", "jobs start")} ${s.period}: ${listNames(s.booked.map((b) => `${b.customerName}'s ${b.title.toLowerCase()} in ${b.location} (${formatDateInline(b.startDate)})`), 4)}.`, { cards: r.cards });
+  say(t, `${plural(s.booked.length, "project starts", "projects start")} ${s.period}: ${listNames(s.booked.map((b) => `${b.customerName}'s ${b.title.toLowerCase()} in ${b.location} (${formatDateInline(b.startDate)})`), 4)}.`, { cards: r.cards });
 }
 
 function depositsOwed(t: Turn) {
@@ -781,9 +786,9 @@ function invoicesReply(t: Turn, overdueOnly: boolean) {
 
 function activeJobs(t: Turn) {
   const jobs = R.listJobs(t.ctx).filter(isActiveJob);
-  if (!jobs.length) return say(t, "You haven't got any active jobs at the moment.");
+  if (!jobs.length) return say(t, "You haven't got any active projects at the moment.");
   const onSite = jobs.filter((j) => j.status === "in_progress" || j.status === "snagging");
-  say(t, `${plural(jobs.length, "active job")}${onSite.length ? `, ${onSite.length} on site now: ${listNames(onSite.map((j) => `${j.customerName} (${j.location})`))}` : ""}.`, {
+  say(t, `${plural(jobs.length, "active project")}${onSite.length ? `, ${onSite.length} on site now: ${listNames(onSite.map((j) => `${j.customerName} (${j.location})`))}` : ""}.`, {
     cards: [{ type: "jobs", ids: jobs.map((j) => j.id), show: "progress" }],
   });
 }
@@ -1087,14 +1092,14 @@ async function jobFlow(t: Turn, f: JobFlow) {
   }
   if (/\bquot(e|ed|ing)\b/i.test(text) && !/\bfor £/i.test(text) && !f.status) f.status = "quoted";
 
-  if (!f.customerId && !f.newCustomerName) return ask(t, f, "Who's the job for?");
-  if (!f.title) return ask(t, f, "What's the job — kitchen, extension, loft…?");
+  if (!f.customerId && !f.newCustomerName) return ask(t, f, "Who's the project for?");
+  if (!f.title) return ask(t, f, "What's the project — kitchen, extension, loft…?");
   if (!f.location) return ask(t, f, "Where is it?");
   if (f.quotedValue === undefined) return ask(t, f, `What's the price for the ${f.title.toLowerCase()}? I won't guess it.`);
 
   const customer = f.customerId ? R.getCustomer(ctx, f.customerId) : undefined;
   const chips: Chip[] = [];
-  let lead = "Here's the job — check it and I'll add it.";
+  let lead = "Here's the project — check it and I'll add it.";
   if (customer && mentionScore(text, customer.name) === 1) {
     lead = `I've matched that to ${customer.name}${customer.town ? ` from ${customer.town}` : ""}, your existing customer. Check it and I'll add it.`;
     chips.push({ kind: "send", label: `It's a different ${firstName(customer.name)}`, text: `No, it's a new customer` });
@@ -1132,17 +1137,17 @@ async function expenseFlow(t: Turn, f: ExpenseFlow) {
   if (!f.category) f.category = parseExpenseCategory(f.text);
   if (!f.description) {
     const m = f.text.match(/£?\s?[\d,.]+k?\s*(?:of|for|on|worth of)?\s+(.+?)\s+(?:to|on|for|against)\s+(?:the\s+)?/i);
-    f.description = m ? capital(m[1].replace(/\b(the|some)\b/gi, "").trim()) : capital(f.category === "other" ? "Job cost" : f.category.replace("_", " "));
+    f.description = m ? capital(m[1].replace(/\b(the|some)\b/gi, "").trim()) : capital(f.category === "other" ? "Project cost" : f.category.replace("_", " "));
   }
   if (!f.jobId) {
     const target = f.text.replace(/^.*?\b(?:to|on|for|against)\s+(?:the\s+)?/i, "");
     const r = resolveJobs(ctx, target);
-    if (r.jobs.length > 1) return offerChoice(t, "job", r.jobs.slice(0, 4).map((j) => ({ id: j.id, label: jobLabel(j) })), f, `There's more than one ${r.town ?? "matching"} job. Which one?`);
+    if (r.jobs.length > 1) return offerChoice(t, "job", r.jobs.slice(0, 4).map((j) => ({ id: j.id, label: jobLabel(j) })), f, `There's more than one ${r.town ?? "matching"} project. Which one?`);
     if (r.jobs.length === 1) f.jobId = r.jobs[0].id;
-    else return ask(t, f, "Which job should I add that to?");
+    else return ask(t, f, "Which project should I add that to?");
   }
   if (!f.amount) return ask(t, f, "How much was it?");
-  await act(t, "add_job_expense", { jobId: f.jobId, amount: f.amount, category: f.category, description: f.description, incurredOn: todayKey() }, "Check this and I'll add it to the job costs.", f);
+  await act(t, "add_job_expense", { jobId: f.jobId, amount: f.amount, category: f.category, description: f.description, incurredOn: todayKey() }, "Check this and I'll add it to the project costs.", f);
 }
 
 /* -------------------------------- Payment -------------------------------- */
@@ -1152,8 +1157,8 @@ async function paymentFlow(t: Turn, f: PaymentFlow) {
   if (!can(ctx.role, "payments.record")) return say(t, "Your account doesn't have permission to record payments.");
   if (!f.jobId) {
     const r = resolveJobs(ctx, f.text);
-    if (r.jobs.length > 1) return offerChoice(t, "job", r.jobs.slice(0, 4).map((j) => ({ id: j.id, label: jobLabel(j) })), f, "Which job is the payment for?");
-    if (!r.jobs.length) return ask(t, f, "Which customer or job is the payment for?");
+    if (r.jobs.length > 1) return offerChoice(t, "job", r.jobs.slice(0, 4).map((j) => ({ id: j.id, label: jobLabel(j) })), f, "Which project is the payment for?");
+    if (!r.jobs.length) return ask(t, f, "Which customer or project is the payment for?");
     f.jobId = r.jobs[0].id;
   }
   const job = R.getJob(ctx, f.jobId)!;
@@ -1166,7 +1171,7 @@ async function paymentFlow(t: Turn, f: PaymentFlow) {
   if (f.amount === undefined) return ask(t, f, `How much did ${job.customerName} pay?`);
   const method = f.method ?? detectMethod(f.text) ?? "bank_transfer";
   const receivedAt = /\byesterday\b/.test(lower) ? addDaysKey(-1) : todayKey();
-  await act(t, "record_payment", { jobId: job.id, amount: f.amount, type: f.ptype, method, receivedAt }, `Just to check before I record it${detectMethod(f.text) ? "" : " (I've put bank transfer — change it on the job if not)"}:`, f);
+  await act(t, "record_payment", { jobId: job.id, amount: f.amount, type: f.ptype, method, receivedAt }, `Just to check before I record it${detectMethod(f.text) ? "" : " (I've put bank transfer — change it on the project if not)"}:`, f);
 }
 
 /* --------------------------------- Drafts --------------------------------- */
@@ -1264,12 +1269,12 @@ function pickJob(t: Turn, f: LookupFlow | StatusFlow | DepositFlow | MaterialFlo
     return null;
   }
   if (!r.clues.length && t.state.focus?.jobId && /\b(it|that|this)\b/i.test(f.text)) return t.state.focus.jobId;
-  say(t, r.clues.length ? "I couldn't find a job matching that. Try the customer's name or the town." : "Which job do you mean? Tell me the customer or the town.");
+  say(t, r.clues.length ? "I couldn't find a project matching that. Try the customer's name or the town." : "Which project do you mean? Tell me the customer or the town.");
   return null;
 }
 
 async function jobLookupFlow(t: Turn, f: LookupFlow) {
-  const id = pickJob(t, f, "I found more than one. Which job?");
+  const id = pickJob(t, f, "I found more than one. Which project?");
   if (!id) return;
   const j = R.getJob(t.ctx, id)!;
   t.state.focus = { customerId: j.customerId, jobId: j.id };
@@ -1282,13 +1287,13 @@ async function jobLookupFlow(t: Turn, f: LookupFlow) {
     const fin = jobFinance(j, F.listPayments(t.ctx), R.listExpenses(t.ctx));
     text += ` Money: ${gbp(fin.totalPaid)} of ${gbp(j.quotedValue)} paid${fin.depositOutstanding ? `, deposit of ${gbp(fin.depositOutstanding)} still due` : ""}${fin.expenses ? `; ${gbp(fin.expenses)} of costs recorded` : ""}.`;
   }
-  say(t, text, { cards: [{ type: "job_detail", jobId: j.id }], chips: [{ kind: "open", label: "Open job", record: "job", id: j.id }] });
+  say(t, text, { cards: [{ type: "job_detail", jobId: j.id }], chips: [{ kind: "open", label: "Open project", record: "job", id: j.id }] });
 }
 
 /** "Add 20 sheets of plasterboard to the kitchen job" → which job (if unclear) → approval card. */
 async function materialFlow(t: Turn, f: MaterialFlow) {
   if (!can(t.ctx.role, "materials.write")) return say(t, "Your account can't change materials lists. Luke or Ryan can add it.");
-  const id = pickJob(t, f, `Which job is the ${f.item} for?`, { includeClosed: false });
+  const id = pickJob(t, f, `Which project is the ${f.item} for?`, { includeClosed: false });
   if (!id) return;
   f.jobId = id;
   await act(t, "add_material", { jobId: id, item: f.item, quantity: f.quantity, unit: f.unit }, "Check this and I'll add it to the list.", f);
@@ -1317,7 +1322,7 @@ export function parseMaterial(text: string): { quantity: string; unit?: string; 
 }
 
 async function jobStatusFlow(t: Turn, f: StatusFlow) {
-  const id = pickJob(t, f, "Which job?", { includeClosed: false });
+  const id = pickJob(t, f, "Which project?", { includeClosed: false });
   if (!id) return;
   f.jobId = id;
   await act(t, "update_job", { jobId: id, status: f.status }, "Check this and I'll update it.", f);
@@ -1325,7 +1330,7 @@ async function jobStatusFlow(t: Turn, f: StatusFlow) {
 
 async function depositCheckFlow(t: Turn, f: DepositFlow) {
   if (financeDenied(t)) return;
-  const id = pickJob(t, f, "Which job's deposit?", { includeClosed: true });
+  const id = pickJob(t, f, "Which project's deposit?", { includeClosed: true });
   if (!id) return;
   const j = R.getJob(t.ctx, id)!;
   const pays = F.listPayments(t.ctx);
@@ -1345,3 +1350,41 @@ async function depositCheckFlow(t: Turn, f: DepositFlow) {
 }
 
 export { ENQUIRY_STATUS_LABEL, isAffirmative };
+
+
+/* --------------------------------- Tenders --------------------------------- */
+
+async function tenderAnswer(t: Turn, lower: string) {
+  const { ctx } = t;
+  const mark = lower.match(/\bmark\s+(.+?)\s+(?:tender\s+)?as\s+(won|lost|priced|submitted)\b/) ?? lower.match(/\b(.+?)\s+tender\s+(?:is|was|has been)\s+(won|lost)\b/);
+  if (mark) {
+    const outcome = mark[2] === "submitted" ? "priced" : (mark[2] as "won" | "lost" | "priced");
+    const found = findTender(ctx, mark[1]);
+    if (!found.length) return say(t, "I couldn't find an open tender matching that. Try the customer's name or what the work is.", { chips: [{ kind: "send", label: "List tenders", text: "What tenders have we got?" }] });
+    if (found.length > 1) return say(t, `That could be ${listNames(found.map((x) => `${x.e.customerName}'s ${x.e.title.toLowerCase()}`), 4)}. Which one?`);
+    const tool = outcome === "won" ? "mark_tender_won" : outcome === "lost" ? "mark_tender_lost" : "mark_tender_priced";
+    return act(t, tool, { tenderId: found[0].e.id }, "");
+  }
+  const all = tenders(ctx);
+  const describe = (xs: typeof all) => listNames(xs.map((x) => `${x.e.customerName}'s ${x.e.title.toLowerCase()}`), 4);
+  const toPrice = all.filter((x) => x.status === "to_visit" || x.status === "to_price");
+  const priced = all.filter((x) => x.status === "priced");
+  if (/\blost\b/.test(lower)) {
+    const spec = parsePeriod(lower);
+    const lost = all.filter((x) => x.status === "lost");
+    if (!spec) return say(t, lost.length ? `${plural(lost.length, "lost tender")} on record: ${describe(lost)}.` : "No lost tenders on record.");
+    const p = Rep.resolvePeriod(spec);
+    const when = lostDates(ctx);
+    const inRange = lost.filter((x) => {
+      const d = when.get(x.e.id);
+      return d && d >= p.fromKey && d <= p.toKeyInclusive;
+    });
+    const undated = lost.filter((x) => !when.has(x.e.id)).length;
+    return say(t, `${inRange.length ? `${plural(inRange.length, "tender")} lost ${p.label}: ${describe(inRange)}.` : `No tenders lost ${p.label}.`}${undated ? ` (${plural(undated, "older lost tender")} ha${undated === 1 ? "s" : "ve"} no recorded date, so I haven't counted ${undated === 1 ? "it" : "them"}.)` : ""}`);
+  }
+  if (/\b(waiting|hear back|heard back|priced|submitted|awaiting|decision|outstanding quotes?)\b/.test(lower))
+    return say(t, priced.length ? `${plural(priced.length, "tender")} priced and waiting to hear back: ${describe(priced)}.` : "No tenders waiting on a decision right now.");
+  if (/\b(to price|need(s)? pricing|to quote|pricing)\b/.test(lower))
+    return say(t, toPrice.length ? `${plural(toPrice.length, "tender")} to price: ${describe(toPrice)}.` : "Nothing to price right now.");
+  return say(t, all.length ? `Tenders: ${toPrice.length} to price, ${priced.length} priced and waiting to hear back, ${all.length - toPrice.length - priced.length} lost.` : "No tenders yet.", { chips: [{ kind: "send", label: "To price", text: "What tenders have we got to price?" }] });
+}

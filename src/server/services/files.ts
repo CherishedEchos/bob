@@ -193,13 +193,13 @@ export function uploadFile(ctx: Ctx, input: UploadInput): Result<JobFile & { exi
   let enquiry: Enquiry | undefined;
   if (input.jobId) job = db.get<Job>("jobs", input.jobId);
   else if (input.enquiryId && !worker) enquiry = db.get<Enquiry>("enquiries", input.enquiryId);
-  if (!job && !enquiry) return fail("not_found", input.enquiryId ? "Enquiry not found" : "Job not found");
-  if (worker && (!job || !workerJobIds(ctx).has(job.id))) return fail("not_found", "Job not found");
+  if (!job && !enquiry) return fail("not_found", input.enquiryId ? "Enquiry not found" : "Project not found");
+  if (worker && (!job || !workerJobIds(ctx).has(job.id))) return fail("not_found", "Project not found");
 
   let updateId: string | undefined;
   if (input.updateId) {
     const u = getUpdateForUpload(ctx, input.updateId);
-    if (!u || !job || u.jobId !== job.id) return fail("not_found", "That job update wasn't found. Save the update again, then retry the photo.");
+    if (!u || !job || u.jobId !== job.id) return fail("not_found", "That project update wasn't found. Save the update again, then retry the photo.");
     updateId = u.id;
   }
 
@@ -256,7 +256,7 @@ export function uploadFile(ctx: Ctx, input: UploadInput): Result<JobFile & { exi
     checksum: createHash("sha256").update(input.data).digest("hex"),
     clientRef,
   };
-  const where = job ? `${job.title} job` : `${enquiry!.customerName}'s enquiry`;
+  const where = job ? `${job.title} project` : `${enquiry!.customerName}'s enquiry`;
   try {
     tx(() => {
       db.insert("job_files", row);

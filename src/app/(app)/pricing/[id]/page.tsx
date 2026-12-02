@@ -14,7 +14,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Calculator, Camera, CheckCircle2, FileText, Lock, MapPin, Mic, Navigation, NotebookPen, Phone, Ruler, Square, Upload, X, XCircle } from "lucide-react";
+import { ArrowLeft, Calculator, Camera, CheckCircle2, FileText, Lock, MapPin, Mic, Navigation, NotebookPen, Phone, Ruler, Square, Upload, Trash2, X, XCircle } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import type { Enquiry, Job, JobFile, Measurement, Quote } from "@/lib/types";
@@ -28,6 +28,7 @@ import { toast } from "@/components/ui/toaster";
 import { FileViewer, Thumb } from "@/components/files/files-panel";
 import { UploadQueue } from "@/components/files/upload-queue";
 import { pricingStageOf, STAGE_LABEL } from "@/components/pricing/stage";
+import { DeleteTenderDialog } from "@/components/common/delete-record";
 
 type Panel = "note" | "measurement" | null;
 
@@ -97,7 +98,7 @@ export default function PricingRecordPage() {
 function BackLink() {
   return (
     <Link href="/pricing" className="inline-flex h-10 items-center gap-1.5 self-start text-[15px] font-medium text-muted-foreground hover:text-foreground">
-      <ArrowLeft className="size-4" aria-hidden /> Jobs to price
+      <ArrowLeft className="size-4" aria-hidden /> Tenders
     </Link>
   );
 }
@@ -109,10 +110,14 @@ function Header({ e, job, write }: { e: Enquiry; job?: Job; write: boolean }) {
   const ui = useUI();
   const stage = pricingStageOf(e, data.quotes);
   const [editingAddress, setEditingAddress] = React.useState(false);
-  const status = job ? "Now a job" : e.status === "lost" ? "Not going ahead" : STAGE_LABEL[stage];
+  const { can } = useStore();
+  const status = job ? "Won — live project" : e.status === "lost" ? "Lost" : STAGE_LABEL[stage];
+  // A quote really sent to the customer fixes the stage at Priced; otherwise the stage can be moved (Priced needs quote access).
+  const sentQuote = data.quotes.some((q) => q.enquiryId === e.id && (q.status === "sent" || q.status === "accepted"));
+  const canMove = write && !job && e.status !== "lost" && !sentQuote;
   const setStage = async (s: string) => {
     const r = await actions.run("updatePricing", { id: e.id, patch: { stage: s } });
-    toast(r.ok ? `Status: ${STAGE_LABEL[s as "to_visit" | "to_price"]}` : r.errors._ ?? "Couldn't change the status", r.ok ? "success" : "error");
+    toast(r.ok ? `Status: ${s === "priced" ? "Priced" : STAGE_LABEL[s as "to_visit" | "to_price"]}` : r.errors._ ?? "Couldn't change the status", r.ok ? "success" : "error");
   };
   return (
     <header className="panel flex flex-col gap-3 px-5 py-4 sm:px-6 sm:py-5">
@@ -125,10 +130,11 @@ function Header({ e, job, write }: { e: Enquiry; job?: Job; write: boolean }) {
         </div>
         <label className="flex shrink-0 items-center gap-2">
           <span className="text-[14.5px] font-medium text-muted-foreground">Status</span>
-          {write && stage !== "quote_sent" ? (
-            <NativeSelect value={stage} onChange={(ev) => void setStage(ev.target.value)} className="h-11 w-auto min-w-[140px] text-[15.5px] font-semibold" aria-label="Status">
-              <option value="to_visit">To visit</option>
+          {canMove ? (
+            <NativeSelect value={stage === "quote_sent" ? "priced" : stage} onChange={(ev) => void setStage(ev.target.value)} className="h-11 w-auto min-w-[140px] text-[15.5px] font-semibold" aria-label="Status">
+              <option value="to_visit">Site visit</option>
               <option value="to_price">To price</option>
+              {can("quotes.write") || stage === "quote_sent" ? <option value="priced">Priced</option> : null}
             </NativeSelect>
           ) : (
             <span className={cn("rounded-lg px-3 py-2 text-[15px] font-semibold", job ? "bg-emerald-50 text-emerald-800" : "bg-surface-3 text-foreground")} data-testid="status">
@@ -166,10 +172,10 @@ function Header({ e, job, write }: { e: Enquiry; job?: Job; write: boolean }) {
       {job ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3.5 py-2.5">
           <p className="flex items-center gap-2 text-[15px] font-semibold text-emerald-800">
-            <CheckCircle2 className="size-4" aria-hidden /> Accepted — this is a live job now.
+            <CheckCircle2 className="size-4" aria-hidden /> Accepted — this is a live project now.
           </p>
           <Button size="sm" onClick={() => ui.openJob(job.id)}>
-            Open the job
+            Open the project
           </Button>
         </div>
       ) : null}
@@ -554,17 +560,18 @@ function PricePanel({ e, job }: { e: Enquiry; job?: Job }) {
         <Decision
           onAccept={async () => {
             const r = await actions.run<Job & { existed: boolean }>("acceptPricing", { id: e.id });
-            if (!r.ok) return toast(r.errors._ ?? "Couldn't create the job", "error");
-            toast(r.value.existed ? "That job already exists — opening it" : `Job created: ${r.value.title}`);
+            if (!r.ok) return toast(r.errors._ ?? "Couldn't create the project", "error");
+            toast(r.value.existed ? "That project already exists — opening it" : `Project created: ${r.value.title}`);
             router.push(`/jobs/${r.value.id}`);
           }}
           onDecline={async () => {
             const r = await actions.run("declinePricing", { id: e.id });
-            toast(r.ok ? "Marked as not going ahead" : r.errors._ ?? "Couldn't update", r.ok ? "success" : "error");
+            toast(r.ok ? "Tender marked as lost — it's kept under Lost" : r.errors._ ?? "Couldn't update", r.ok ? "success" : "error");
           }}
         />
       ) : null}
       <p className="text-[13px] text-subtle">Nothing here sends anything to the customer.</p>
+      {can("data.delete") && !job ? <DeleteTenderButton enquiryId={e.id} title={e.title} /> : null}
     </section>
   );
 }
@@ -663,10 +670,10 @@ function Decision({ onAccept, onDecline }: { onAccept: () => Promise<void>; onDe
     <div className="border-t border-line pt-3">
       {sure === "yes" ? (
         <div className="rounded-xl bg-selected p-3 text-[14.5px]">
-          <p>Creates one live job with the customer, address, measurements, notes and photos. Prices and the estimate stay here.</p>
+          <p>Creates one live project with the customer, address, measurements, notes and photos. Prices and the estimate stay here.</p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" onClick={() => void run(onAccept)} disabled={busy}>
-              {busy ? "Creating…" : "Create the job"}
+              {busy ? "Creating…" : "Create the project"}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setSure(null)}>
               Cancel
@@ -675,10 +682,10 @@ function Decision({ onAccept, onDecline }: { onAccept: () => Promise<void>; onDe
         </div>
       ) : sure === "no" ? (
         <div className="rounded-xl bg-surface-2 p-3 text-[14.5px]">
-          <p>Take it off Jobs to price? Nothing is deleted.</p>
+          <p>Mark this tender as lost? It moves to the Lost tab and nothing is deleted. No project is created.</p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" variant="secondary" onClick={() => void run(onDecline)} disabled={busy}>
-              Not going ahead
+              Mark as lost
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setSure(null)}>
               Cancel
@@ -688,13 +695,27 @@ function Decision({ onAccept, onDecline }: { onAccept: () => Promise<void>; onDe
       ) : (
         <div className="flex flex-wrap gap-1.5">
           <Button size="sm" variant="secondary" onClick={() => setSure("yes")}>
-            <CheckCircle2 /> Customer accepted
+            <CheckCircle2 /> Won — create project
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setSure("no")}>
-            <XCircle /> Not going ahead
+            <XCircle /> Mark as lost
           </Button>
         </div>
       )}
     </div>
+  );
+}
+
+/** Admins: remove an accidental or duplicate tender (soft delete, restorable from Settings → Recently deleted). */
+function DeleteTenderButton({ enquiryId, title }: { enquiryId: string; title: string }) {
+  const router = useRouter();
+  const [open, setOpen] = React.useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="mt-1 inline-flex h-10 items-center gap-1.5 self-start rounded-lg px-2 text-[14.5px] font-semibold text-danger-fg hover:bg-destructive/[0.06]">
+        <Trash2 className="size-4" aria-hidden /> Delete tender
+      </button>
+      {open ? <DeleteTenderDialog enquiryId={enquiryId} title={title} onClose={() => setOpen(false)} onDeleted={() => router.push("/pricing")} /> : null}
+    </>
   );
 }

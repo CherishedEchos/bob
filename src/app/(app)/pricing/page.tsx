@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * Jobs to price: site visits and quotes in progress. Compact list (customer,
- * short job name, location, stage), filtered by stage. Add one straight from a
- * phone call or referral; enquiries come in with "Add to jobs to price".
- * Separate from Jobs, so Active/Completed stays clean.
+ * Tenders (formerly "Jobs to price"): work being priced, priced and waiting on
+ * a decision, and tenders that were lost. Tabs: All · To price · Priced · Lost.
+ * A won tender becomes a live project and leaves this list (it's under Live
+ * Projects, linked back to its tender). Add one straight from a phone call or
+ * referral; enquiries come in with "Add to tenders". The URL stays /pricing.
  */
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight, ClipboardList, Plus } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import type { Enquiry } from "@/lib/types";
@@ -17,47 +18,63 @@ import { EmptyState, PageHeader, Tabs, pageActionClass } from "@/components/comm
 import { Button } from "@/components/ui/button";
 import { Field, Input, NativeSelect, Textarea } from "@/components/ui/input";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { onPricingStage, pricingStageOf, STAGE_LABEL, STAGE_TONE, type Stage } from "@/components/pricing/stage";
+import { inTab, isLostTender, onPricingStage, tenderStatusOf, TENDER_LABEL, TENDER_TONE, type TenderTab } from "@/components/pricing/stage";
 
-export default function PricingPage() {
+const TABS: TenderTab[] = ["all", "to_price", "priced", "lost"];
+const isTab = (v: string | null): v is TenderTab => !!v && (TABS as string[]).includes(v);
+
+export default function TendersPage() {
+  return (
+    <React.Suspense>
+      <Tenders />
+    </React.Suspense>
+  );
+}
+
+function Tenders() {
   const { data, can } = useStore();
   const router = useRouter();
-  const [stage, setStage] = React.useState<Stage | "all">("all");
+  const params = useSearchParams();
+  const tab: TenderTab = isTab(params.get("tab")) ? (params.get("tab") as TenderTab) : "all";
+  const setTab = (t: TenderTab) => router.replace(t === "all" ? "/pricing" : `/pricing?tab=${t}`, { scroll: false });
   const [adding, setAdding] = React.useState(false);
-  const list = data.enquiries.filter(onPricingStage).map((e) => ({ e, stage: pricingStageOf(e, data.quotes) }));
-  const shown = list.filter((x) => stage === "all" || x.stage === stage).sort((a, b) => (b.e.pricingAt ?? b.e.receivedAt).localeCompare(a.e.pricingAt ?? a.e.receivedAt));
-  const count = (s: Stage) => list.filter((x) => x.stage === s).length;
+  // Open tenders plus lost ones; won tenders are live projects now, so they never appear here.
+  const list = data.enquiries
+    .filter((e) => onPricingStage(e) || isLostTender(e, data.quotes))
+    .map((e) => ({ e, status: tenderStatusOf(e, data.quotes) }));
+  const shown = list.filter((x) => inTab(x.status, tab)).sort((a, b) => (b.e.pricingAt ?? b.e.receivedAt).localeCompare(a.e.pricingAt ?? a.e.receivedAt));
+  const count = (t: TenderTab) => list.filter((x) => inTab(x.status, t)).length;
 
   return (
     <div className="flex max-w-[1100px] flex-col gap-4">
       <PageHeader
-        title="Jobs to price"
-        subtitle={list.length ? `${count("to_visit")} to visit · ${count("to_price")} to price · ${count("quote_sent")} quote sent` : "Site visits and quotes in progress"}
+        title="Tenders"
+        subtitle={list.length ? `${count("to_price")} to price · ${count("priced")} priced · ${count("lost")} lost` : "Work you're pricing, and tenders waiting on a decision"}
         actions={
           can("enquiries.write") ? (
             <button type="button" className={pageActionClass} onClick={() => setAdding(true)}>
-              <Plus className="size-[18px]" aria-hidden /> Add job to price
+              <Plus className="size-[18px]" aria-hidden /> Add tender
             </button>
           ) : null
         }
       />
       <Tabs
-        label="Stage"
+        label="Tenders"
         className="self-start"
-        value={stage}
-        onChange={setStage}
+        value={tab}
+        onChange={setTab}
         options={[
           { value: "all", label: "All", count: list.length || undefined },
-          { value: "to_visit", label: "To visit", count: count("to_visit") || undefined },
           { value: "to_price", label: "To price", count: count("to_price") || undefined },
-          { value: "quote_sent", label: "Quote sent", count: count("quote_sent") || undefined },
+          { value: "priced", label: "Priced", count: count("priced") || undefined },
+          { value: "lost", label: "Lost", count: count("lost") || undefined },
         ]}
       />
       {shown.length ? (
-        <ul className="panel divide-y divide-line overflow-hidden" aria-label="Jobs to price">
-          {shown.map(({ e, stage: st }) => (
+        <ul className="panel divide-y divide-line overflow-hidden" aria-label="Tenders">
+          {shown.map(({ e, status: st }) => (
             <li key={e.id}>
-              <Link href={`/pricing/${e.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2 sm:px-5">
+              <Link href={`/pricing/${e.id}`} className={cn("flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2 sm:px-5", st === "lost" && "opacity-80")}>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[16.5px] font-bold leading-snug text-heading">{e.title}</span>
                   <span className="block text-[15px] text-muted-foreground">
@@ -66,7 +83,7 @@ export default function PricingPage() {
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
-                  <span className={cn("rounded-full px-2.5 py-0.5 text-[13.5px] font-semibold", STAGE_TONE[st])}>{STAGE_LABEL[st]}</span>
+                  <span className={cn("rounded-full px-2.5 py-0.5 text-[13.5px] font-semibold", TENDER_TONE[st])}>{TENDER_LABEL[st]}</span>
                   <span className="hidden text-[13px] text-subtle sm:block">{timeAgo(e.pricingAt ?? e.receivedAt)}</span>
                 </span>
                 <ChevronRight className="size-5 shrink-0 text-subtle" aria-hidden />
@@ -77,8 +94,14 @@ export default function PricingPage() {
       ) : (
         <EmptyState
           icon={ClipboardList}
-          title={stage === "all" ? "Nothing to price yet" : `Nothing in ${STAGE_LABEL[stage]}`}
-          body="Add a job from a phone call or referral, or open an enquiry and tap Add to jobs to price."
+          title={tab === "all" ? "No tenders yet" : tab === "to_price" ? "Nothing to price" : tab === "priced" ? "Nothing waiting on a decision" : "No lost tenders"}
+          body={
+            tab === "lost"
+              ? "Tenders you mark as lost are kept here for reference."
+              : tab === "priced"
+                ? "Tenders you've priced or submitted appear here until you hear back."
+                : "Add a tender from a phone call or referral, or open an enquiry and tap Add to tenders."
+          }
         />
       )}
       <AddPricing open={adding} onClose={() => setAdding(false)} onCreated={(id) => router.push(`/pricing/${id}`)} />
@@ -112,7 +135,7 @@ function AddPricing({ open, onClose, onCreated }: { open: boolean; onClose: () =
   };
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent title="Add job to price">
+      <SheetContent title="Add tender">
         <form
           className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 pb-8 pt-6 sm:px-6"
           onSubmit={(e) => {
@@ -120,7 +143,7 @@ function AddPricing({ open, onClose, onCreated }: { open: boolean; onClose: () =
             void save();
           }}
         >
-          <h2 className="pr-12 text-[22px] font-bold tracking-tight">Add job to price</h2>
+          <h2 className="pr-12 text-[22px] font-bold tracking-tight">Add tender</h2>
           {chosen ? (
             <p className="rounded-xl bg-selected px-3 py-2 text-[15px]">
               For <strong>{chosen.name}</strong>
@@ -154,7 +177,7 @@ function AddPricing({ open, onClose, onCreated }: { open: boolean; onClose: () =
               </div>
             </>
           )}
-          <Field label="Job" htmlFor="pr-title" error={errors.title} hint="A short name, e.g. Alcove units or Fitted wardrobes">
+          <Field label="Tender name" htmlFor="pr-title" error={errors.title} hint="A short name, e.g. Alcove units or Fitted wardrobes">
             <Input id="pr-title" value={v.title} onChange={set("title")} />
           </Field>
           <Field label="Site address" htmlFor="pr-site" error={errors.siteAddress}>
@@ -173,7 +196,7 @@ function AddPricing({ open, onClose, onCreated }: { open: boolean; onClose: () =
           </Field>
           {errors._ ? <p role="alert" className="text-[15px] text-danger-fg">{errors._}</p> : null}
           <Button type="submit" disabled={busy} className="h-12">
-            {busy ? "Saving…" : "Add to jobs to price"}
+            {busy ? "Saving…" : "Add to tenders"}
           </Button>
         </form>
       </SheetContent>

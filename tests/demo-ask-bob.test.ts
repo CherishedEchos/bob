@@ -38,7 +38,7 @@ describe("Saturday demo: Ask Bob", () => {
     script([call("create_job", { newCustomerName: "Grace Fielding", title: "Garden room base", location: "Lingfield", quotedValue: 4200 }), say("I've set up Grace Fielding's garden room base in Lingfield at £4,200 — check and confirm.")]);
     const luke = new Chat(ctxFor(N93_OWNER));
     await luke.say("New job for Grace Fielding in Lingfield, garden room base, four thousand two hundred", "voice");
-    expect(luke.action?.title).toBe("Save job");
+    expect(luke.action?.title).toBe("Save project");
     expect(luke.action?.status).toBe("pending");
     const v = await luke.approve();
     expect(v.status).toBe("executed");
@@ -86,7 +86,7 @@ describe("Saturday demo: intelligent scheduling from the diary", () => {
     const next = runReadTool(luke, "find_double_bookings", { from: addDays(mon(), 7), to: addDays(mon(), 13) });
     expect(next.ok).toBe(true);
     const clashes = (next.data as { clashes: { person: string; kind: string }[] }).clashes;
-    expect(clashes.some((c) => c.person === "Callum Price" && c.kind === "booked on two jobs at once")).toBe(true);
+    expect(clashes.some((c) => c.person === "Callum Price" && c.kind === "booked on two projects at once")).toBe(true);
     expect(clashes.some((c) => c.person === "Callum Price" && c.kind === "booked while on holiday")).toBe(true);
   });
 

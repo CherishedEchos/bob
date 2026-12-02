@@ -197,14 +197,14 @@ export function SnapPhotoButton({ className, label = false, inputId, hideTrigger
             </div>
           </div>
           <div className="mt-4 flex items-center justify-between">
-            <div className="t-eyebrow">{showEnquiries ? "Which enquiry?" : "Which job? Bob's best guess first"}</div>
+            <div className="t-eyebrow">{showEnquiries ? "Which enquiry?" : "Which project? Bob's best guess first"}</div>
             <button type="button" onClick={() => setShowEnquiries((v) => !v)} className="h-9 px-1 text-[14.5px] font-medium text-accent-fg">
-              {showEnquiries ? "Show jobs" : "It's for an enquiry"}
+              {showEnquiries ? "Show projects" : "It's for an enquiry"}
             </button>
           </div>
           <ul className="mt-2 min-h-0 flex-1 divide-y divide-line overflow-y-auto rounded-xl bg-card ring-1 ring-line">
             {(showEnquiries ? enquiries : jobs).length === 0 ? (
-              <li className="px-4 py-4 text-[15px] text-muted-foreground">{showEnquiries ? "No open enquiries." : "No active jobs."}</li>
+              <li className="px-4 py-4 text-[15px] text-muted-foreground">{showEnquiries ? "No open enquiries." : "No active projects."}</li>
             ) : null}
             {showEnquiries
               ? enquiries.map((e) => (

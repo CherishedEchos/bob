@@ -25,6 +25,7 @@ import { cn, daysFromToday, gbp, todayKey } from "@/lib/utils";
 import { toast } from "@/components/ui/toaster";
 import { PeopleStack, jobTone } from "@/components/common/people";
 import { firstName } from "@/components/diary/shared";
+import { bookingLabel } from "@/lib/schedule";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -82,7 +83,7 @@ export default function HomePage() {
   };
 
   const tiles = [
-    { key: "jobs", icon: HardHat, label: "Active jobs", value: String(activeJobs.length), sub: `${inProgress} in progress`, href: "/jobs", show: true },
+    { key: "jobs", icon: HardHat, label: "Active projects", value: String(activeJobs.length), sub: `${inProgress} in progress`, href: "/jobs", show: true },
     { key: "enq", icon: Inbox, label: "Enquiries", value: String(waiting.length), sub: waiting.length ? `${waiting.length === 1 ? "customer" : "customers"} waiting for a reply` : "Nobody waiting", href: "/enquiries", show: true, alert: waiting.length > 0 },
     { key: "tasks", icon: CheckSquare, label: "Team to-dos", value: String(openTasks.length), sub: [overdueTasks ? `${overdueTasks} overdue` : "", dueToday ? `${dueToday} due today` : ""].filter(Boolean).join(" · ") || "Nothing due today", href: "/tasks", show: true, alert: overdueTasks > 0 },
     { key: "mat", icon: Package, label: "Materials", value: String(toOrder.length), sub: toOrder.length ? `${toOrder.length === 1 ? "item" : "items"} to order` : "Nothing to order", href: "/materials?status=to_order", show: true },
@@ -91,8 +92,8 @@ export default function HomePage() {
   ].filter((t) => t.show);
 
   const quick = [
-    can("jobs.write") ? { label: "Add job", icon: Plus, run: () => ui.openForm({ form: "job" }) } : null,
-    manage ? { label: "Schedule work", icon: CalendarPlus, run: () => ui.openForm({ form: "booking", date: today }) } : null,
+    can("jobs.write") ? { label: "Add project", icon: Plus, run: () => ui.openForm({ form: "job" }) } : null,
+    manage ? { label: "Allocate Resource", icon: CalendarPlus, run: () => ui.openForm({ form: "booking", date: today }) } : null,
     { label: "Add task", icon: ListPlus, run: () => ui.openForm({ form: "reminder" }) },
     can("enquiries.write") ? { label: "Add enquiry", icon: ClipboardPlus, run: () => ui.openForm({ form: "enquiry" }) } : null,
   ].filter(Boolean) as { label: string; icon: typeof Plus; run: () => void }[];
@@ -153,7 +154,7 @@ export default function HomePage() {
                         <span className="hidden w-[96px] shrink-0 text-[14.5px] font-semibold tabular text-heading sm:block">{formatTimeRange(b.startTime, b.endTime)}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[13.5px] font-semibold tabular text-subtle sm:hidden">{formatTimeRange(b.startTime, b.endTime)}</span>
-                          <span className="block text-[16.5px] font-bold leading-snug text-heading">{job?.title ?? "Job"}</span>
+                          <span className="block text-[16.5px] font-bold leading-snug text-heading">{bookingLabel(b, job)}</span>
                           <span className="block truncate text-[14.5px] text-muted-foreground">
                             {job?.customerName}
                             {jobTown(job) ? ` · ${jobTown(job)}` : ""}
@@ -182,7 +183,7 @@ export default function HomePage() {
                 <p className="text-[16px] font-semibold text-heading">Nothing booked this week</p>
                 {manage ? (
                   <button type="button" onClick={() => ui.openForm({ form: "booking", date: today })} className="h-11 rounded-lg bg-primary px-5 text-[15.5px] font-semibold text-white">
-                    Schedule work
+                    Allocate Resource
                   </button>
                 ) : null}
               </div>
@@ -253,7 +254,7 @@ export default function HomePage() {
                     <li key={b.id}>
                       <button type="button" onClick={() => openBooking(b)} className="flex w-full items-start gap-2 text-left">
                         <span aria-hidden className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", b.personIds.length ? jobTone(b.jobId).dot : "bg-warning")} />
-                        <span className="min-w-0 text-[15px] font-medium leading-snug text-heading hover:text-accent-fg">{jobs.get(b.jobId)?.title ?? "Job"}</span>
+                        <span className="min-w-0 text-[15px] font-medium leading-snug text-heading hover:text-accent-fg">{bookingLabel(b, jobs.get(b.jobId))}</span>
                       </button>
                     </li>
                   ))}

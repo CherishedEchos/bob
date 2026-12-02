@@ -39,11 +39,11 @@ function JobPageInner() {
     return (
       <EmptyState
         icon={HardHat}
-        title="Job not found"
+        title="Project not found"
         body="It may have been removed, or it belongs to another business."
         action={
           <Link href="/jobs" className="font-semibold text-accent-fg">
-            Back to Jobs
+            Back to Projects
           </Link>
         }
       />

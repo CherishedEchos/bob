@@ -61,7 +61,7 @@ export const enquiryInputSchema = z
     phone: optStr(30),
     instagramHandle: optStr(60),
     source: z.enum(["email", "website", "instagram", "phone", "manual"]),
-    title: z.string().trim().min(2, "What's the job?").max(120),
+    title: z.string().trim().min(2, "What's the project?").max(120),
     description: z.string().trim().max(4000).default(""),
     location: z.string().trim().min(2, "Location is required").max(120),
     priority: z.enum(["high", "medium", "low"]).default("medium"),
@@ -89,7 +89,7 @@ export const jobInputSchema = z
     customerName: z.string().trim().max(120).optional(),
     customerPhone: optStr(30),
     customerEmail: optEmail,
-    title: z.string().trim().min(2, "Give the job a short title").max(120),
+    title: z.string().trim().min(2, "Give the project a short title").max(120),
     description: z.string().trim().max(4000).default(""),
     location: z.string().trim().min(2, "Location is required").max(120),
     quotedValue: money,
@@ -223,7 +223,10 @@ export const personInputSchema = z.object({
 export const bookingInputSchema = z
   .object({
     id: id.optional(),
-    jobId: id,
+    /** Required for a project allocation; optional for a diary entry (link a project if relevant). */
+    jobId: z.string().max(80).optional().default(""),
+    /** A diary entry's free-text title. Empty = a project resource allocation. */
+    title: optStr(160),
     date: dateKey,
     endDate: optDate,
     allDay: z.boolean().default(false),
@@ -234,6 +237,7 @@ export const bookingInputSchema = z
     /** The planner saw the clash warning and chose to book anyway. */
     confirmOverlap: z.boolean().default(false),
   })
+  .refine((v) => !!v.jobId || !!v.title, { message: "What's it for? Type a title, or pick a project", path: ["title"] })
   .refine((v) => !v.endDate || v.endDate >= v.date, { message: "The end date can't be before the start date", path: ["endDate"] })
   .refine((v) => v.allDay || (v.startTime && v.endTime), { message: "Add a start and end time, or choose All day", path: ["startTime"] })
   .refine((v) => v.allDay || !v.startTime || !v.endTime || v.endTime > v.startTime, { message: "The end time must be after the start time", path: ["endTime"] });

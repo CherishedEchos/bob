@@ -55,13 +55,13 @@ export function WelcomeModal() {
   const points: Point[] = admin
     ? [
         { key: "team", icon: UsersRound, title: "Bring your team on board", text: "Add your employees and invite them to Bob.", done: step("team").done, go: step("team").run },
-        { key: "job", icon: HardHat, title: "Add your first job", text: "Keep your job details organised in one place.", done: step("job").done, go: step("job").run },
+        { key: "job", icon: HardHat, title: "Add your first project", text: "Keep your project details organised in one place.", done: step("job").done, go: step("job").run },
         { key: "diary", icon: CalendarDays, title: "Get your diary organised", text: "Schedule work and see where everyone is.", done: step("diary").done, go: step("diary").run },
         { key: "bob", icon: AudioLines, title: "Meet Bob", text: "Ask a question or give Bob something to do.", done: step("bob").done, go: step("bob").run },
       ]
     : [
         { key: "diary", icon: CalendarDays, title: "Check the diary", text: "See who's working where, and when.", go: () => router.push("/week") },
-        { key: "jobs", icon: HardHat, title: "Find a job", text: "Addresses, notes, photos and documents in one place.", go: () => router.push("/jobs") },
+        { key: "jobs", icon: HardHat, title: "Find a project", text: "Addresses, notes, photos and documents in one place.", go: () => router.push("/jobs") },
         { key: "tasks", icon: ClipboardCheck, title: "Keep on top of tasks", text: "See what needs doing and tick it off.", go: () => router.push("/tasks") },
         { key: "bob", icon: AudioLines, title: "Meet Bob", text: "Ask a question or give Bob something to do.", done: step("bob").done, go: step("bob").run },
       ];

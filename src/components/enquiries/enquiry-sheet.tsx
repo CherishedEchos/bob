@@ -445,7 +445,7 @@ function Workspace({ e, onBack, backLabel, inline }: { e: Enquiry; onBack?: () =
               <FilesPanel enquiryId={e.id} compact />
             </Fold>
             {write ? (
-              <Fold title="Quote & job" defaultOpen={e.status === "quoted" || e.status === "won" || e.status === "quote_required" || e.status === "site_visit"} summary={e.jobId ? "Won — job created" : data.quotes.some((q) => q.enquiryId === e.id) ? "Quote recorded" : "Record a quote or mark it won"}>
+              <Fold title="Quote & project" defaultOpen={e.status === "quoted" || e.status === "won" || e.status === "quote_required" || e.status === "site_visit"} summary={e.jobId ? "Won — project created" : data.quotes.some((q) => q.enquiryId === e.id) ? "Quote recorded" : "Record a quote or mark it won"}>
                 {data.quotes.some((q) => q.enquiryId === e.id) ? (
                   <div className="mb-3">
                     <QuotesList quotes={data.quotes.filter((q) => q.enquiryId === e.id)} />
@@ -620,25 +620,25 @@ function WonToJob({ e }: { e: Enquiry }) {
     setError(null);
     const r = await actions.run<{ id: string; existed: boolean }>("convertToJob", { enquiryId: e.id });
     setBusy(false);
-    if (!r.ok) return setError(r.errors._ || "Couldn't create the job. Nothing was changed.");
+    if (!r.ok) return setError(r.errors._ || "Couldn't create the project. Nothing was changed.");
     setJustCreated(r.value.id);
-    toast(r.value.existed ? "This enquiry already has a job — opened it" : `Won! Job created for ${e.customerName}`, "success");
+    toast(r.value.existed ? "This enquiry already has a project — opened it" : `Won! Project created for ${e.customerName}`, "success");
   };
   if (job) {
     return (
       <div className={cn("rounded-2xl p-4 ring-1", justCreated ? "bg-emerald-500/[0.07] ring-emerald-500/25" : "bg-message ring-line")}>
-        <p className="text-[15.5px] font-semibold">{justCreated ? "Job created" : "Won — this is a job now"}</p>
+        <p className="text-[15.5px] font-semibold">{justCreated ? "Project created" : "Won — this is a project now"}</p>
         <p className="mt-0.5 text-[15px] text-muted-foreground">
           {job.title} for {job.customerName} · {job.siteAddress || job.location}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {can("schedule.manage") ? (
             <Button size="sm" onClick={() => ui.openForm({ form: "booking", jobId: job.id })}>
-              <CalendarCheck /> Schedule work
+              <CalendarCheck /> Allocate Resource
             </Button>
           ) : null}
           <Button size="sm" variant="secondary" onClick={() => ui.openJob(job.id)}>
-            <HardHat /> Open job
+            <HardHat /> Open project
           </Button>
         </div>
       </div>
@@ -648,7 +648,7 @@ function WonToJob({ e }: { e: Enquiry }) {
     <div className="space-y-3">
       {quote ? (
         <p className="text-[15px] text-muted-foreground">
-          Quote {quote.status === "sent" ? "sent" : quote.status} · the job will use this price.
+          Quote {quote.status === "sent" ? "sent" : quote.status} · the project will use this price.
         </p>
       ) : null}
       {error ? (
@@ -661,7 +661,7 @@ function WonToJob({ e }: { e: Enquiry }) {
           e.pricingAt ? (
             <Button size="sm" variant="secondary" asChild>
               <Link href={`/pricing/${e.id}`} onClick={() => ui.closeEnquiry()}>
-                <ClipboardList /> Open in jobs to price
+                <ClipboardList /> Open in Tenders
               </Link>
             </Button>
           ) : (
@@ -673,17 +673,17 @@ function WonToJob({ e }: { e: Enquiry }) {
                 setBusy(true);
                 const r = await actions.run("addToPricing", { id: e.id });
                 setBusy(false);
-                if (!r.ok) return setError(r.errors._ || "Couldn't add it to Jobs to price.");
-                toast(`Added to Jobs to price — ${e.title}`);
+                if (!r.ok) return setError(r.errors._ || "Couldn't add it to Tenders.");
+                toast(`Added to Tenders — ${e.title}`);
               }}
             >
-              <ClipboardList /> Add to jobs to price
+              <ClipboardList /> Add to tenders
             </Button>
           )
         ) : null}
         {can("jobs.write") ? (
           <Button size="sm" disabled={busy} onClick={() => void win()}>
-            <HardHat /> {busy ? "Creating job…" : "Won — create job"}
+            <HardHat /> {busy ? "Creating project…" : "Won — create project"}
           </Button>
         ) : null}
         {can("quotes.write") && e.customerId && !quote ? (

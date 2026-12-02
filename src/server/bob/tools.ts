@@ -33,6 +33,8 @@ import { detectInjection, wrapUntrusted } from "@/server/integrations/safety";
 import { resolveJobs } from "./resolve";
 import { workspaceReadTools } from "./tools-workspace";
 import { workspaceActionTools } from "./tools-actions";
+import { tenderActionTools, tenderReadTools } from "./tools-tenders";
+import { scheduleActionTools, scheduleReadTools } from "./tools-schedule";
 
 /* --------------------------------- Types --------------------------------- */
 
@@ -142,7 +144,7 @@ const readTools: ReadTool<unknown>[] = [
   {
     kind: "read",
     name: "get_todays_summary",
-    description: "Everything that needs attention today: enquiries awaiting reply, follow-ups, quotes to chase, tasks due, overdue deposits and invoices, jobs on site.",
+    description: "Everything that needs attention today: enquiries awaiting reply, follow-ups, quotes to chase, tasks due, overdue deposits and invoices, projects on site.",
     permission: "records.read",
     schema: z.object({}),
     run(ctx) {
@@ -167,7 +169,7 @@ const readTools: ReadTool<unknown>[] = [
   {
     kind: "read",
     name: "search_jobs",
-    description: "Find jobs from a description using customer names, towns and type of work, e.g. 'Sophie Copthorne', 'kitchen Crawley', 'Smith'.",
+    description: "Find projects from a description using customer names, towns and type of work, e.g. 'Sophie Copthorne', 'kitchen Crawley', 'Smith'.",
     permission: "records.read",
     schema: z.object({ query: z.string().min(1).max(200), include_completed: z.boolean().optional() }),
     run(ctx, a: { query: string; include_completed?: boolean }) {
@@ -179,12 +181,12 @@ const readTools: ReadTool<unknown>[] = [
     kind: "read",
     name: "find_jobs_to_bill",
     description:
-      "Find the job someone wants to invoice or ask about, from everything they said: customer name (tolerates misheard spellings like Mackay/McKay/Mackey), site address or street, town and type of work, e.g. 'Sophie Mackay Copthorne', 'Oak Road kitchen', 'Mackey wardrobes'. Returns the best candidates with job ids. If more than one comes back, ask which (use the job titles).",
+      "Find the project someone wants to invoice or ask about, from everything they said: customer name (tolerates misheard spellings like Mackay/McKay/Mackey), site address or street, town and type of work, e.g. 'Sophie Mackay Copthorne', 'Oak Road kitchen', 'Mackey wardrobes'. Returns the best candidates with project ids. If more than one comes back, ask which (use the project titles).",
     permission: "records.read",
-    schema: z.object({ query: z.string().min(2).max(200).describe("Everything the user said that identifies the job") }),
+    schema: z.object({ query: z.string().min(2).max(200).describe("Everything the user said that identifies the project") }),
     run(ctx, { query }: { query: string }) {
       const look = Bill.billingLookup(ctx, query);
-      if (look.townMiss) return { data: { no_match: `${look.townMiss.customer} has no job in ${look.townMiss.town}. Their jobs: ${look.townMiss.theirJobs.join(", ") || "none"}. Don't pick a different customer's job.` } };
+      if (look.townMiss) return { data: { no_match: `${look.townMiss.customer} has no project in ${look.townMiss.town}. Their projects: ${look.townMiss.theirJobs.join(", ") || "none"}. Don't pick a different customer's project.` } };
       const c = look.candidates;
       return { data: c.map((x) => ({ job_id: x.jobId, customer: x.customerName, job: x.title, site: x.site, town: x.town, status: x.status, matched_on: x.why })), cards: c.length ? [{ type: "jobs", ids: c.slice(0, 4).map((x) => x.jobId) }] : [] };
     },
@@ -218,12 +220,12 @@ const readTools: ReadTool<unknown>[] = [
   {
     kind: "read",
     name: "get_job_details",
-    description: "Full details for one job: customer, status, money, notes, invoices and expenses.",
+    description: "Full details for one project: customer, status, money, notes, invoices and expenses.",
     permission: "records.read",
     schema: z.object({ job_id: id }),
     run(ctx, { job_id }: { job_id: string }) {
       const j = R.getJob(ctx, job_id);
-      if (!j) return { data: { error: "Job not found" } };
+      if (!j) return { data: { error: "Project not found" } };
       const finance = can(ctx.role, "finance.read");
       return {
         data: {
@@ -321,7 +323,7 @@ const readTools: ReadTool<unknown>[] = [
   {
     kind: "read",
     name: "get_job_statistics",
-    description: "Jobs won in a period, active jobs, and jobs booked to start in the period (e.g. next week).",
+    description: "Projects won in a period, active projects, and projects booked to start in the period (e.g. next week).",
     permission: "records.read",
     schema: z.object({ period: periodSchema }),
     run(ctx, { period }: { period: Rep.PeriodSpec }) {
@@ -358,12 +360,12 @@ const readTools: ReadTool<unknown>[] = [
   {
     kind: "read",
     name: "get_payment_status",
-    description: "Deposit and payment status for a job (paid so far, deposit outstanding, balance, invoices).",
+    description: "Deposit and payment status for a project (paid so far, deposit outstanding, balance, invoices).",
     permission: "finance.read",
     schema: z.object({ job_id: id }),
     run(ctx, { job_id }: { job_id: string }) {
       const j = R.getJob(ctx, job_id);
-      if (!j) return { data: { error: "Job not found" } };
+      if (!j) return { data: { error: "Project not found" } };
       const pays = F.listPayments(ctx).filter((p) => p.jobId === j.id);
       return {
         data: { ...jobForLLM(ctx, j), payments: pays.map((p) => ({ amount: p.amount, type: p.type, on: p.receivedAt })) },
@@ -391,7 +393,7 @@ const readTools: ReadTool<unknown>[] = [
 const createFollowUp: ActionTool<{ title: string; dueDate: string; customerId?: string; relatedType?: "enquiry" | "job" | "invoice" | "customer"; relatedId?: string }> = {
   kind: "action",
   name: "create_follow_up",
-  description: "Create a reminder/task for the user, optionally linked to a customer, job or enquiry.",
+  description: "Create a reminder/task for the user, optionally linked to a customer, project or enquiry.",
   category: "internal",
   permission: "tasks.write",
   confirmation: "undoable",
@@ -430,7 +432,7 @@ const createFollowUp: ActionTool<{ title: string; dueDate: string; customerId?: 
 const addNote: ActionTool<{ target: "job" | "enquiry" | "customer"; id: string; text: string }> = {
   kind: "action",
   name: "add_note",
-  description: "Add a note to a job, enquiry or customer.",
+  description: "Add a note to a project, enquiry or customer.",
   category: "internal",
   permission: "notes.write",
   confirmation: "undoable",
@@ -476,7 +478,7 @@ interface CreateJobArgs {
 const createJob: ActionTool<CreateJobArgs> = {
   kind: "action",
   name: "create_job",
-  description: "Create a job for an existing customer (customerId) or a new one (newCustomerName). Never invent a price — quotedValue must come from the user.",
+  description: "Create a project for an existing customer (customerId) or a new one (newCustomerName). Never invent a price — quotedValue must come from the user.",
   category: "internal",
   permission: "jobs.write",
   confirmation: "always",
@@ -493,21 +495,21 @@ const createJob: ActionTool<CreateJobArgs> = {
       description: z.string().trim().max(2000).optional(),
       enquiryId: id.optional(),
     })
-    .refine((v) => v.customerId || v.newCustomerName, { message: "Who is the job for?" }),
+    .refine((v) => v.customerId || v.newCustomerName, { message: "Who is the project for?" }),
   prepare(ctx, a) {
     const customer = a.customerId ? R.getCustomer(ctx, a.customerId) : undefined;
     if (a.customerId && !customer) return notFound("customer");
     if (!a.customerId && !can(ctx.role, "customers.write")) return { ok: false, message: "Your account can't add new customers.", code: "forbidden" };
     const deposit = a.depositRequired ?? 0;
-    if (deposit > a.quotedValue) return blocked("The deposit can't be more than the job price.");
+    if (deposit > a.quotedValue) return blocked("The deposit can't be more than the project price.");
     const status = a.status ?? (deposit > 0 ? "awaiting_deposit" : "scheduled");
     const notices: ActionNotice[] = [];
     if (customer) notices.push({ tone: "info", text: `Using your existing customer ${customer.name}${customer.town ? ` (${customer.town})` : ""}.` });
     else notices.push({ tone: "info", text: `${a.newCustomerName} will be added as a new customer.` });
-    if (!a.depositRequired) notices.push({ tone: "info", text: "No deposit set — you can add one on the job later." });
+    if (!a.depositRequired) notices.push({ tone: "info", text: "No deposit set — you can add one on the project later." });
     return ready({
       payload: { ...a, depositRequired: deposit, status },
-      title: "Save job",
+      title: "Save project",
       lines: [
         { label: "Customer", value: customer?.name ?? `${a.newCustomerName} (new)`, emphasis: true },
         { label: "Job", value: a.title },
@@ -518,7 +520,7 @@ const createJob: ActionTool<CreateJobArgs> = {
         ...(a.startDate ? [{ label: "Start", value: formatDateInline(a.startDate) }] : []),
       ],
       notices,
-      approveLabel: "Add job",
+      approveLabel: "Add project",
     });
   },
   execute(ctx, a) {
@@ -540,20 +542,20 @@ const createJob: ActionTool<CreateJobArgs> = {
       message: `Added: ${r.value.title} for ${r.value.customerName}, ${r.value.location} — ${gbp(r.value.quotedValue)}.`,
       result: { jobId: r.value.id },
       undo: { jobId: r.value.id, createdCustomerId: a.customerId ? undefined : r.value.customerId },
-      links: [{ label: "Open job", kind: "job", id: r.value.id }],
+      links: [{ label: "Open project", kind: "job", id: r.value.id }],
     };
   },
   undo(ctx, u) {
     const { jobId, createdCustomerId } = u as { jobId: string; createdCustomerId?: string };
     const db = scoped(ctx);
     const hasMoney = db.list("payments", { where: "job_id = ?", params: [jobId] }).length || db.list("invoices", { where: "job_id = ?", params: [jobId] }).length;
-    if (hasMoney) return { ok: false, error: "This job now has payments or invoices, so it can't be undone." };
+    if (hasMoney) return { ok: false, error: "This project now has payments or invoices, so it can't be undone." };
     tx(() => {
       db.remove("jobs", jobId);
       if (createdCustomerId && !db.list("jobs", { where: "customer_id = ?", params: [createdCustomerId] }).length) db.remove("customers", createdCustomerId);
-      R.audit(ctx, "job.removed", "Job removed (undo)", "job", jobId);
+      R.audit(ctx, "job.removed", "Project removed (undo)", "job", jobId);
     });
-    return { ok: true, message: "Job removed." };
+    return { ok: true, message: "Project removed." };
   },
 };
 
@@ -561,7 +563,7 @@ const createJob: ActionTool<CreateJobArgs> = {
 const addJobExpense: ActionTool<{ jobId: string; amount: number; category: string; description: string; incurredOn: string }> = {
   kind: "action",
   name: "add_job_expense",
-  description: "Record a cost (materials, labour, skip hire…) against a job.",
+  description: "Record a cost (materials, labour, skip hire…) against a project.",
   category: "internal",
   permission: "expenses.write",
   confirmation: "always",
@@ -577,7 +579,7 @@ const addJobExpense: ActionTool<{ jobId: string; amount: number; category: strin
     if (!j) return notFound("job");
     return ready({
       payload: a,
-      title: "Add job cost",
+      title: "Add project cost",
       lines: [
         { label: "Job", value: `${j.customerName} — ${j.title}, ${j.location}`, emphasis: true },
         { label: "Amount", value: gbp(a.amount), emphasis: true },
@@ -591,7 +593,7 @@ const addJobExpense: ActionTool<{ jobId: string; amount: number; category: strin
   execute(ctx, a) {
     const r = R.addExpense(ctx, a);
     if (!r.ok) return { ok: false, error: r.error };
-    return { ok: true, message: `${gbp(a.amount)} added to the job costs.`, undo: { expenseId: r.value.id }, links: [{ label: "Open job", kind: "job", id: a.jobId }] };
+    return { ok: true, message: `${gbp(a.amount)} added to the project costs.`, undo: { expenseId: r.value.id }, links: [{ label: "Open project", kind: "job", id: a.jobId }] };
   },
   undo(ctx, u) {
     const r = R.removeExpense(ctx, (u as { expenseId: string }).expenseId);
@@ -827,14 +829,14 @@ const createInvoice: ActionTool<InvoiceArgs, InvoiceArgs & { vatRate: number }> 
     if (!customer) return notFound("customer");
     const job = a.jobId ? R.getJob(ctx, a.jobId) : undefined;
     if (a.jobId && !job) return notFound("job");
-    if (job && job.customerId !== customer.id) return blocked("That job belongs to a different customer.");
+    if (job && job.customerId !== customer.id) return blocked("That project belongs to a different customer.");
     const rate = F.resolveVatRate(ctx, a.amountsAre, a.vatRate);
     if (!rate.ok) return { ok: false, code: "clarify", message: rate.error };
     const totals = computeInvoiceTotals(a.amount, a.amountsAre, rate.value);
     const similar = F.findSimilarInvoices(ctx, a.jobId, totals.total);
     if (similar.length) {
       const s = similar[0];
-      return blocked(`There's already an invoice (${s.number ?? s.draftRef}, ${s.status}) for ${gbp(s.total)} on this job, so I haven't made another. Open it from Invoices if you want to change it.`);
+      return blocked(`There's already an invoice (${s.number ?? s.draftRef}, ${s.status}) for ${gbp(s.total)} on this project, so I haven't made another. Open it from Invoices if you want to change it.`);
     }
     const provider = getAccountingProvider(ctx);
     const wantsSend = a.send && !!provider && can(ctx.role, "invoices.send");
@@ -843,7 +845,7 @@ const createInvoice: ActionTool<InvoiceArgs, InvoiceArgs & { vatRate: number }> 
       const fin = jobFinance(job, F.listPayments(ctx));
       const openInvoices = F.listInvoices(ctx).filter((i) => i.jobId === job.id && i.status === "sent").reduce((s, i) => s + invoiceBalance(i), 0);
       const left = Math.max(0, fin.balance - openInvoices);
-      if (totals.subtotal > left + 0.01) notices.push({ tone: "warning", text: `That's more than the ${gbp(left)} left to invoice on this job (price ${gbp(job.quotedValue)}, ${gbp(fin.totalPaid)} paid${openInvoices ? `, ${gbp(openInvoices)} already invoiced` : ""}).` });
+      if (totals.subtotal > left + 0.01) notices.push({ tone: "warning", text: `That's more than the ${gbp(left)} left to invoice on this project (price ${gbp(job.quotedValue)}, ${gbp(fin.totalPaid)} paid${openInvoices ? `, ${gbp(openInvoices)} already invoiced` : ""}).` });
     }
     if (!customer.email) notices.push({ tone: "warning", text: `${customer.name} has no email address on file.` });
     if (!provider) notices.push({ tone: "info", text: "No accounting system is connected, so this will be saved as a DRAFT in Bob only. It can't be sent from Bob until Xero or QuickBooks is connected." });
@@ -967,7 +969,7 @@ const sendInvoice: ActionTool<{ invoiceId: string }> = {
 const recordPayment: ActionTool<{ jobId: string; invoiceId?: string; amount: number; type: "deposit" | "stage" | "final"; method: "bank_transfer" | "card" | "cash" | "cheque"; receivedAt: string }> = {
   kind: "action",
   name: "record_payment",
-  description: "Record money received from a customer against a job. Financially significant: always requires approval.",
+  description: "Record money received from a customer against a project. Financially significant: always requires approval.",
   category: "external",
   permission: "payments.record",
   confirmation: "always",
@@ -983,7 +985,7 @@ const recordPayment: ActionTool<{ jobId: string; invoiceId?: string; amount: num
     const j = R.getJob(ctx, a.jobId);
     if (!j) return notFound("job");
     const fin = jobFinance(j, F.listPayments(ctx));
-    if (a.amount > fin.balance + 0.001) return blocked(`That's more than the ${gbp(fin.balance)} left to pay on this job, so I haven't recorded it.`);
+    if (a.amount > fin.balance + 0.001) return blocked(`That's more than the ${gbp(fin.balance)} left to pay on this project, so I haven't recorded it.`);
     return ready({
       payload: a,
       title: "Record payment",
@@ -1004,8 +1006,8 @@ const recordPayment: ActionTool<{ jobId: string; invoiceId?: string; amount: num
     if (!r.ok) return { ok: false, error: r.error };
     return {
       ok: true,
-      message: `Recorded ${gbp(a.amount)} from ${r.value.job.customerName}.${r.value.statusAdvanced ? " Deposit covered, so the job is now booked in." : ""}`,
-      links: [{ label: "Open job", kind: "job", id: a.jobId }],
+      message: `Recorded ${gbp(a.amount)} from ${r.value.job.customerName}.${r.value.statusAdvanced ? " Deposit covered, so the project is now booked in." : ""}`,
+      links: [{ label: "Open project", kind: "job", id: a.jobId }],
     };
   },
 };
@@ -1089,7 +1091,7 @@ function previewDraft(ctx: Ctx, a: DraftArgs, job: Job): PrepareResult<DraftArgs
   const plan = Bill.planDraft(ctx, a);
   if (!plan.ok) {
     if (plan.code === "missing") return { ok: false, code: "clarify", message: MISSING_QUESTION(plan.missing) };
-    if (plan.code === "draft_exists") return { ok: false, code: "clarify", message: `There's already a draft ${plan.draft.ref} for ${gbp(plan.draft.total)} on this job — shall I change that one instead? (pass invoiceId ${plan.draft.id})` };
+    if (plan.code === "draft_exists") return { ok: false, code: "clarify", message: `There's already a draft ${plan.draft.ref} for ${gbp(plan.draft.total)} on this project — shall I change that one instead? (pass invoiceId ${plan.draft.id})` };
     return { ok: false, code: "blocked", message: plan.message };
   }
   const d = plan.draftInput;
@@ -1184,7 +1186,7 @@ const deleteInvoiceDraftTool: ActionTool<{ invoiceId: string }> = {
 const addMaterial: ActionTool<{ jobId: string; item: string; quantity: string; unit?: string; neededBy?: string }> = {
   kind: "action",
   name: "add_material",
-  description: "Add an item to a job's materials list (status: to order). Never orders anything from a merchant.",
+  description: "Add an item to a project's materials list (status: to order). Never orders anything from a merchant.",
   category: "internal",
   permission: "materials.write",
   confirmation: "always",
@@ -1214,7 +1216,7 @@ const addMaterial: ActionTool<{ jobId: string; item: string; quantity: string; u
   execute(ctx, a) {
     const r = Team.saveMaterial(ctx, { jobId: a.jobId, item: a.item, quantity: a.quantity, unit: a.unit, neededBy: a.neededBy, status: "to_order" });
     if (!r.ok) return { ok: false, error: r.error };
-    return { ok: true, message: `Added ${a.quantity}${a.unit ? ` ${a.unit}` : ""} of ${a.item} to the materials list.`, undo: { materialId: r.value.id }, links: [{ label: "Open job", kind: "job", id: a.jobId }] };
+    return { ok: true, message: `Added ${a.quantity}${a.unit ? ` ${a.unit}` : ""} of ${a.item} to the materials list.`, undo: { materialId: r.value.id }, links: [{ label: "Open project", kind: "job", id: a.jobId }] };
   },
   undo(ctx, u) {
     const r = Team.deleteMaterial(ctx, (u as { materialId: string }).materialId);
@@ -1230,7 +1232,7 @@ const actionTools: ActionTool<any, any>[] = [
   createFollowUp, addNote, createJob, addJobExpense, sendEmail, saveEmailDraft, createQuote, createInvoice, sendInvoice, recordPayment, markReplied, setEnquiryStatus,
 ];
 
-export const TOOLS: Record<string, AnyTool> = Object.fromEntries([...readTools, ...workspaceReadTools, ...actionTools, ...workspaceActionTools].map((t) => [t.name, t]));
+export const TOOLS: Record<string, AnyTool> = Object.fromEntries([...readTools, ...workspaceReadTools, ...tenderReadTools, ...scheduleReadTools, ...actionTools, ...workspaceActionTools, ...tenderActionTools, ...scheduleActionTools].map((t) => [t.name, t]));
 
 export function getTool(name: string): AnyTool | undefined {
   return TOOLS[name];

@@ -192,7 +192,7 @@ describe("Claude engine", () => {
     await c.say("What should Ryan prioritise today?");
     await c.say("And who's on that job this week?");
     const sys = seen[seen.length - 1].system;
-    expect(sys).toMatch(/Job in focus: The Patels — Kitchen renovation/);
+    expect(sys).toMatch(/Project in focus: The Patels — Kitchen renovation/);
     expect(sys).toMatch(/Person last discussed: Ryan/);
   });
 

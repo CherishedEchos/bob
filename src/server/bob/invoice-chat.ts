@@ -190,9 +190,9 @@ export async function runInvoice(io: InvoiceIO, f: InvoiceFlow, replaceId?: stri
   if (!f.jobId && f.customerId) {
     const theirs = io.listCustomerJobs(f.customerId);
     const pool = theirs.some((j) => j.active) ? theirs.filter((j) => j.active) : theirs;
-    if (!pool.length) return io.say("They don't have a job on record, so there's nothing to invoice against. Add the job first, then ask me again. I haven't created anything.");
+    if (!pool.length) return io.say("They don't have a project on record, so there's nothing to invoice against. Add the project first, then ask me again. I haven't created anything.");
     if (pool.length === 1) f.jobId = pool[0].id;
-    else return io.offerChoice(pool.slice(0, 4).map((j) => ({ id: j.id, label: j.label })), f, "Which of their jobs is it for?");
+    else return io.offerChoice(pool.slice(0, 4).map((j) => ({ id: j.id, label: j.label })), f, "Which of their projects is it for?");
   }
   if (!f.jobId) {
     const look = billingLookup(ctx, f.text);
@@ -202,18 +202,18 @@ export async function runInvoice(io: InvoiceIO, f: InvoiceFlow, replaceId?: stri
     }
     if (look.townMiss) {
       const m = look.townMiss;
-      return io.say(`I can't find a job for ${m.customer} in ${m.town}. ${m.theirJobs.length ? `Their jobs: ${m.theirJobs.join(", ")}.` : "They don't have any jobs on record."} I haven't created anything.`);
+      return io.say(`I can't find a project for ${m.customer} in ${m.town}. ${m.theirJobs.length ? `Their projects: ${m.theirJobs.join(", ")}.` : "They don't have any projects on record."} I haven't created anything.`);
     }
     const cands = look.candidates;
     if (!cands.length) {
       if (io.state.focus?.jobId && !/\b[A-Z][a-z]+\b/.test(f.text.replace(/^\w/, ""))) f.jobId = io.state.focus.jobId;
-      else return io.say("I couldn't find a job that matches that. Who's it for — the customer's name, or the town or street?", { chips: [] });
+      else return io.say("I couldn't find a project that matches that. Who's it for — the customer's name, or the town or street?", { chips: [] });
     } else if (cands.length === 1 || cands[0].score >= cands[1].score + 3) f.jobId = cands[0].jobId;
     else
       return io.offerChoice(
         cands.slice(0, 4).map((c) => ({ id: c.jobId, label: `${c.customerName} — ${c.title}, ${c.site}` })),
         f,
-        cands.every((c) => c.customerId === cands[0].customerId) ? `${cands[0].customerName} has ${cands.length} jobs. Which one?` : "I found more than one that fits. Which is it?",
+        cands.every((c) => c.customerId === cands[0].customerId) ? `${cands[0].customerName} has ${cands.length} projects. Which one?` : "I found more than one that fits. Which is it?",
       );
   }
   const bill = jobBilling(ctx, f.jobId!);
@@ -315,7 +315,7 @@ export async function invoiceFollowUp(io: InvoiceIO, text: string): Promise<bool
         return true;
       }
       io.state.flow = undefined;
-      if (look.townMiss) io.say(`I can't find a job for ${look.townMiss.customer} in ${look.townMiss.town}.`);
+      if (look.townMiss) io.say(`I can't find a project for ${look.townMiss.customer} in ${look.townMiss.town}.`);
       else if (look.ambiguousCustomers || look.candidates.length > 1) {
         const opts = look.ambiguousCustomers
           ? look.ambiguousCustomers.map((c) => `${c.name}${c.town ? ` (${c.town})` : ""}`)
@@ -362,7 +362,7 @@ export async function invoiceFollowUp(io: InvoiceIO, text: string): Promise<bool
         deleteInvoiceDraft(ctx, liveDraft.id);
         mem!.draftInvoiceId = undefined;
         io.markChanged();
-        io.say(`Okay — I've removed draft ${liveDraft.draftRef} from the other job.`);
+        io.say(`Okay — I've removed draft ${liveDraft.draftRef} from the other project.`);
       }
       io.state.flow = undefined;
       await runInvoice(io, { type: "invoice", text, jobId: cands[0].jobId, basis: invoiceFlow?.basis, amount: invoiceFlow?.amount, amountsAre: invoiceFlow?.amountsAre });

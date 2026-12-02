@@ -164,7 +164,7 @@ function EnquiriesInner() {
             <div className="panel mb-3 grid grid-cols-1 gap-3 p-4">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle" />
-                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, job or town" aria-label="Search enquiries" className="pl-10" />
+                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, project or town" aria-label="Search enquiries" className="pl-10" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <NativeSelect aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as EnquiryStatus | "any")}>

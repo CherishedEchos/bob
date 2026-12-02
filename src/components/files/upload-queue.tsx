@@ -223,7 +223,7 @@ export function UploadQueue({
               <div className={hasDrawing ? "" : "sm:col-span-2"}>
                 <Label htmlFor="up-vis">Who can see {items.length === 1 ? "it" : "them"}</Label>
                 <NativeSelect id="up-vis" value={visibility} onChange={(e) => setVisibility(e.target.value as "team" | "office")}>
-                  <option value="team">Shared with people booked on the job</option>
+                  <option value="team">Shared with people booked on the project</option>
                   <option value="office">Office only (owners, admins, site team)</option>
                 </NativeSelect>
               </div>

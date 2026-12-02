@@ -261,7 +261,7 @@ function MerchantSheet({ id, onClose }: { id: string | null; onClose: () => void
                             {o.unit ? ` ${o.unit}` : ""}
                           </span>
                           <span className="block text-[14.5px] text-muted-foreground">
-                            {j ? `${j.title} · ${j.customerName}` : "Job"}
+                            {j ? `${j.title} · ${j.customerName}` : "Project"}
                             {o.neededBy ? ` · needed ${relativeDayInline(o.neededBy, today)}` : ""}
                           </span>
                         </span>

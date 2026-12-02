@@ -1,9 +1,11 @@
 "use client";
 
 /**
- * Jobs: everything on the go, and everything finished. One list (or photo
- * cards), search across every job and a person filter. Quotes and enquiries
- * waiting for a price live in Enquiries.
+ * Live Projects (internally "jobs"; the URL stays /jobs): everything on the go,
+ * and everything finished. One list (or photo cards), search across every
+ * project and a person filter. Work still being priced lives in Tenders; a won
+ * tender lands here. Completed projects stay under Completed, and lost or
+ * not-yet-won records are never shown as live (search still finds them).
  */
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -20,13 +22,14 @@ import { Input, NativeSelect } from "@/components/ui/input";
 /** Two filters only: work on the go, and work that's finished. Quotes live in Enquiries. */
 type View = "active" | "completed";
 const VIEWS: View[] = ["active", "completed"];
-const VIEW_LABEL: Record<View, string> = { active: "Active", completed: "Completed" };
+const VIEW_LABEL: Record<View, string> = { active: "Live", completed: "Completed" };
 const VIEW_KEY = "bob.jobs.layout";
 
 /** Shown under Active: everything not finished or lost — including projects added as Quoted, so nothing goes missing. */
-const isActiveJob = (j: Job) => !["completed", "lost"].includes(j.status);
+const isActiveJob = (j: Job) => !["completed", "lost"].includes(j.status) && !j.archivedAt;
 const isLiveJob = (j: Job) => isActiveJob(j) && j.status !== "quoted";
-const isCompletedJob = (j: Job) => j.status === "completed";
+// Archived projects (kept for their money records) are off both lists; search still finds them.
+const isCompletedJob = (j: Job) => j.status === "completed" && !j.archivedAt;
 
 const town = (j: Job) => (j.siteAddress ? j.siteAddress.split(",").map((x) => x.trim()).filter((x) => !/^[A-Z]{1,2}\d/.test(x)).at(-1) : "") || j.location;
 
@@ -82,10 +85,10 @@ function Jobs() {
   return (
     <div className="flex flex-col gap-5 lg:gap-6">
       <PageHeader
-        title="Jobs"
+        title="Live Projects"
         subtitle={
           <span className="tabular">
-            {active.length} active · {inProgress} in progress
+            {active.length} live · {inProgress} in progress
             {quotedCount ? ` · ${quotedCount} quoted` : ""}
             {finance ? ` · ${gbp(active.reduce((s, j) => s + j.quotedValue, 0))} of work` : ""}
           </span>
@@ -93,14 +96,14 @@ function Jobs() {
         actions={
           can("jobs.write") ? (
             <button type="button" onClick={() => ui.openForm({ form: "job" })} className={pageActionClass}>
-              <Plus className="size-[18px]" aria-hidden /> Add job
+              <Plus className="size-[18px]" aria-hidden /> Add project
             </button>
           ) : null
         }
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Jobs" className="flex items-center gap-2">
+        <div role="tablist" aria-label="Projects" className="flex items-center gap-2">
           {VIEWS.map((v) => {
             const on = !q && view === v;
             return (
@@ -126,7 +129,7 @@ function Jobs() {
         </div>
         <div className="relative min-w-[200px] flex-1 sm:max-w-[340px]">
           <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle" />
-          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search jobs, customers, towns" aria-label="Search jobs" className="pl-10" />
+          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search projects, customers, towns" aria-label="Search projects" className="pl-10" />
         </div>
         {data.people.length ? (
           <label className="w-full sm:w-[200px]">
@@ -164,7 +167,7 @@ function Jobs() {
           ))}
         </div>
       </div>
-      {q ? <p className="-mt-2 text-[14.5px] text-subtle">Searching every job, including completed ones.</p> : null}
+      {q ? <p className="-mt-2 text-[14.5px] text-subtle">Searching every project, including completed ones.</p> : null}
 
       {list.length ? (
         layout === "grid" ? (
@@ -181,12 +184,12 @@ function Jobs() {
       ) : (
         <EmptyState
           icon={HardHat}
-          title={q || person ? "No matches" : view === "completed" ? "No completed jobs yet" : "No active jobs"}
-          body={q || person ? "Try a different search or person." : data.jobs.length ? undefined : "Add your first job, or turn a won enquiry into one."}
+          title={q || person ? "No matches" : view === "completed" ? "No completed projects yet" : "No live projects"}
+          body={q || person ? "Try a different search or person." : data.jobs.length ? undefined : "Add your first project, or turn a won enquiry into one."}
           action={
             !data.jobs.length && can("jobs.write") ? (
               <button type="button" onClick={() => ui.openForm({ form: "job" })} className={pageActionClass}>
-                <Plus className="size-[18px]" /> Add job
+                <Plus className="size-[18px]" /> Add project
               </button>
             ) : undefined
           }
@@ -242,7 +245,7 @@ function JobList({ jobs, covers, today, finance, onOpen }: { jobs: Job[]; covers
   return (
     <div className="panel overflow-hidden">
       <div role="row" className={cn("hidden items-center gap-4 border-b border-line bg-[#faf7f2] px-5 py-2.5 lg:grid", LIST_COLS)}>
-        <span className={head}>Job</span>
+        <span className={head}>Project</span>
         <span className={head}>Customer</span>
         <span className={head}>Location</span>
         <span className={head}>Status</span>

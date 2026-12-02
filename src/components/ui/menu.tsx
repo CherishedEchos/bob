@@ -14,6 +14,8 @@ export interface MenuItem {
   /** Render as a <label> for a file input (e.g. Add photo), so the picker opens from a real tap. */
   htmlFor?: string;
   hint?: string;
+  /** Destructive (e.g. Delete project): red, at the end, after a divider. */
+  destructive?: boolean;
 }
 
 export function Menu({
@@ -86,11 +88,12 @@ export function Menu({
             align === "end" ? "right-0" : "left-0",
           )}
         >
-          {items.map((it) => {
+          {items.map((it, idx) => {
             const Icon = it.icon;
+            const divider = it.destructive && idx > 0 ? <div role="separator" className="my-1.5 h-px bg-line" /> : null;
             const content = (
               <>
-                {Icon ? <Icon className="size-[18px] shrink-0 text-accent-icon" /> : null}
+                {Icon ? <Icon className={cn("size-[18px] shrink-0", it.destructive ? "text-danger-fg" : "text-accent-icon")} /> : null}
                 <span className="min-w-0">
                   <span className="block">{it.label}</span>
                   {it.hint ? <span className="block text-[14px] font-normal text-muted-foreground">{it.hint}</span> : null}
@@ -116,19 +119,21 @@ export function Menu({
                 {content}
               </label>
             ) : (
-              <button
-                key={it.label}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                className={itemCls}
-                onClick={() => {
-                  setOpen(false);
-                  it.onSelect?.();
-                }}
-              >
-                {content}
-              </button>
+              <React.Fragment key={it.label}>
+                {divider}
+                <button
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  className={cn(itemCls, it.destructive && "text-danger-fg")}
+                  onClick={() => {
+                    setOpen(false);
+                    it.onSelect?.();
+                  }}
+                >
+                  {content}
+                </button>
+              </React.Fragment>
             );
           })}
         </div>

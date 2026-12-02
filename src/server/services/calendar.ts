@@ -103,12 +103,13 @@ export function buildIcs(opts: { calendarName: string; tz: string; bookings: Boo
   if (opts.tz === "Europe/London") lines.push(...VTIMEZONE_LONDON);
   for (const b of opts.bookings) {
     const j = opts.jobs.get(b.jobId);
-    if (!j) continue;
+    // Diary entries may have no project; allocations always do.
+    if (!j && !b.title) continue;
     const who = b.personIds.map((id) => opts.people.get(id)?.name).filter(Boolean) as string[];
-    const summary = `${j.title} · ${j.location}`;
+    const summary = b.title ? `${b.title}${j ? ` · ${j.title}` : ""}` : `${j!.title} · ${j!.location}`;
     // Site address only — no customer contact details, access notes, codes or private notes.
-    const location = j.siteAddress || j.location;
-    const description = `${who.length ? `On it: ${who.join(", ")}` : "Unassigned"}\nOpen Bob for site details and instructions.`;
+    const location = j ? j.siteAddress || j.location : "";
+    const description = `${who.length ? `${b.title ? "With" : "On it"}: ${who.join(", ")}` : b.title ? "For everyone" : "Unassigned"}\nOpen Bob for details.`;
     const seq = Math.floor(new Date(b.updatedAt).getTime() / 1000) % 2_000_000_000;
     const common = [`SUMMARY:${esc(summary)}`, `LOCATION:${esc(location)}`, `DESCRIPTION:${esc(description)}`, `DTSTAMP:${stamp(b.updatedAt)}`, `LAST-MODIFIED:${stamp(b.updatedAt)}`, `SEQUENCE:${seq}`, "TRANSP:OPAQUE"];
     if (!b.startTime || !b.endTime) {
@@ -143,7 +144,8 @@ export function feedFor(token: string, host: string): { ics: string; name: strin
   const jobs = new Map(sc.list<Job>("jobs").map((j) => [j.id, j]));
   const people = new Map(sc.list<Person>("people").map((p) => [p.id, p]));
   const from = addDays(new Date().toISOString().slice(0, 10), -30);
-  let bookings = sc.list<Booking>("bookings", { where: "COALESCE(end_date, date) >= ?", params: [from], order: "date" });
+  // Bookings on a deleted project leave calendar feeds with it.
+  let bookings = sc.list<Booking>("bookings", { where: "COALESCE(end_date, date) >= ?", params: [from], order: "date" }).filter((b) => !jobs.get(b.jobId)?.deletedAt);
   let name = `${org.shortName} — Bob diary`;
   if (r.scope === "company") {
     if (!can(m.role, "schedule.read")) return null;

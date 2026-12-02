@@ -27,6 +27,7 @@ import { createUpdate, deleteUpdate } from "@/server/services/updates";
 import { listMerchants } from "@/server/services/merchants";
 import * as Rep from "@/server/services/handover-reports";
 import * as FU from "@/server/services/followups";
+import * as Pr from "@/server/services/pricing";
 import type { ActionTool, PrepareResult } from "./tools";
 
 const id = z.string().min(1).max(80);
@@ -157,7 +158,7 @@ interface BookingArgs { jobId: string; date: string; endDate?: string; startTime
 const createBooking: ActionTool<BookingArgs, BookingArgs & { personIds: string[]; allDay: boolean }> = {
   kind: "action",
   name: "create_booking",
-  description: "Book work in the diary for a job: date (and end date for several days), optional start/end times (omit for all day) and the people (names). Clashes with other bookings or leave are shown before approval.",
+  description: "Book work in the diary for a project: date (and end date for several days), optional start/end times (omit for all day) and the people (names). Clashes with other bookings or leave are shown before approval.",
   category: "internal",
   permission: "schedule.manage",
   confirmation: "always",
@@ -192,7 +193,7 @@ const createBooking: ActionTool<BookingArgs, BookingArgs & { personIds: string[]
   execute(ctx, a) {
     const r = Team.saveBooking(ctx, { jobId: a.jobId, date: a.date, endDate: a.endDate ?? "", allDay: a.allDay, startTime: a.startTime ?? "", endTime: a.endTime ?? "", personIds: a.personIds, notes: a.notes ?? "", confirmOverlap: true });
     if (!r.ok) return { ok: false, error: r.error };
-    return { ok: true, message: `Booked ${days(a.date, a.endDate)}.`, undo: { bookingId: r.value.id }, links: [{ label: "Open diary", kind: "page", id: `/week?w=${a.date}` }, { label: "Open job", kind: "job", id: a.jobId }] };
+    return { ok: true, message: `Booked ${days(a.date, a.endDate)}.`, undo: { bookingId: r.value.id }, links: [{ label: "Open diary", kind: "page", id: `/week?w=${a.date}` }, { label: "Open project", kind: "job", id: a.jobId }] };
   },
   undo(ctx, u) {
     const r = Team.deleteBooking(ctx, (u as { bookingId: string }).bookingId);
@@ -249,7 +250,7 @@ const updateBooking: ActionTool<BookingEdit, { next: Booking; previous: Booking 
     if (next.date !== b.date || next.endDate !== b.endDate) lines.push({ label: "Days", value: arrow(days(b.date, b.endDate), days(next.date, next.endDate)), emphasis: true });
     if (next.startTime !== b.startTime || next.endTime !== b.endTime) lines.push({ label: "Time", value: arrow(formatTimeRange(b.startTime, b.endTime), formatTimeRange(next.startTime, next.endTime)), emphasis: true });
     if (personIds.join() !== b.personIds.join()) lines.push({ label: "Who", value: arrow(crew(b.personIds), crew(personIds)), emphasis: true });
-    if (job.id !== b.jobId) lines.push({ label: "Moved from", value: R.getJob(ctx, b.jobId)?.title ?? "another job" });
+    if (job.id !== b.jobId) lines.push({ label: "Moved from", value: R.getJob(ctx, b.jobId)?.title ?? "another project" });
     if (lines.length === 1) return clarify("That booking already looks like that. What would you like to change?");
     return ready({ payload: { next, previous: b }, title: "Move booking", lines, notices: clashNotices(ctx, { ...next, id: b.id }), approveLabel: "Save changes" });
   },
@@ -262,7 +263,7 @@ updateBooking.execute = (ctx, p) => {
   const { next, previous } = p;
   const r = Team.saveBooking(ctx, { id: next.id, jobId: next.jobId, date: next.date, endDate: next.endDate ?? "", allDay: !next.startTime, startTime: next.startTime ?? "", endTime: next.endTime ?? "", personIds: next.personIds, notes: next.notes ?? "", confirmOverlap: true });
   if (!r.ok) return { ok: false, error: r.error };
-  return { ok: true, message: "Booking updated.", undo: { previous }, links: [{ label: "Open diary", kind: "page", id: `/week?w=${next.date}` }, { label: "Open job", kind: "job", id: next.jobId }] };
+  return { ok: true, message: "Booking updated.", undo: { previous }, links: [{ label: "Open diary", kind: "page", id: `/week?w=${next.date}` }, { label: "Open project", kind: "job", id: next.jobId }] };
 };
 updateBooking.undo = (ctx, u) => {
   const b = (u as { previous: Booking }).previous;
@@ -484,7 +485,7 @@ interface JobEdit { jobId: string; title?: string; description?: string; siteAdd
 const updateJob: ActionTool<JobEdit, { jobId: string; patch: Partial<Job>; status?: Job["status"]; previous: Partial<Job> }> = {
   kind: "action",
   name: "update_job",
-  description: "Edit a job: title, description, site address, town, what3words, status, start date, next step, price (quotedValue) or deposit. Money changes need money access.",
+  description: "Edit a project: title, description, site address, town, what3words, status, start date, next step, price (quotedValue) or deposit. Money changes need money access.",
   category: "internal",
   permission: "jobs.write",
   confirmation: "always",
@@ -512,10 +513,10 @@ const updateJob: ActionTool<JobEdit, { jobId: string; patch: Partial<Job>; statu
       lines.push({ label: "Status", value: arrow(JOB_STATUS_LABEL[j.status], JOB_STATUS_LABEL[a.status]), emphasis: true });
       previous.status = j.status;
     }
-    if (lines.length === 1) return clarify("Nothing to change there — what would you like updated on the job?");
+    if (lines.length === 1) return clarify("Nothing to change there — what would you like updated on the project?");
     const notices: ActionNotice[] = [];
     if (patch.quotedValue !== undefined) notices.push({ tone: "info", text: "This changes the agreed price used for billing. Approved extras stay separate." });
-    return ready({ payload: { jobId: j.id, patch, status: a.status !== j.status ? a.status : undefined, previous }, title: "Update job", lines, notices, approveLabel: "Save changes" });
+    return ready({ payload: { jobId: j.id, patch, status: a.status !== j.status ? a.status : undefined, previous }, title: "Update project", lines, notices, approveLabel: "Save changes" });
   },
   execute(ctx, a) {
     if (Object.keys(a.patch).length) {
@@ -526,7 +527,7 @@ const updateJob: ActionTool<JobEdit, { jobId: string; patch: Partial<Job>; statu
       const r = R.setJobStatus(ctx, a.jobId, a.status);
       if (!r.ok) return { ok: false, error: r.error };
     }
-    return { ok: true, message: "Job updated.", undo: { jobId: a.jobId, previous: a.previous }, links: [{ label: "Open job", kind: "job", id: a.jobId }] };
+    return { ok: true, message: "Project updated.", undo: { jobId: a.jobId, previous: a.previous }, links: [{ label: "Open project", kind: "job", id: a.jobId }] };
   },
   undo(ctx, u) {
     const { jobId, previous } = u as { jobId: string; previous: Partial<Job> };
@@ -540,7 +541,7 @@ const updateJob: ActionTool<JobEdit, { jobId: string; patch: Partial<Job>; statu
 const recordVariation: ActionTool<{ jobId: string; description: string; amount: number; amountsAre?: "inclusive" | "exclusive" | "no_vat"; approved?: boolean }> = {
   kind: "action",
   name: "record_variation",
-  description: "Record an extra (a variation: a change to the agreed work and price) on a job — the same record as adding an Extra on the job page. approved true only if the user says the customer has agreed it (Bob records that the user logged the approval; it never claims the customer approved in Bob); otherwise it's recorded as proposed. Never invoices or emails. VAT treatment defaults to the company's settings.",
+  description: "Record an extra (a variation: a change to the agreed work and price) on a project — the same record as adding an Extra on the project page. approved true only if the user says the customer has agreed it (Bob records that the user logged the approval; it never claims the customer approved in Bob); otherwise it's recorded as proposed. Never invoices or emails. VAT treatment defaults to the company's settings.",
   category: "internal",
   permission: "jobs.write",
   confirmation: "always",
@@ -559,7 +560,7 @@ const recordVariation: ActionTool<{ jobId: string; description: string; amount: 
   execute(ctx, a) {
     const r = saveVariation(ctx, { jobId: a.jobId, description: a.description, amount: a.amount, amountsAre: a.amountsAre, status: a.approved ? "approved" : "proposed" });
     if (!r.ok) return { ok: false, error: r.error };
-    return { ok: true, message: `Extra added${a.approved ? " and the approval recorded" : " as proposed"}. No invoice or email was sent.`, undo: { variationId: r.value.id }, links: [{ label: "Open job", kind: "job", id: a.jobId }] };
+    return { ok: true, message: `Extra added${a.approved ? " and the approval recorded" : " as proposed"}. No invoice or email was sent.`, undo: { variationId: r.value.id }, links: [{ label: "Open project", kind: "job", id: a.jobId }] };
   },
   undo(ctx, u) {
     const r = deleteVariation(ctx, (u as { variationId: string }).variationId);
@@ -584,7 +585,7 @@ const addProgressNote: ActionTool<{ jobId: string; note: string; stage?: "before
   execute(ctx, a, meta) {
     const r = createUpdate(ctx, { jobId: a.jobId, note: a.note, stage: a.stage ?? "in_progress", clientRef: `bob:${meta.actionId}` });
     if (!r.ok) return { ok: false, error: r.error };
-    return { ok: true, message: "Update added to the job.", undo: { updateId: r.value.id }, links: [{ label: "Open job", kind: "job", id: a.jobId }] };
+    return { ok: true, message: "Update added to the project.", undo: { updateId: r.value.id }, links: [{ label: "Open project", kind: "job", id: a.jobId }] };
   },
   undo(ctx, u) {
     const r = deleteUpdate(ctx, (u as { updateId: string }).updateId);
@@ -642,7 +643,7 @@ const updateMaterial: ActionTool<{ materialId: string; quantity?: string; unit?:
     if (!m) return { ok: false, error: "That item no longer exists." };
     const r = Team.saveMaterial(ctx, { ...m, ...a.next, id: m.id });
     if (!r.ok) return { ok: false, error: r.error };
-    return { ok: true, message: "Materials list updated.", undo: { previous: a.previous }, links: [{ label: "Open job", kind: "job", id: m.jobId }] };
+    return { ok: true, message: "Materials list updated.", undo: { previous: a.previous }, links: [{ label: "Open project", kind: "job", id: m.jobId }] };
   },
   undo(ctx, u) {
     const r = Team.saveMaterial(ctx, (u as { previous: Record<string, unknown> }).previous);
@@ -655,7 +656,7 @@ const updateMaterial: ActionTool<{ materialId: string; quantity?: string; unit?:
 const createTask: ActionTool<{ title: string; dueDate: string; assignee?: string; priority?: "high" | "normal" | "low"; jobId?: string; customerId?: string }, { title: string; dueDate: string; assignedPersonId?: string; assignedUserId?: string; priority?: "high" | "normal" | "low"; relatedType?: "job"; relatedId?: string; customerId?: string; who: string }> = {
   kind: "action",
   name: "create_task",
-  description: "Create a task or reminder with a due date, optionally for someone (a team member or Ryan/Luke by name), a priority, and linked to a job or customer.",
+  description: "Create a task or reminder with a due date, optionally for someone (a team member or Ryan/Luke by name), a priority, and linked to a project or customer.",
   category: "internal",
   permission: "tasks.write",
   confirmation: "always",
@@ -820,26 +821,29 @@ const updateQuote: ActionTool<{ quoteId: string; amount?: number; description?: 
 const convertToJob: ActionTool<{ quoteId?: string; enquiryId?: string; siteAddress?: string; startDate?: string }> = {
   kind: "action",
   name: "convert_to_job",
-  description: "Turn an accepted quote (or won enquiry) into a job, carrying the customer, site and price across. Safe to repeat — it never makes a second job.",
+  description: "Turn an accepted quote (or won enquiry) into a project, carrying the customer, site and price across. Safe to repeat — it never makes a second project.",
   category: "internal",
   permission: "jobs.write",
   confirmation: "always",
   schema: z.object({ quoteId: id.optional(), enquiryId: id.optional(), siteAddress: z.string().trim().max(240).optional(), startDate: dateKey.optional() }),
   prepare(ctx, a) {
-    if (!a.quoteId && !a.enquiryId) return clarify("Which quote or enquiry should become the job?");
+    if (!a.quoteId && !a.enquiryId) return clarify("Which quote or enquiry should become the project?");
     const q = a.quoteId ? R.listQuotes(ctx).find((x) => x.id === a.quoteId) : undefined;
     if (a.quoteId && !q) return notFound("quote");
     const e = R.getEnquiry(ctx, a.enquiryId ?? q?.enquiryId ?? "");
-    if (q?.jobId) return blocked("That quote is already a job.");
+    if (q?.jobId) return blocked("That quote is already a project.");
     const lines: ActionLine[] = [{ label: "Customer", value: e?.customerName ?? R.getCustomer(ctx, q!.customerId)?.name ?? "Customer", emphasis: true }, { label: "Work", value: q?.description ?? e?.title ?? "" }];
     if (q && can(ctx.role, "finance.read")) lines.push({ label: "Price", value: gbp(q.amount) });
     if (a.startDate) lines.push({ label: "Start", value: formatDateInline(a.startDate) });
-    return ready({ payload: a, title: "Create job from quote", lines, notices: q && q.status !== "accepted" ? [{ tone: "info", text: "The quote will be marked as accepted." }] : [], approveLabel: "Create job" });
+    return ready({ payload: a, title: "Create project from quote", lines, notices: q && q.status !== "accepted" ? [{ tone: "info", text: "The quote will be marked as accepted." }] : [], approveLabel: "Create project" });
   },
   execute(ctx, a) {
-    const r = R.convertToJob(ctx, a);
+    // A tender goes through the same validated conversion as the Tenders screen (carries measurements and notes, marks it won).
+    const q = a.quoteId ? R.listQuotes(ctx).find((x) => x.id === a.quoteId) : undefined;
+    const tender = R.getEnquiry(ctx, a.enquiryId ?? q?.enquiryId ?? "");
+    const r = tender && (tender.pricingAt || Pr.onPricingList(tender)) ? Pr.acceptPricing(ctx, tender.id, { quoteId: a.quoteId, startDate: a.startDate }) : R.convertToJob(ctx, a);
     if (!r.ok) return { ok: false, error: r.error };
-    return { ok: true, message: r.value.existed ? "That job already exists — nothing new was made." : `Job created: ${r.value.title}.`, links: [{ label: "Open job", kind: "job", id: r.value.id }] };
+    return { ok: true, message: r.value.existed ? "That project already exists — nothing new was made." : `Project created: ${r.value.title}.`, links: [{ label: "Open project", kind: "job", id: r.value.id }] };
   },
 };
 
@@ -848,7 +852,7 @@ const convertToJob: ActionTool<{ quoteId?: string; enquiryId?: string; siteAddre
 const createHandover: ActionTool<{ jobId: string; includeCosts?: boolean }> = {
   kind: "action",
   name: "create_handover_report",
-  description: "Start the customer handover report for a finished job and have Bob draft the summary from its updates and photos. The user then checks photos and wording on the job's Handover tab before anything is shared. Owners/admins.",
+  description: "Start the customer handover report for a finished project and have Bob draft the summary from its updates and photos. The user then checks photos and wording on the project's Handover tab before anything is shared. Owners/admins.",
   category: "internal",
   permission: "jobs.write",
   confirmation: "always",
@@ -858,7 +862,7 @@ const createHandover: ActionTool<{ jobId: string; includeCosts?: boolean }> = {
     const j = R.getJob(ctx, a.jobId);
     if (!j) return notFound("job");
     const existing = Rep.listReports(ctx).find((r) => r.jobId === j.id);
-    return ready({ payload: a, title: existing ? "Redraft handover report" : "Create handover report", lines: [{ label: "Job", value: jobLabel(j), emphasis: true }, { label: "Bob will", value: "draft the summary and scope from the job's updates, select its photos, and leave it for you to check" }, { label: "Costs", value: a.includeCosts ? "Agreed figures included (no internal costs or margins)" : "Not included" }], notices: existing ? [{ tone: "warning", text: "There's already a report — this replaces its draft text (your saved PDFs stay)." }] : [], approveLabel: existing ? "Redraft" : "Create report" });
+    return ready({ payload: a, title: existing ? "Redraft handover report" : "Create handover report", lines: [{ label: "Job", value: jobLabel(j), emphasis: true }, { label: "Bob will", value: "draft the summary and scope from the project's updates, select its photos, and leave it for you to check" }, { label: "Costs", value: a.includeCosts ? "Agreed figures included (no internal costs or margins)" : "Not included" }], notices: existing ? [{ tone: "warning", text: "There's already a report — this replaces its draft text (your saved PDFs stay)." }] : [], approveLabel: existing ? "Redraft" : "Create report" });
   },
   async execute(ctx, a) {
     let rep = Rep.listReports(ctx).find((r) => r.jobId === a.jobId);
@@ -873,14 +877,14 @@ const createHandover: ActionTool<{ jobId: string; includeCosts?: boolean }> = {
     }
     const g = await Rep.generateReport(ctx, { id: rep.id, baseRevision: rep.revision });
     if (!g.ok) return { ok: false, error: g.error };
-    return { ok: true, message: g.value.usedAi ? "Draft ready — check the photos and wording before you share it." : "Report started from the job's details (the AI draft wasn't available) — check and edit it before sharing.", links: [{ label: "Open handover", kind: "page", id: `/jobs/${a.jobId}?tab=handover` }] };
+    return { ok: true, message: g.value.usedAi ? "Draft ready — check the photos and wording before you share it." : "Report started from the project's details (the AI draft wasn't available) — check and edit it before sharing.", links: [{ label: "Open handover", kind: "page", id: `/jobs/${a.jobId}?tab=handover` }] };
   },
 };
 
 const amendHandoverSummary: ActionTool<{ jobId: string; summary: string }> = {
   kind: "action",
   name: "amend_handover_summary",
-  description: "Replace the summary paragraph of a job's handover report with new wording the user has given or agreed. Owners/admins.",
+  description: "Replace the summary paragraph of a project's handover report with new wording the user has given or agreed. Owners/admins.",
   category: "internal",
   permission: "jobs.write",
   confirmation: "always",
@@ -889,13 +893,13 @@ const amendHandoverSummary: ActionTool<{ jobId: string; summary: string }> = {
   prepare(ctx, a) {
     if (ctx.role !== "owner" && ctx.role !== "office") return blocked("Handover reports are edited by owners and admins.");
     const rep = Rep.listReports(ctx).find((r) => r.jobId === a.jobId);
-    if (!rep) return clarify("There's no handover report for that job yet — shall I create one?");
+    if (!rep) return clarify("There's no handover report for that project yet — shall I create one?");
     const sec = rep.content.sections.find((s) => s.kind === "text") ;
     return ready({ payload: a, title: "Change report summary", lines: [{ label: "Section", value: sec?.heading ?? "Summary" }, { label: "New wording", value: a.summary, emphasis: true }], approveLabel: "Save wording" });
   },
   execute(ctx, a) {
     const rep = Rep.listReports(ctx).find((r) => r.jobId === a.jobId);
-    if (!rep) return { ok: false, error: "There's no handover report for that job yet." };
+    if (!rep) return { ok: false, error: "There's no handover report for that project yet." };
     const idx = rep.content.sections.findIndex((s) => s.kind === "text");
     if (idx < 0) return { ok: false, error: "The report has no summary section to change." };
     const sections = rep.content.sections.map((s, i) => (i === idx ? { ...s, body: a.summary } : s));
@@ -960,7 +964,7 @@ const sendHandoverEmail: ActionTool<
     if (a.draftOnly) {
       const r = FU.saveFollowUpDraft(ctx, a);
       if (!r.ok) return { ok: false, error: r.error };
-      return { ok: true, message: `Thank-you email for ${a.customer} saved as a draft — nothing has been sent. Send it from your own email with the PDF attached, then tap “I've sent it myself” on the job.`, links: [{ label: "Open handover", kind: "page", id: `/jobs/${a.jobId}?tab=handover` }] };
+      return { ok: true, message: `Thank-you email for ${a.customer} saved as a draft — nothing has been sent. Send it from your own email with the PDF attached, then tap “I've sent it myself” on the project.`, links: [{ label: "Open handover", kind: "page", id: `/jobs/${a.jobId}?tab=handover` }] };
     }
     const r = await FU.sendFollowUp(ctx, a, meta.idempotencyKey);
     if (!r.ok) return { ok: false, error: r.error };

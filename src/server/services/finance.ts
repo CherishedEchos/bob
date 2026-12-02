@@ -60,14 +60,14 @@ export function createInvoiceDraft(ctx: Ctx, input: unknown, opts: { allowDuplic
   let job: Job | undefined;
   if (v.jobId) {
     job = getJob(ctx, v.jobId);
-    if (!job) return fail("not_found", "Job not found");
-    if (job.customerId !== customer.id) return fail("invalid", "That job belongs to a different customer.");
+    if (!job) return fail("not_found", "Project not found");
+    if (job.customerId !== customer.id) return fail("invalid", "That project belongs to a different customer.");
   }
   const rate = resolveVatRate(ctx, v.amountsAre, v.vatRate);
   if (!rate.ok) return rate;
   const totals = computeInvoiceTotals(v.amount, v.amountsAre, rate.value);
   if (!opts.allowDuplicate && findSimilarInvoices(ctx, v.jobId, totals.total).length)
-    return fail("conflict", `There's already an invoice for ${gbp(totals.total)} on this job.`);
+    return fail("conflict", `There's already an invoice for ${gbp(totals.total)} on this project.`);
 
   return tx(() => {
     const n = scoped(ctx).nextCounter("invoice_ref");
@@ -169,7 +169,7 @@ export function updateInvoiceDraft(ctx: Ctx, id: string, input: unknown): Result
   if (v.customerId !== inv.customerId) return fail("invalid", "A draft can't be moved to a different customer.");
   if (v.jobId) {
     const job = getJob(ctx, v.jobId);
-    if (!job || job.customerId !== inv.customerId) return fail("invalid", "That job belongs to a different customer.");
+    if (!job || job.customerId !== inv.customerId) return fail("invalid", "That project belongs to a different customer.");
   }
   const rate = resolveVatRate(ctx, v.amountsAre, v.vatRate);
   if (!rate.ok) return rate;
@@ -210,17 +210,17 @@ export function recordPayment(ctx: Ctx, input: unknown): Result<{ payment: Payme
   if (!parsed.success) return fail("invalid", "Check the payment details.", toFieldErrors(parsed.error));
   const v = parsed.data;
   const job = getJob(ctx, v.jobId);
-  if (!job) return fail("not_found", "Job not found");
+  if (!job) return fail("not_found", "Project not found");
   const before = jobFinance(job, listPayments(ctx));
   if (v.amount > before.balance + 0.001)
-    return fail("invalid", `That's more than the ${gbp(before.balance)} left to pay on this job.`, {
-      amount: `That's more than the ${gbp(before.balance)} left to pay on this job`,
+    return fail("invalid", `That's more than the ${gbp(before.balance)} left to pay on this project.`, {
+      amount: `That's more than the ${gbp(before.balance)} left to pay on this project`,
     });
   let invoice: Invoice | undefined;
   if (v.invoiceId) {
     invoice = getInvoice(ctx, v.invoiceId);
     if (!invoice) return fail("not_found", "Invoice not found");
-    if (invoice.jobId !== job.id) return fail("invalid", "That invoice is for a different job.");
+    if (invoice.jobId !== job.id) return fail("invalid", "That invoice is for a different project.");
     if (invoice.status !== "sent") return fail("conflict", "Payments can only be recorded against sent invoices.");
     if (v.amount > invoiceBalance(invoice) + 0.001)
       return fail("invalid", `That's more than the ${gbp(invoiceBalance(invoice))} left on this invoice.`, {
@@ -260,7 +260,7 @@ export function logPaymentChased(ctx: Ctx, jobId: string): Result<Job> {
   const no = denied(ctx, "payments.record");
   if (no) return no;
   const j = getJob(ctx, jobId);
-  if (!j) return fail("not_found", "Job not found");
+  if (!j) return fail("not_found", "Project not found");
   tx(() => {
     scoped(ctx).update<Job>("jobs", jobId, { lastChasedAt: now() });
     audit(ctx, "payment.chased", `Payment chased with ${j.customerName} — ${j.title}`, "job", jobId);

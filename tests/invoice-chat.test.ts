@@ -36,7 +36,7 @@ describe("Sophie Mackay in Copthorne → the final balance → yeah, draft that"
     ctx.org.finance = { vatRegistered: null, vatRate: null, defaultPaymentTermsDays: null };
     const c = new Chat(ctx);
     await c.say("Prepare me an invoice for Sophie Mackay in Copthorne", "voice");
-    expect(c.text).toMatch(/Sophie Mackay has 2 jobs\. Which one\?/);
+    expect(c.text).toMatch(/Sophie Mackay has 2 projects\. Which one\?/);
     await c.say("the kitchen one");
     expect(c.text).toContain("£9,940 is left to invoice (price £14,200, £4,260 already invoiced)");
     await c.say("the final balance");
@@ -98,7 +98,7 @@ describe("Misheard surnames and two jobs", () => {
   it("customer not in that town → refuses rather than picking another job", async () => {
     const ctx = configured(ctxFor(N93_OWNER));
     const c = await new Chat(ctx).say("invoice Sophie Mackay in Horsham");
-    expect(c.text).toMatch(/can't find a job for Sophie Mackay in Horsham/);
+    expect(c.text).toMatch(/can't find a project for Sophie Mackay in Horsham/);
     expect(F.listInvoices(ctx).filter((i) => i.status === "draft")).toHaveLength(F.listInvoices(ctxFor(N93_OWNER)).filter((i) => i.status === "draft").length);
   });
 });

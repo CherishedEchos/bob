@@ -28,7 +28,7 @@ describe("Ask Bob home examples", () => {
     const ctx = ctxFor(N93_OWNER);
     const c = new Chat(ctx);
     await c.say("Add 20 sheets of plasterboard to the kitchen job");
-    expect(c.text).toMatch(/Which job is the plasterboard for\?/);
+    expect(c.text).toMatch(/Which project is the plasterboard for\?/);
     await c.say("the Patels one");
     expect(c.action?.tool).toBe("add_material");
     expect(listMaterials(ctx).some((m) => m.item === "plasterboard")).toBe(false);

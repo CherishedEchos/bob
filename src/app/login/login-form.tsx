@@ -131,7 +131,7 @@ export function LoginForm({ demo, demoPassword }: { demo: DemoGroup[]; demoPassw
               <br />
               <span className="text-[#F38735]">Bob</span> does the admin.
             </h1>
-            <p className="mt-5 max-w-[480px] text-balance text-[17px] leading-relaxed text-white/60">Your jobs, your team and your business. All in one place.</p>
+            <p className="mt-5 max-w-[480px] text-balance text-[17px] leading-relaxed text-white/60">Your projects, your team and your business. All in one place.</p>
           </div>
           <p className="text-[13px] text-white/40">Built for the trades. Powered by Cresaro.</p>
         </div>

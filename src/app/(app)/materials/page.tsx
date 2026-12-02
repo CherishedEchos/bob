@@ -118,12 +118,12 @@ export default function MaterialsPage() {
         </div>
         <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-3 lg:w-auto lg:flex-1">
           <label className="min-w-0">
-            <span className="sr-only">Job</span>
+            <span className="sr-only">Project</span>
             <NativeSelect value={job} onChange={(e) => setJob(e.target.value)} className="h-11 text-[15px]">
-              <option value="">All jobs</option>
+              <option value="">All projects</option>
               {[...new Set(data.materials.map((m) => m.jobId))].map((id) => (
                 <option key={id} value={id}>
-                  {jobs.get(id)?.title ?? "Job"} · {jobs.get(id)?.customerName}
+                  {jobs.get(id)?.title ?? "Project"} · {jobs.get(id)?.customerName}
                 </option>
               ))}
             </NativeSelect>
@@ -182,7 +182,7 @@ export default function MaterialsPage() {
                 <tr className="border-b border-line bg-surface-2 text-[14px] font-semibold text-muted-foreground">
                   <th scope="col" className="px-4 py-2.5 lg:px-5">Material</th>
                   <th scope="col" className="px-3 py-2.5 text-right">Quantity</th>
-                  <th scope="col" className="px-3 py-2.5">Job</th>
+                  <th scope="col" className="px-3 py-2.5">Project</th>
                   <th scope="col" className="px-3 py-2.5">Needed by</th>
                   <th scope="col" className="px-4 py-2.5 lg:pr-5">Status</th>
                 </tr>
@@ -219,7 +219,7 @@ export default function MaterialsPage() {
                         <td className="px-3 py-3 text-right text-[15px] tabular text-foreground">{qty(m)}</td>
                         <td className="px-3 py-3 text-[15px] leading-snug">
                           <span className="block truncate text-foreground" title={j?.title}>
-                            {j?.title ?? "Job"}
+                            {j?.title ?? "Project"}
                           </span>
                           <span className="block truncate text-muted-foreground" title={j?.customerName}>
                             {j?.customerName}
@@ -260,7 +260,7 @@ export default function MaterialsPage() {
                             <span className={cn(u.tone === "late" ? "font-semibold text-danger-fg" : u.tone === "soon" ? "font-semibold text-warn-fg" : "text-muted-foreground")}>{m.neededBy ? `Needed ${u.tone === "normal" ? u.label : u.label.toLowerCase()}` : "No date"}</span>
                           </span>
                           <span className="mt-0.5 block truncate text-[15px] text-muted-foreground">
-                            {j ? `${j.title} · ${j.customerName}` : "Job"}
+                            {j ? `${j.title} · ${j.customerName}` : "Project"}
                             {m.orderRef ? ` · Ref ${m.orderRef}` : ""}
                           </span>
                         </button>
@@ -279,7 +279,7 @@ export default function MaterialsPage() {
         <EmptyState
           icon={Package}
           title={filtered ? "Nothing matches these filters" : status === "to_order" ? "Nothing to order" : "Nothing here"}
-          body={filtered ? "Clear the job, merchant or date filter to see more." : "Add materials from a job's Materials tab, or here."}
+          body={filtered ? "Clear the project, merchant or date filter to see more." : "Add materials from a project's Materials tab, or here."}
           action={write && !filtered ? <button type="button" className={pageActionClass} onClick={() => ui.openForm({ form: "material" })}><Plus className="size-[18px]" /> Add material</button> : undefined}
         />
       )}

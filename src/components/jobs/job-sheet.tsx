@@ -9,15 +9,17 @@ import { HANDOVER_STATUS_LABEL, downloadFile, handoverStatus, isFinished, longDa
 import { fileUrl } from "@/lib/files/upload";
 import { FollowUpTrail, SendToCustomer } from "@/components/reports/send-to-customer";
 import { ExtrasPanel } from "@/components/jobs/variations";
+import { DeleteProjectDialog } from "@/components/common/delete-record";
 
 import * as React from "react";
 import { PackageCheck } from "lucide-react";
-import { AlarmClock, Camera, Download, FileArchive, Loader2, Mail, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, Lock, Hammer, Inbox, MapPin, MoreHorizontal, Navigation, Package, Pencil, Phone, PoundSterling, ReceiptText, Trash2, UserRound } from "lucide-react";
+import { AlarmClock, Camera, Download, FileArchive, Loader2, Mail, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Lock, Hammer, Inbox, MapPin, MoreHorizontal, Navigation, Package, Pencil, Phone, PoundSterling, ReceiptText, Trash2, UserRound } from "lucide-react";
 import type { JobTab } from "@/lib/store/ui";
 import { jobFinancials, type JobFinancials } from "@/lib/job-financials";
 import { JobCover, jobCovers } from "@/components/jobs/job-cover";
 import { JOB_STATUS_STYLE } from "@/components/jobs/job-status";
 import { JobCrew, JobMaterials, JobSchedule, JobTasks, SharedInstructions } from "./job-parts";
+import { ProjectSchedulePanel } from "./extend-project";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import {
@@ -25,7 +27,6 @@ import {
 } from "@/lib/derive";
 import { addDaysKey, cn, firstName, formatDateKey, gbp, timeAgo, todayKey } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Menu, type MenuItem } from "@/components/ui/menu";
@@ -84,6 +85,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     return !v || ((v === "financials" || v === "extras") && !money) || (v === "handover" && !manager) ? "overview" : v;
   };
   const [tab, setTabState] = React.useState<JobTab>(allowed(initialTab));
+  const [deleting, setDeleting] = React.useState(false);
   // Re-check once permissions are known, so a link straight to ?tab=extras (or financials/handover) opens it.
   React.useEffect(() => setTabState(allowed(initialTab)), [initialTab, id, money, manager]); // eslint-disable-line react-hooks/exhaustive-deps
   // Arriving on a particular section (e.g. back from the handover): bring it into view.
@@ -104,7 +106,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     { value: "overview", label: "Overview" },
     { value: "updates", label: "Progress & photos", count: data.updates.filter((u) => u.jobId === j.id).length + photoCount },
     { value: "documents", label: "Documents", count: docCount },
-    { value: "schedule", label: "Schedule", count: data.bookings.filter((b) => b.jobId === j.id && (b.endDate ?? b.date) >= today).length },
+    { value: "schedule", label: "Resources", count: data.bookings.filter((b) => b.jobId === j.id && (b.endDate ?? b.date) >= today).length },
     { value: "materials", label: "Materials & tasks", count: data.materials.filter((m) => m.jobId === j.id && m.status === "to_order").length + data.tasks.filter((t) => !t.done && t.relatedType === "job" && t.relatedId === j.id).length },
     ...(money ? [{ value: "extras" as const, label: "Extras", count: data.variations.filter((v) => v.jobId === j.id && v.status === "proposed").length || undefined }, { value: "financials" as const, label: "Financials" }] : []),
     ...(manager ? [{ value: "handover" as const, label: "Handover" }] : []),
@@ -142,6 +144,8 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     ...(can("expenses.write") ? [{ label: "Add a cost", icon: Hammer, onSelect: () => ui.openForm({ form: "expense", jobId: j.id }) }] : []),
     { label: "Customer details", icon: UserRound, onSelect: () => ui.openCustomer(j.customerId) },
     ...(j.enquiryId ? [{ label: "Original enquiry", icon: Inbox, onSelect: () => ui.openEnquiry(j.enquiryId!) }] : []),
+    // Admins only (the server checks too): last, after a divider, in red.
+    ...(can("data.delete") ? [{ label: "Delete project", icon: Trash2, destructive: true, onSelect: () => setDeleting(true) }] : []),
   ];
 
   const hStatus = handoverStatus(data.reports.find((r) => r.jobId === j.id), data.reportVersions.filter((v) => v.jobId === j.id));
@@ -170,7 +174,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     ) : null,
     can("schedule.manage") && canAllocateTo(j) ? (
       <Button key="s" variant="secondary" className={quickBtn} onClick={() => ui.openForm({ form: "booking", jobId: j.id })}>
-        <CalendarPlus /> Schedule work
+        <CalendarPlus /> Allocate Resource
       </Button>
     ) : null,
     can("materials.write") ? (
@@ -188,11 +192,11 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
   return (
     <div className="mx-auto w-full max-w-[1480px]">
       <Link href="/jobs" className="mb-3 hidden h-9 items-center gap-1 rounded-lg pr-2 text-[15px] font-medium text-subtle hover:text-foreground lg:inline-flex">
-        <ChevronLeft className="size-4" aria-hidden /> Jobs
+        <ChevronLeft className="size-4" aria-hidden /> Projects
       </Link>
 
       {/* The job at a glance: what, who, where, status, when — and how to update it. */}
-      <header className="overflow-hidden rounded-2xl bg-card ring-1 ring-line">
+      <header className="rounded-2xl bg-card ring-1 ring-line">
         <div className="flex flex-col gap-4 p-4 sm:p-6 xl:flex-row xl:items-start">
           <div className="flex min-w-0 flex-1 gap-4">
             <JobCover job={j} file={covers.get(j.id)} className="hidden h-[92px] w-[124px] shrink-0 rounded-lg ring-1 ring-line sm:block" small />
@@ -213,7 +217,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
                   </a>
                 ) : null}
               </div>
-              <JobDates job={j} />
+              <ProjectSchedulePanel job={j} />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center xl:justify-end [&>*]:min-w-0">
@@ -243,14 +247,15 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
           </div>
         </div>
         {quick.length ? (
-          <div className="grid grid-cols-2 gap-2 border-t border-line bg-[#fbf8f4] px-4 py-3 sm:flex sm:flex-wrap sm:px-6" aria-label="Quick actions">
+          <div className="grid grid-cols-2 gap-2 rounded-b-2xl border-t border-line bg-[#fbf8f4] px-4 py-3 sm:flex sm:flex-wrap sm:px-6" aria-label="Quick actions">
             {quick}
           </div>
         ) : null}
       </header>
+      {deleting ? <DeleteProjectDialog jobId={j.id} title={j.title} onClose={() => setDeleting(false)} /> : null}
 
       {/* Sections: one at a time, each with a clear name. Phones get a grid of big buttons, not a sideways strip. */}
-      <nav aria-label="Job sections" className="mt-4 grid grid-cols-2 gap-2 sm:hidden">
+      <nav aria-label="Project sections" className="mt-4 grid grid-cols-2 gap-2 sm:hidden">
         {tabs.map((t) => (
           <button
             key={t.value}
@@ -271,7 +276,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
           </button>
         ))}
       </nav>
-      <div role="tablist" aria-label="Job sections" className="sticky top-0 z-10 -mx-4 mt-5 hidden flex-wrap gap-1 border-b border-line bg-background/95 px-4 backdrop-blur-xl sm:-mx-6 sm:flex sm:px-6 lg:mx-0 lg:px-0">
+      <div role="tablist" aria-label="Project sections" className="sticky top-0 z-10 -mx-4 mt-5 hidden flex-wrap gap-1 border-b border-line bg-background/95 px-4 backdrop-blur-xl sm:-mx-6 sm:flex sm:px-6 lg:mx-0 lg:px-0">
         {tabs.map((t) => (
           <button
             key={t.value}
@@ -472,7 +477,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[15px] text-subtle">No invoices for this job yet.</p>
+                  <p className="text-[15px] text-subtle">No invoices for this project yet.</p>
                 )}
               </Fold>
               <Fold title="Recorded costs" summary={expenses.length ? `${expenses.length} · ${gbp(f.expenses)}` : "None recorded"} last>
@@ -505,7 +510,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[15px] text-subtle">No costs recorded. Tell Bob “add £450 of materials to this job”, or use More → Add a cost.</p>
+                  <p className="text-[15px] text-subtle">No costs recorded. Tell Bob “add £450 of materials to this project”, or use More → Add a cost.</p>
                 )}
               </Fold>
             </div>
@@ -736,7 +741,7 @@ function StatusControl({ job: j }: { job: Job }) {
   const editable = can("jobs.write");
   return (
     <label className="relative inline-flex">
-      <span className="sr-only">Job status</span>
+      <span className="sr-only">Project status</span>
       <select
         value={j.status}
         disabled={!editable}
@@ -755,71 +760,6 @@ function StatusControl({ job: j }: { job: Job }) {
       </select>
       {editable ? <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 opacity-80" /> : null}
     </label>
-  );
-}
-
-/** Start and finish dates: shown plainly, edited in place, and fine to leave blank. */
-function JobDates({ job: j }: { job: Job }) {
-  const { actions, can } = useStore();
-  const [editing, setEditing] = React.useState(false);
-  const [start, setStart] = React.useState(j.startDate ?? "");
-  const [end, setEnd] = React.useState(j.endDate ?? "");
-  const [error, setError] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    setStart(j.startDate ?? "");
-    setEnd(j.endDate ?? "");
-  }, [j.startDate, j.endDate]);
-  const show = (d?: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "Not set");
-  const save = async () => {
-    if (start && end && end < start) return setError("The finish date can't be before the start.");
-    const res = await actions.updateJob(j.id, { startDate: start || null, endDate: end || null });
-    if (!res.ok) return setError(Object.values(res.errors)[0] ?? "Couldn't save the dates");
-    toast("Dates saved", "success");
-    setError(null);
-    setEditing(false);
-  };
-  if (editing)
-    return (
-      <form
-        className="mt-3 flex flex-wrap items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
-        <label className="block">
-          <span className="mb-1 block text-[13.5px] font-medium text-subtle">Start</span>
-          <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} className="w-[170px]" aria-label="Start date" />
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-[13.5px] font-medium text-subtle">Finish</span>
-          <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="w-[170px]" aria-label="Finish date" />
-        </label>
-        <Button type="submit">
-          <Check /> Save dates
-        </Button>
-        <Button variant="ghost" onClick={() => setEditing(false)}>
-          Cancel
-        </Button>
-        {error ? <p role="alert" className="w-full text-[14px] text-danger-fg">{error}</p> : <p className="w-full text-[13.5px] text-subtle">Leave a date empty if you don&apos;t know it yet.</p>}
-      </form>
-    );
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[15.5px]">
-      <span>
-        <span className="text-subtle">Start </span>
-        <strong className={cn("font-semibold", j.startDate ? "text-heading" : "text-subtle")}>{show(j.startDate)}</strong>
-      </span>
-      <span>
-        <span className="text-subtle">Finish </span>
-        <strong className={cn("font-semibold", j.endDate ? "text-heading" : "text-subtle")}>{show(j.endDate)}</strong>
-      </span>
-      {can("jobs.write") ? (
-        <button type="button" onClick={() => setEditing(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-[14.5px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
-          <Pencil className="size-4" aria-hidden /> Edit dates
-        </button>
-      ) : null}
-    </div>
   );
 }
 

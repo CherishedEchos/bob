@@ -72,7 +72,7 @@ function CustomerDetail({ id }: { id: string }) {
         <div className="mt-2 flex flex-wrap gap-2">
           {can("jobs.write") ? (
             <Button size="sm" variant="secondary" onClick={() => ui.openForm({ form: "job", customerId: c.id, values: { location: c.town ?? "" } })}>
-              <HardHat /> New job
+              <HardHat /> New project
             </Button>
           ) : null}
           {can("invoices.draft") ? (
@@ -115,7 +115,7 @@ function CustomerDetail({ id }: { id: string }) {
         ) : null}
       </div>
 
-      <Section title={`Jobs (${jobs.length})`}>
+      <Section title={`Projects (${jobs.length})`}>
         {jobs.length ? (
           <ul className="divide-y divide-line">
             {jobs.map((j) => (
@@ -137,7 +137,7 @@ function CustomerDetail({ id }: { id: string }) {
             ))}
           </ul>
         ) : (
-          <p className="text-[15px] text-muted-foreground">No jobs yet.</p>
+          <p className="text-[15px] text-muted-foreground">No projects yet.</p>
         )}
       </Section>
 

@@ -28,7 +28,7 @@ import { UploadButtons, UploadQueue } from "@/components/files/upload-queue";
 import { SendToCustomer } from "@/components/reports/send-to-customer";
 import { toast } from "@/components/ui/toaster";
 
-export const STEPS = ["Job details", "Photos & documents", "Your report", "Costs", "Review & finish"] as const;
+export const STEPS = ["Project details", "Photos & documents", "Your report", "Costs", "Review & finish"] as const;
 type StepNo = 1 | 2 | 3 | 4 | 5;
 
 export type HandoverStatus = "not_started" | "in_progress" | "completed" | "sent" | "changes";
@@ -360,7 +360,7 @@ function Wizard({ job, report, askedStep }: { job: Job; report: HandoverReport; 
             </BigButton>
           ) : (
             <BigButton className="flex-[2] sm:ml-auto sm:flex-none sm:px-10" onClick={() => void exit()}>
-              Back to the job
+              Back to the project
             </BigButton>
           )}
         </div>
@@ -414,7 +414,7 @@ function StepDetails({ job, content, edit }: { job: Job; content: ReportContent;
   const customer = data.customers.find((c) => c.id === job.customerId);
   return (
     <section>
-      <StepTitle title="Job details" sub="Filled in from the job. Change anything that should read differently on the report." />
+      <StepTitle title="Project details" sub="Filled in from the project. Change anything that should read differently on the report." />
       <div className="space-y-5">
         <label className="block">
           <span className="mb-1.5 block text-[15px] font-medium text-foreground">Report title</span>
@@ -474,7 +474,7 @@ function StepPhotos({ job, files, sel, content, editSel, edit }: { job: Job; fil
       {!photos.length ? (
         <div className="rounded-2xl bg-surface-2 px-5 py-8 text-center">
           <Camera className="mx-auto size-7 text-subtle" aria-hidden />
-          <p className="mt-2 text-[15.5px] text-muted-foreground">No photos on this job yet. Add some from your phone — finished-work photos make the report.</p>
+          <p className="mt-2 text-[15.5px] text-muted-foreground">No photos on this project yet. Add some from your phone — finished-work photos make the report.</p>
         </div>
       ) : null}
       <div className="space-y-7">
@@ -544,7 +544,7 @@ function StepPhotos({ job, files, sel, content, editSel, edit }: { job: Job; fil
             })}
           </ul>
         ) : (
-          <p className="rounded-2xl bg-surface-2 px-4 py-4 text-[15px] text-muted-foreground">No drawings or documents on this job. You can add them with Add photos (it takes PDFs too).</p>
+          <p className="rounded-2xl bg-surface-2 px-4 py-4 text-[15px] text-muted-foreground">No drawings or documents on this project. You can add them with Add photos (it takes PDFs too).</p>
         )}
       </div>
 
@@ -599,7 +599,7 @@ function StepReport({
 
   return (
     <section>
-      <StepTitle title="Your report" sub="Bob writes it from the job's updates, photos, agreed extras and documents. You check it and make it yours." />
+      <StepTitle title="Your report" sub="Bob writes it from the project's updates, photos, agreed extras and documents. You check it and make it yours." />
       {!hasText || report.aiStatus === "none" ? (
         <div className="mb-6 rounded-3xl bg-[#141416] p-6 text-white sm:p-7">
           <Sparkles className="size-7 text-[#F8A15C]" aria-hidden />
@@ -667,7 +667,7 @@ function StepReport({
                 </label>
               </li>
             ))}
-            {!updates.length ? <li className="text-[15px] text-muted-foreground">No site updates on this job — Bob will use the job description and photos.</li> : null}
+            {!updates.length ? <li className="text-[15px] text-muted-foreground">No site updates on this project — Bob will use the project description and photos.</li> : null}
           </ul>
         </Fold>
       </div>
@@ -770,7 +770,7 @@ function StepCosts({ job, sel, content, editSel, edit }: { job: Job; sel: Report
   const lines = manual ? manualCostLines(content.manualFigures) : costs.lines;
   return (
     <section>
-      <StepTitle title="Costs" sub="From the job's agreed price, approved extras and payments. Your own costs and margins never appear." />
+      <StepTitle title="Costs" sub="From the project's agreed price, approved extras and payments. Your own costs and margins never appear." />
       <label className="flex min-h-[72px] cursor-pointer items-center gap-4 rounded-2xl bg-card px-5 py-4 ring-1 ring-line">
         <span className="min-w-0 flex-1">
           <span className="block text-[16px] font-semibold text-heading">Include financial summary in customer report</span>

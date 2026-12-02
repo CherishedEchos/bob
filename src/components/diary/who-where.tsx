@@ -16,6 +16,7 @@ import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PersonAvatar, jobTone } from "@/components/common/people";
 import { dayNum, dow, firstName } from "./shared";
+import { bookingLabel } from "@/lib/schedule";
 
 const mapsUrl = (address: string) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
 
@@ -158,7 +159,7 @@ export function WhoWhere({
           <p className="mt-1 text-[15.5px] leading-relaxed text-foreground">{free.map((p) => p.name).join(", ")}</p>
           {manage && day >= today ? (
             <button type="button" onClick={() => onAdd(day, free.length === 1 ? free[0].id : undefined)} className="mt-2 inline-flex h-11 items-center gap-2 rounded-lg bg-card px-3.5 text-[15px] font-semibold text-accent-fg ring-1 ring-line-strong">
-              <CalendarPlus className="size-4" aria-hidden /> Schedule work
+              <CalendarPlus className="size-4" aria-hidden /> Allocate Resource
             </button>
           ) : null}
         </div>
@@ -178,7 +179,7 @@ function PlaceRow({ booking: b, day, job, withPeople, onOpen, onJob }: { booking
           <Clock className="size-4 text-subtle" aria-hidden /> {formatTimeRange(b.startTime, b.endTime)}
           {span.length > 1 ? <span className="font-medium text-subtle">· day {span.indexOf(day) + 1} of {span.length}</span> : null}
         </span>
-        <span className="mt-0.5 block text-[17.5px] font-bold leading-snug text-heading">{job?.title ?? "Job"}</span>
+        <span className="mt-0.5 block text-[17.5px] font-bold leading-snug text-heading">{bookingLabel(b, job)}</span>
         {job?.customerName ? <span className="block text-[15px] text-muted-foreground">{job.customerName}</span> : null}
         {withPeople.length ? <span className="mt-1 block text-[14.5px] text-foreground/80">With {withPeople.join(", ")}</span> : null}
       </button>
@@ -197,7 +198,7 @@ function PlaceRow({ booking: b, day, job, withPeople, onOpen, onJob }: { booking
           </span>
         )}
         <button type="button" onClick={onJob} className="flex min-h-12 shrink-0 items-center gap-1 border-l border-line px-4 text-[15px] font-semibold text-foreground active:bg-surface-2">
-          Job <ChevronRight className="size-4 text-subtle" aria-hidden />
+          Project <ChevronRight className="size-4 text-subtle" aria-hidden />
         </button>
       </div>
     </div>

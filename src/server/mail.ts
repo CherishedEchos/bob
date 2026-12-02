@@ -166,11 +166,11 @@ export function inviteEmail(a: { businessName: string; inviterName: string; pers
   const subject = `${a.inviterName} has invited you to ${a.businessName} on Bob`;
   const what =
     a.access === "staff"
-      ? `You'll have staff access to ${a.businessName} in Bob: the diary, jobs, enquiries, customers, tasks, materials, photos and documents, and Ask Bob.`
+      ? `You'll have staff access to ${a.businessName} in Bob: the diary, projects, enquiries, customers, tasks, materials, photos and documents, and Ask Bob.`
       : a.access === "owner"
         ? `You'll be an admin of ${a.businessName} in Bob, with full access to the business, including money, settings and the team.`
         : a.myWorkOnly
-          ? "You'll see the jobs you're booked on: dates, times, the site address, directions and what to know when you arrive. You can add progress photos and updates from your phone."
+          ? "You'll see the projects you're booked on: dates, times, the site address, directions and what to know when you arrive. You can add progress photos and updates from your phone."
           : `You'll be able to see and manage ${a.businessName}'s work in Bob.`;
   const how = a.existingAccount ? "You already have a Bob login with this email. Open the link and sign in with your usual password to accept." : "Open the link on your phone and choose a password. That's it.";
   const footnote = `The link works once, only for this email address, until ${until}. If you weren't expecting this, you can ignore it.`;

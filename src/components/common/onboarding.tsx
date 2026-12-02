@@ -41,7 +41,7 @@ export function useGettingStartedSteps(): StartStep[] {
   return [
     { id: "business", label: "Your business", done: !!(org.contact.phone || org.contact.email) && org.services.length > 0, run: () => (window.location.href = "/settings") },
     { id: "team", label: "Add your team", done: data.people.length > 0, run: () => ui.openForm({ form: "person" }) },
-    { id: "job", label: "Add a job", done: data.jobs.length > 0, run: () => ui.openForm({ form: "job" }) },
+    { id: "job", label: "Add a project", done: data.jobs.length > 0, run: () => ui.openForm({ form: "job" }) },
     { id: "diary", label: "Put it in the diary", done: data.bookings.some((b) => b.personIds.length > 0), run: () => ui.openForm({ form: "booking" }) },
     { id: "bob", label: "Talk to Bob", done: talked, run: () => (window.location.href = "/assistant?listen=1") },
   ];

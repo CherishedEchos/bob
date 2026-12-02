@@ -28,7 +28,7 @@ export const HANDOVER_REQUEST = /\b(create|make|do|generate|write|prepare|start|
 
 export function needsQuoting(ctx: Ctx): Answer {
   const waiting = listEnquiries(ctx).filter((e) => e.status === "quote_required");
-  if (!waiting.length) return { text: "Nothing is waiting for a quote right now.", chips: [{ kind: "link", label: "Open jobs", href: "/jobs?view=to_quote" }] };
+  if (!waiting.length) return { text: "Nothing is waiting for a quote right now.", chips: [{ kind: "link", label: "Open projects", href: "/jobs?view=to_quote" }] };
   const names = waiting.slice(0, 5).map((e) => `${e.customerName} — ${e.title.toLowerCase()} in ${e.location}`);
   return {
     text: `${plural(waiting.length, "enquiry", "enquiries")} still ${waiting.length === 1 ? "needs" : "need"} a quote: ${names.join("; ")}.${waiting.length > 5 ? ` And ${waiting.length - 5} more.` : ""}`,
@@ -73,7 +73,7 @@ export function handoverHelp(ctx: Ctx, lower: string): Answer {
   const words = lower.replace(/[^a-z\s]/g, " ").split(/\s+/).filter((w) => w.length > 3 && !["create", "make", "generate", "write", "prepare", "handover", "report", "recently", "completed", "finished", "the", "for"].includes(w));
   const match = done.filter((j) => words.some((w) => `${j.title} ${j.customerName} ${j.location} ${j.kind}`.toLowerCase().includes(w)));
   const target = match[0] ?? null;
-  const how = "Handover reports are built on the job's Handover tab: Bob drafts the summary from the updates and photos, and you choose the photos and check every word before anything is shared.";
+  const how = "Handover reports are built on the project's Handover tab: Bob drafts the summary from the updates and photos, and you choose the photos and check every word before anything is shared.";
   if (target) {
     return {
       text: `${how} Open ${target.customerName}'s ${target.title.toLowerCase()} to start.`,
@@ -83,8 +83,8 @@ export function handoverHelp(ctx: Ctx, lower: string): Answer {
   const names = done.slice(0, 3);
   return {
     text: words.length
-      ? `I can't see a finished job matching that. ${names.length ? `Finished or snagging: ${listNames(names.map((j) => `${j.customerName}'s ${j.title.toLowerCase()}`), 3)}.` : "No jobs are marked finished yet."} ${how}`
-      : `${how} ${names.length ? `Which job — ${listNames(names.map((j) => `${j.customerName}'s ${j.title.toLowerCase()}`), 3)}?` : "No jobs are marked finished yet."}`,
+      ? `I can't see a finished project matching that. ${names.length ? `Finished or snagging: ${listNames(names.map((j) => `${j.customerName}'s ${j.title.toLowerCase()}`), 3)}.` : "No projects are marked finished yet."} ${how}`
+      : `${how} ${names.length ? `Which project — ${listNames(names.map((j) => `${j.customerName}'s ${j.title.toLowerCase()}`), 3)}?` : "No projects are marked finished yet."}`,
     chips: names.map((j) => ({ kind: "link" as const, label: `${j.title} handover`, href: `/jobs/${j.id}?tab=handover` })),
   };
 }
@@ -120,7 +120,7 @@ export function whoIsAvailable(ctx: Ctx, lower: string): Answer {
   const off = people.filter((p) => p.status.startsWith("off") || p.status === "leave requested");
   const booked = people.filter((p) => p.status === "booked");
   const parts = [free.length ? `Free ${label}: ${listNames(free.map((p) => p.name), 6)}.` : `Nobody is completely free ${label}.`];
-  if (booked.length) parts.push(`Booked: ${booked.map((p) => `${p.name} (${p.booked_on[0]?.split(" — ")[1] ?? "a job"})`).join(", ")}.`);
+  if (booked.length) parts.push(`Booked: ${booked.map((p) => `${p.name} (${p.booked_on[0]?.split(" — ")[1] ?? "a project"})`).join(", ")}.`);
   if (off.length) parts.push(`Off: ${off.map((p) => `${p.name}${p.status === "leave requested" ? " (requested)" : ""}`).join(", ")}.`);
   return { text: parts.join(" "), chips: [{ kind: "link", label: "Open diary", href: "/week" }] };
 }
@@ -164,9 +164,9 @@ export function readyToInvoice(ctx: Ctx): Answer {
   if (!r.ok) return { text: r.error ?? "Couldn't look that up." };
   const d = r.data as Ready;
   if (d.error) return { text: d.error };
-  if (!d.jobs.length) return { text: "No finished jobs have money left to invoice." };
+  if (!d.jobs.length) return { text: "No finished projects have money left to invoice." };
   const lines = d.jobs.map((j) => `${poss(j.customer)} ${j.title.toLowerCase()} — ${gbp(j.remaining_to_invoice)} left to invoice${j.open_draft ? ` (draft ${j.open_draft} already started)` : ""}`);
-  return { text: `${plural(d.jobs.length, "job is", "jobs are")} ready to invoice: ${lines.join("; ")}.`, chips: d.jobs.slice(0, 3).map((j) => ({ kind: "send" as const, label: `Invoice ${j.customer.split(" ")[0]}`, text: `Draft the final invoice for ${poss(j.customer)} ${j.title.toLowerCase()}` })) };
+  return { text: `${plural(d.jobs.length, "project is", "projects are")} ready to invoice: ${lines.join("; ")}.`, chips: d.jobs.slice(0, 3).map((j) => ({ kind: "send" as const, label: `Invoice ${j.customer.split(" ")[0]}`, text: `Draft the final invoice for ${poss(j.customer)} ${j.title.toLowerCase()}` })) };
 }
 
 type Prio = { error?: string; name?: string; tasks: { title: string; overdue: boolean; due_today: boolean }[]; booked_today?: { job: string; time: string }[]; business_priorities?: { title: string; detail: string }[] };
@@ -200,5 +200,5 @@ export function jobOutstanding(ctx: Ctx, jobId: string): Answer {
   const next = p.upcoming_bookings[0];
   if (next) parts.push(`Next on site ${formatDayLong(next.date)}, ${next.time}${next.people.length ? ` with ${listNames(next.people, 3)}` : ", nobody assigned yet"}.`);
   if (p.money) parts.push(`Money: ${gbp(p.money.left_to_pay)} left to pay — ${gbp(p.money.unpaid_on_invoices)} on invoices already sent and ${gbp(p.money.remaining_to_invoice)} not yet invoiced.`);
-  return { text: parts.join(" "), chips: [{ kind: "open", label: "Open job", record: "job", id: jobId }] };
+  return { text: parts.join(" "), chips: [{ kind: "open", label: "Open project", record: "job", id: jobId }] };
 }

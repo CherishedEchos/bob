@@ -358,7 +358,7 @@ function JobFilesForWorker({ jobId, files, onUploaded }: { jobId: string; files:
           ))}
         </ul>
       ) : null}
-      {!docs.length && !photos.length ? <p className="mt-2 text-[15px] text-muted-foreground">No files shared on this job yet.</p> : null}
+      {!docs.length && !photos.length ? <p className="mt-2 text-[15px] text-muted-foreground">No files shared on this project yet.</p> : null}
       {picked ? (
         <UploadQueue
           worker
@@ -366,7 +366,7 @@ function JobFilesForWorker({ jobId, files, onUploaded }: { jobId: string; files:
           files={picked}
           onClose={() => setPicked(null)}
           onSaved={async (saved) => {
-            toast(`${saved.length} file${saved.length === 1 ? "" : "s"} added to the job`, "success");
+            toast(`${saved.length} file${saved.length === 1 ? "" : "s"} added to the project`, "success");
             await onUploaded();
           }}
         />
@@ -504,12 +504,12 @@ function Materials({ data }: { data: MyWork }) {
   return (
     <section aria-labelledby="mat-title" className="mt-6 px-4">
       <h2 id="mat-title" className="t-eyebrow mb-2 flex items-center gap-1.5">
-        <Package className="size-3.5" aria-hidden /> Materials for your jobs
+        <Package className="size-3.5" aria-hidden /> Materials for your projects
       </h2>
       <div className="flex flex-col gap-2">
         {[...byJob].map(([jobId, items]) => (
           <div key={jobId} className="panel overflow-hidden">
-            <p className="border-b border-line px-4 py-2 text-[15px] font-semibold">{titles.get(jobId) ?? "Job"}</p>
+            <p className="border-b border-line px-4 py-2 text-[15px] font-semibold">{titles.get(jobId) ?? "Project"}</p>
             <ul className="divide-y divide-line">
               {items.map((m) => (
                 <li key={m.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[15px]">

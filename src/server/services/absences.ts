@@ -89,7 +89,7 @@ export function bookingsAffectedBy(ctx: Ctx, a: Pick<Absence, "personId" | "star
   return scoped(ctx)
     .list<Booking>("bookings", { where: "date <= ? AND COALESCE(end_date, date) >= ?", params: [a.endDate, a.startDate] })
     .filter((b) => b.personIds.includes(a.personId) && absenceOverlapsBooking(a, b))
-    .map((b) => ({ bookingId: b.id, jobId: b.jobId, jobTitle: jobs.get(b.jobId)?.title ?? "a job", date: b.date }));
+    .map((b) => ({ bookingId: b.id, jobId: b.jobId, jobTitle: jobs.get(b.jobId)?.title ?? "a project", date: b.date }));
 }
 
 /** Approved absences that a draft booking would clash with (used by saveBooking). */

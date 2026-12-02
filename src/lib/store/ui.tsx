@@ -17,6 +17,8 @@ export type FormPrefill =
   | { form: "expense"; jobId?: string }
   | { form: "quote"; customerId?: string; enquiryId?: string; jobId?: string }
   | { form: "booking"; bookingId?: string; jobId?: string; date?: string; personIds?: string[]; focus?: "people" }
+  /** A diary entry: anything on the calendar, a free-text title, optional project. Same record and form as an allocation. */
+  | { form: "entry"; bookingId?: string; jobId?: string; date?: string; personIds?: string[]; startTime?: string }
   | { form: "person"; personId?: string }
   | { form: "material"; jobId?: string; materialId?: string }
   | { form: "bill"; jobId?: string }
@@ -74,7 +76,7 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
       // A job is a full page (/jobs/[id]) so it can be linked, refreshed and shared.
       openJob: (id, opts) => {
         setState((s) => ({ ...s, jobId: null, jobTab: opts?.tab ?? "overview", enquiryId: null, customerId: null, assistantOpen: false }));
-        router.push(`/jobs/${encodeURIComponent(id)}${opts?.tab && opts.tab !== "overview" ? `?tab=${opts.tab}` : ""}`);
+        router.push(`/projects/${encodeURIComponent(id)}${opts?.tab && opts.tab !== "overview" ? `?tab=${opts.tab}` : ""}`);
       },
       openCustomer: (id) => setState((s) => ({ ...s, customerId: id, jobId: null, enquiryId: null, assistantOpen: false })),
       openForm: (form) => setState((s) => ({ ...s, form })),

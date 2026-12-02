@@ -61,7 +61,7 @@ export function morningBriefing(ctx: Ctx, now = new Date()): Briefing {
 
   const jobs = [...s.startingToday, ...s.onSite.filter((j) => !s.startingToday.some((x) => x.id === j.id))];
   if (s.startingToday.length) parts.push(`Starting today: ${listNames(s.startingToday.map((j) => `${possessive(firstName(j.customerName))} ${j.title.toLowerCase()}`), 2)}.`);
-  else if (jobs.length) parts.push(`${plural(jobs.length, "job is", "jobs are")} on the go.`);
+  else if (jobs.length) parts.push(`${plural(jobs.length, "project is", "projects are")} on the go.`);
 
   let suggestion: Briefing["suggestion"];
   const first = replies[0];

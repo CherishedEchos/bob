@@ -184,11 +184,12 @@ function SettingsInner() {
           </ul>
           <dl className="mt-3 space-y-1 text-[14.5px] text-subtle">
             <div><dt className="inline font-medium text-foreground">Admin</dt> <dd className="inline">— everything, including money, settings and the team.</dd></div>
-            <div><dt className="inline font-medium text-foreground">Staff</dt> <dd className="inline">— diary, jobs, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings.</dd></div>
+            <div><dt className="inline font-medium text-foreground">Staff</dt> <dd className="inline">— diary, projects, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings.</dd></div>
           </dl>
           <p className="mt-3 text-[14.5px] text-subtle">Invite someone, or change their access, from Team.</p>
         </Section>
         <LeavePolicySection org={org} owner={owner} save={save} />
+        {can("data.delete") ? <RecentlyDeletedSection /> : null}
       </Group>
 
       <Group title="Bob preferences">
@@ -425,7 +426,7 @@ function FollowUpSection({ org, owner, save }: { org: OrgConfig; owner: boolean;
           <input type="checkbox" className="mt-1 size-5 accent-[var(--color-copper-500)]" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} disabled={!owner} />
           <span className="text-[15px]">
             <span className="block font-semibold">Ask customers for a Google review</span>
-            <span className="block text-muted-foreground">The same honest request to every customer, once per job. Bob never asks only happy customers and never says a review was left.</span>
+            <span className="block text-muted-foreground">The same honest request to every customer, once per project. Bob never asks only happy customers and never says a review was left.</span>
           </span>
         </label>
         <fieldset>
@@ -446,7 +447,7 @@ function FollowUpSection({ org, owner, save }: { org: OrgConfig; owner: boolean;
           <input type="checkbox" className="mt-1 size-5 accent-[var(--color-copper-500)]" checked={reminder} onChange={(e) => setReminder(e.target.checked)} disabled={!owner} />
           <span className="text-[15px]">
             <span className="block font-semibold">One reminder after seven days</span>
-            <span className="block text-muted-foreground">Only if a review was asked for. It can be cancelled on the job.</span>
+            <span className="block text-muted-foreground">Only if a review was asked for. It can be cancelled on the project.</span>
           </span>
         </label>
         <details className="rounded-xl ring-1 ring-line">
@@ -834,7 +835,7 @@ function PricesSection({ open }: { open: boolean }) {
             className="mt-1 size-4 accent-[var(--color-accent)]"
           />
           <span>
-            <span className="block text-[15.5px] font-semibold">Rough estimates in Jobs to price (pilot)</span>
+            <span className="block text-[15.5px] font-semibold">Rough estimates in Tenders (pilot)</span>
             <span className="block text-[14.5px] text-muted-foreground">Fitted furniture first. Uses only the prices below; anything without a price is left out and flagged. Never sent to a customer.</span>
           </span>
         </label>
@@ -873,6 +874,71 @@ function PricesSection({ open }: { open: boolean }) {
         </div>
       ) : null}
       {card?.updatedBy ? <p className="mt-2 text-[13.5px] text-subtle">Last changed by {card.updatedBy}{card.updatedAt ? `, ${timeAgo(card.updatedAt)}` : ""}.</p> : null}
+    </Section>
+  );
+}
+
+/** Admins: projects and tenders deleted by mistake, and archived projects — restore them here. */
+function RecentlyDeletedSection() {
+  const { data, actions } = useStore();
+  const rd = data.recentlyDeleted ?? { projects: [], archived: [], tenders: [] };
+  const total = rd.projects.length + rd.archived.length + rd.tenders.length;
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const restore = async (op: "restoreProject" | "unarchiveProject" | "restoreTender", id: string, title: string) => {
+    setBusy(id);
+    const r = await actions.run<{ restoredAllocations?: number; allocations?: number; leftOff?: number }>(op, { id });
+    setBusy(null);
+    if (!r.ok) return toast(r.errors._ ?? "Couldn't restore it", "error");
+    const v = r.value ?? {};
+    const back = v.restoredAllocations ?? v.allocations ?? 0;
+    toast(`Restored ${title}${back ? ` with ${back} allocation${back === 1 ? "" : "s"}` : ""}${v.leftOff ? ` — ${v.leftOff} left off because those people are now booked or off` : ""}`, "success");
+  };
+  const when = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const Row = ({ id, title, sub, op, label }: { id: string; title: string; sub: string; op: "restoreProject" | "unarchiveProject" | "restoreTender"; label: string }) => (
+    <li className="flex items-center justify-between gap-3 py-2.5">
+      <div className="min-w-0">
+        <div className="truncate text-[15px] font-medium">{title}</div>
+        <div className="truncate text-[14px] text-muted-foreground">{sub}</div>
+      </div>
+      <Button size="sm" variant="secondary" disabled={busy === id} onClick={() => void restore(op, id, title)}>
+        <RotateCcw /> {label}
+      </Button>
+    </li>
+  );
+  return (
+    <Section icon={RotateCcw} title="Recently deleted" subtitle={total ? `${total} to restore if needed` : "Nothing deleted or archived"}>
+      {!total ? <p className="text-[15px] text-muted-foreground">Projects and tenders you delete (and projects you archive) appear here, so they can be restored.</p> : null}
+      {rd.projects.length ? (
+        <>
+          <h3 className="mt-1 text-[13px] font-semibold uppercase tracking-[0.05em] text-subtle">Deleted projects</h3>
+          <ul className="divide-y divide-line">
+            {rd.projects.map((p) => (
+              <Row key={p.id} id={p.id} title={p.title} sub={`${p.customerName} · deleted ${when(p.deletedAt)}${p.deletedBy ? ` by ${p.deletedBy}` : ""}`} op="restoreProject" label="Restore" />
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {rd.tenders.length ? (
+        <>
+          <h3 className="mt-3 text-[13px] font-semibold uppercase tracking-[0.05em] text-subtle">Deleted tenders</h3>
+          <ul className="divide-y divide-line">
+            {rd.tenders.map((t) => (
+              <Row key={t.id} id={t.id} title={t.title} sub={`${t.customerName} · deleted ${when(t.deletedAt)}${t.deletedBy ? ` by ${t.deletedBy}` : ""}`} op="restoreTender" label="Restore" />
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {rd.archived.length ? (
+        <>
+          <h3 className="mt-3 text-[13px] font-semibold uppercase tracking-[0.05em] text-subtle">Archived projects</h3>
+          <ul className="divide-y divide-line">
+            {rd.archived.map((p) => (
+              <Row key={p.id} id={p.id} title={p.title} sub={`${p.customerName} · archived ${when(p.archivedAt)}${p.archivedBy ? ` by ${p.archivedBy}` : ""}`} op="unarchiveProject" label="Unarchive" />
+            ))}
+          </ul>
+        </>
+      ) : null}
+      <p className="mt-3 text-[13.5px] text-subtle">Restoring puts back any future allocations that don&apos;t clash with what&apos;s now in the diary.</p>
     </Section>
   );
 }

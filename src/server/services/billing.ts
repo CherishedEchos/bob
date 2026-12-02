@@ -81,7 +81,7 @@ const asBillingInvoice = (i: Invoice): BillingInvoice => ({
 export function jobBilling(ctx: Ctx, jobId: string): Result<JobBilling> {
   if (!can(ctx.role, "finance.read")) return fail("forbidden", "Your account doesn't have access to prices, invoices or payments.");
   const job = getJob(ctx, jobId);
-  if (!job) return fail("not_found", "Job not found");
+  if (!job) return fail("not_found", "Project not found");
   const customer = getCustomer(ctx, job.customerId);
   const db = scoped(ctx);
   const variations = db.list<Variation>("variations", { where: "job_id = ? AND status = 'approved'", params: [jobId] });
@@ -274,7 +274,7 @@ export function planDraft(ctx: Ctx, input: DraftInput): DraftPlan {
   if (input.basis === "deposit") amount = amount ?? bill.options.find((o) => o.basis === "deposit")?.amount;
   if (!input.invoiceId && input.basis === "final_balance" && bill.remainingToInvoice <= 0)
     return { ok: false, code: "nothing_left", message: bill.fullyInvoiced ? `Everything on ${job.title} has already been invoiced (${bill.invoices.map((i) => `${i.ref}, ${i.status}, ${gbp(i.total)}`).join("; ")}).` : `There's nothing left to invoice on ${job.title}.` };
-  if (input.basis === "deposit" && !amount) return { ok: false, code: "nothing_left", message: bill.depositInvoiced ? "The deposit has already been invoiced." : bill.depositRequired ? "The deposit has already been paid." : "This job has no deposit set." };
+  if (input.basis === "deposit" && !amount) return { ok: false, code: "nothing_left", message: bill.depositInvoiced ? "The deposit has already been invoiced." : bill.depositRequired ? "The deposit has already been paid." : "This project has no deposit set." };
 
   const missing: ("amount" | "vat" | "vat_rate" | "due")[] = [];
   if (!amount || amount <= 0) missing.push("amount");
@@ -290,14 +290,14 @@ export function planDraft(ctx: Ctx, input: DraftInput): DraftPlan {
   const description = input.description?.trim() || `${job.title}, ${job.siteAddress || job.location}${input.basis === "final_balance" ? " — final balance" : input.basis === "deposit" ? " — deposit" : ""}`;
   const draftInput = { customerId: job.customerId, jobId: job.id, description, amount: round2(amount!), amountsAre: amountsAre!, vatRate: input.vatRate, dueDate: dueDate! };
   const notes: string[] = [];
-  if (input.basis === "amount" && amount! > bill.remainingToInvoice + 0.01 && !input.invoiceId) notes.push(`That's more than the ${gbp(bill.remainingToInvoice)} left to invoice on this job.`);
+  if (input.basis === "amount" && amount! > bill.remainingToInvoice + 0.01 && !input.invoiceId) notes.push(`That's more than the ${gbp(bill.remainingToInvoice)} left to invoice on this project.`);
   if (bill.unpaidOnInvoices > 0) notes.push(`Separately, ${gbp(bill.unpaidOnInvoices)} is still unpaid on invoices already sent.`);
   if (!input.invoiceId) {
     const existing = scoped(ctx).list<Invoice>("invoices", { where: "job_id = ? AND status = 'draft'", params: [job.id], order: "created_at DESC" });
     const same = existing.find((i) => Math.abs(i.lines[0]?.unitAmount - draftInput.amount) < 0.01 && i.amountsAre === draftInput.amountsAre);
     if (!same && existing.length) {
       const d = asBillingInvoice(existing[0]);
-      return { ok: false, code: "draft_exists", draft: d, message: `There's already a draft ${d.ref} for ${gbp(d.total)} on this job.` };
+      return { ok: false, code: "draft_exists", draft: d, message: `There's already a draft ${d.ref} for ${gbp(d.total)} on this project.` };
     }
   }
   return { ok: true, job, draftInput, notes, usedDefaults: { vat: !input.amountsAre, terms: !input.dueDate && !input.dueInDays } };

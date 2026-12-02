@@ -76,7 +76,7 @@ export class AiUnavailable extends Error {}
 
 async function callTool(system: string, user: string, tool: typeof TOOL | typeof REWRITE_TOOL, meter?: Meter): Promise<unknown> {
   if (!claudeConfigured()) throw new AiUnavailable("AI drafting isn't switched on for this workspace yet.");
-  if (meter && spendStatus(meter.ctx).blocked) throw new AiUnavailable("This month's AI budget has been used, so Bob made the draft from the job's details instead.");
+  if (meter && spendStatus(meter.ctx).blocked) throw new AiUnavailable("This month's AI budget has been used, so Bob made the draft from the project's details instead.");
   const client = anthropicClient();
   const model = claudeModel();
   let res: { stop_reason?: string; model?: string; usage?: UsageMeters; content: { type: string; name?: string; input?: unknown }[] };
@@ -132,7 +132,7 @@ const REWRITE_TOOL = {
 
 export async function rewriteSection(facts: ReportFacts, section: { heading: string; body?: string; items?: string[] }, instruction?: string, ctx?: Ctx): Promise<{ body?: string; items?: string[] }> {
   const system = `You revise one section of a customer handover report for ${facts.business}. ${RULES}\nReturn "text" for a paragraph section or "items" for a bullet list section, matching the current form.`;
-  const user = `Facts (JSON):\n${JSON.stringify(facts)}\n\nSection "${section.heading}" currently reads:\n${section.items ? section.items.map((i) => `- ${i}`).join("\n") : section.body ?? ""}\n\n${instruction?.trim() ? `The business asks: ${instruction.trim().slice(0, 300)}` : "Make it clearer and more specific to this job, keeping the same facts."}`;
+  const user = `Facts (JSON):\n${JSON.stringify(facts)}\n\nSection "${section.heading}" currently reads:\n${section.items ? section.items.map((i) => `- ${i}`).join("\n") : section.body ?? ""}\n\n${instruction?.trim() ? `The business asks: ${instruction.trim().slice(0, 300)}` : "Make it clearer and more specific to this project, keeping the same facts."}`;
   const raw = (await callTool(system, user, REWRITE_TOOL, ctx ? { ctx, feature: "report_rewrite" } : undefined)) as { text?: unknown; items?: unknown };
   if (section.items) {
     const items = Array.isArray(raw.items) ? raw.items.filter((x): x is string => typeof x === "string").map(stripMoney).filter(Boolean).slice(0, 15) : [];

@@ -6,13 +6,67 @@ import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { addDays, rangeKeys, timeToMinutes, weekStart } from "@/lib/dates";
 import { bookingEndDate } from "@/lib/schedule";
 
+/** Legacy single view (before period × display); still read from old links and saved preferences. */
 export type DiaryView = "week" | "month" | "team";
-export const DIARY_VIEWS: { value: DiaryView; label: string }[] = [
+export const isDiaryView = (v: unknown): v is DiaryView => v === "week" || v === "month" || v === "team";
+
+/** Two independent controls: the calendar period, and what is shown in it. */
+export type DiaryPeriod = "week" | "month";
+export type DiaryDisplay = "projects" | "team" | "combined";
+export const DIARY_PERIODS: { value: DiaryPeriod; label: string }[] = [
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
-  { value: "team", label: "Team" },
 ];
-export const isDiaryView = (v: unknown): v is DiaryView => v === "week" || v === "month" || v === "team";
+export const DIARY_DISPLAYS: { value: DiaryDisplay; label: string }[] = [
+  { value: "projects", label: "Projects" },
+  { value: "team", label: "Team" },
+  { value: "combined", label: "Combined" },
+];
+export const isDiaryPeriod = (v: unknown): v is DiaryPeriod => v === "week" || v === "month";
+export const isDiaryDisplay = (v: unknown): v is DiaryDisplay => v === "projects" || v === "team" || v === "combined";
+/** An old link or saved choice ("week"/"month"/"team") mapped onto the two controls. */
+export function fromLegacyView(v: DiaryView): { period: DiaryPeriod; display?: DiaryDisplay } {
+  return v === "month" ? { period: "month" } : v === "team" ? { period: "week", display: "team" } : { period: "week" };
+}
+
+/** Every day of the month containing anyDay (the month timeline's columns). */
+export function monthDays(anyDay: string): string[] {
+  const first = `${anyDay.slice(0, 7)}-01`;
+  const next = new Date(`${first}T12:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return rangeKeys(first, addDays(next.toISOString().slice(0, 10), -1));
+}
+
+/**
+ * Planned project schedule, straight from each project's own dates (the single
+ * source of truth — nothing is copied into the diary, so nothing can duplicate).
+ * Only live projects with a start date; completed, lost and not-yet-won records
+ * never appear. A planned duration never reserves anyone's time: allocations
+ * (bookings) are separate.
+ */
+export interface PlannedProject {
+  job: Job;
+  start: string;
+  end: string;
+  /** Original planned finish when the project has been extended (the extension runs from the day after). */
+  originalEnd?: string;
+}
+const NOT_LIVE = new Set(["quoted", "completed", "lost"]);
+export function plannedProjects(jobs: Iterable<Job>, from: string, to: string): PlannedProject[] {
+  const out: PlannedProject[] = [];
+  for (const j of jobs) {
+    if (NOT_LIVE.has(j.status) || !j.startDate) continue;
+    const end = j.endDate && j.endDate >= j.startDate ? j.endDate : j.startDate;
+    if (end < from || j.startDate > to) continue;
+    out.push({ job: j, start: j.startDate, end, originalEnd: j.plannedEndDate && j.plannedEndDate < end ? j.plannedEndDate : undefined });
+  }
+  return out.sort((a, b) => a.start.localeCompare(b.start) || a.job.title.localeCompare(b.job.title));
+}
+/** Live projects with no planned dates yet (they can't be drawn on the calendar). */
+export const undatedLiveProjects = (jobs: Iterable<Job>) => [...jobs].filter((j) => !NOT_LIVE.has(j.status) && !j.startDate);
+/** Is anyone allocated to this project on any day in [from, to]? */
+export const allocatedIn = (jobId: string, bookings: Booking[], from: string, to: string) =>
+  bookings.some((b) => b.jobId === jobId && !b.title && b.personIds.length > 0 && b.date <= to && bookingEndDate(b) >= from);
 
 /** Leave that actually takes someone out (not declined or cancelled). */
 export const liveAbsence = (a: Pick<Absence, "status">) => a.status !== "declined" && a.status !== "cancelled";
@@ -164,11 +218,12 @@ export interface DiarySummary {
 /** "5 active sites · 6 people scheduled · 1 person off" for the visible range. */
 export function diarySummary(bookings: Booking[], absences: Absence[], jobs: Map<string, Job>, from: string, to: string): DiarySummary {
   const inRange = bookings.filter((b) => b.date <= to && bookingEndDate(b) >= from);
-  const sites = new Set(inRange.map((b) => jobs.get(b.jobId)?.siteAddress || jobs.get(b.jobId)?.location || b.jobId));
+  // Sites count project allocations only; "needs someone" is an allocation with nobody on it (an entry with nobody is company-wide).
+  const sites = new Set(inRange.filter((b) => !b.title && b.jobId).map((b) => jobs.get(b.jobId)?.siteAddress || jobs.get(b.jobId)?.location || b.jobId));
   const scheduled = new Set(inRange.flatMap((b) => b.personIds));
   const off = new Set(absences.filter((a) => liveAbsence(a) && a.startDate <= to && a.endDate >= from).map((a) => a.personId));
   const conflicts = new Set(findConflicts(bookings, absences, from, to).map((c) => `${c.personId}|${c.day}`));
-  return { sites: sites.size, scheduled: scheduled.size, off: off.size, unassigned: inRange.filter((b) => !b.personIds.length).length, conflicts: conflicts.size };
+  return { sites: sites.size, scheduled: scheduled.size, off: off.size, unassigned: inRange.filter((b) => !b.personIds.length && !b.title).length, conflicts: conflicts.size };
 }
 
 export function summaryParts(s: DiarySummary): string[] {

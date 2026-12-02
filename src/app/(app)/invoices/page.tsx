@@ -146,7 +146,7 @@ function InvoicesInner() {
           </section>
         </div>
       ) : view === "deposits" ? (
-        deposits.length ? <DepositsList deposits={deposits} /> : <EmptyState icon={PoundSterling} title="No deposits due" body="Deposits you ask for on a job appear here until they're paid." />
+        deposits.length ? <DepositsList deposits={deposits} /> : <EmptyState icon={PoundSterling} title="No deposits due" body="Deposits you ask for on a project appear here until they're paid." />
       ) : (
       <>
       {org.dataMode === "sample" ? (
@@ -174,7 +174,7 @@ function InvoicesInner() {
           <div className="panel overflow-hidden">
             <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.6fr)_140px_120px_130px_24px] gap-4 border-b border-line bg-[#faf9f6] px-5 py-2 text-[13px] font-medium text-subtle lg:grid">
               <span>Customer</span>
-              <span>Job</span>
+              <span>Project</span>
               <span>Status</span>
               <span>Due</span>
               <span className="text-right">Amount</span>
@@ -187,7 +187,7 @@ function InvoicesInner() {
             </ul>
           </div>
         ) : (
-          <EmptyState icon={ReceiptText} title="Nothing here" body={filter === "draft" ? "Tap Create invoice draft, or ask Bob to “invoice Sophie £7,500 for the Copthorne job”." : "Nothing in this list."} />
+          <EmptyState icon={ReceiptText} title="Nothing here" body={filter === "draft" ? "Tap Create invoice draft, or ask Bob to “invoice Sophie £7,500 for the Copthorne project”." : "Nothing in this list."} />
         )}
       </div>
 
@@ -444,7 +444,7 @@ function InvoiceRow({ invoice: i, expanded, onToggle }: { invoice: Invoice; expa
             <dl className="mt-2 space-y-1 text-[15px] text-muted-foreground sm:mt-0">
               {job ? (
                 <div>
-                  Job:{" "}
+                  Project:{" "}
                   <button className="text-foreground/90 underline-offset-2 hover:underline" onClick={() => ui.openJob(job.id)}>
                     {job.title}, {job.location}
                   </button>

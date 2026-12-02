@@ -176,6 +176,9 @@ export interface Enquiry {
   estimate?: RoughEstimate;
   /** When it was added to Jobs to price. */
   pricingAt?: string;
+  /** Soft-deleted tender/enquiry (restorable by an Admin). */
+  deletedAt?: string;
+  deletedBy?: string;
 }
 
 export interface Measurement {
@@ -248,6 +251,16 @@ export interface Job {
   siteAddress?: string;
   /** Optional what3words address for the site, e.g. "filled.count.soap". */
   what3words?: string;
+  /** Original planned start/finish, recorded when the project is first extended (absent = never extended). */
+  plannedStartDate?: string;
+  plannedEndDate?: string;
+  /** Actual completion date (YYYY-MM-DD), kept separate from the planned finish so overruns can be measured. */
+  completedOn?: string;
+  /** Soft-deleted (hidden everywhere; restorable by an Admin) or archived (kept for its money records, off live lists). */
+  deletedAt?: string;
+  deletedBy?: string;
+  archivedAt?: string;
+  archivedBy?: string;
   /** Instructions shared with the people booked on this job (notes stay internal). */
   sharedNotes?: string;
   /** Site access: side gate, where to park, which entrance. Shown to people booked; never in calendar feeds. */
@@ -404,9 +417,20 @@ export interface PersonAccess {
  * times are workspace-local wall-clock "HH:MM" (so DST never shifts a booking).
  * No times = all day. endDate makes it multi-day (same hours each day).
  */
+/**
+ * A Diary item. Two kinds, one record:
+ *  - Resource allocation: people on a LIVE project (no title; jobId required).
+ *  - Diary entry: anything else people are doing — a free-text title, with an
+ *    optional linked project (any project; empty jobId = standalone). Nobody on
+ *    it = a company-wide entry that blocks no one.
+ * People on either are busy then, so both count in clash checks.
+ */
 export interface Booking {
   id: ID;
+  /** The project ("" for a standalone diary entry). */
   jobId: ID;
+  /** Set = a diary entry ("Site safety walk", "Van MOT"); unset = a project allocation. */
+  title?: string;
   date: string; // YYYY-MM-DD
   endDate?: string; // YYYY-MM-DD, inclusive
   startTime?: string; // HH:MM
@@ -796,6 +820,13 @@ export interface Snapshot {
   absences: Absence[];
   updates: JobUpdate[];
   variations: Variation[];
+  projectExtensions: ProjectExtension[];
+  /** Admins only (empty otherwise): deleted projects/tenders and archived projects, for Settings → Recently deleted. */
+  recentlyDeleted?: {
+    projects: { id: string; title: string; customerName: string; deletedAt: string; deletedBy?: string }[];
+    archived: { id: string; title: string; customerName: string; archivedAt: string; archivedBy?: string }[];
+    tenders: { id: string; title: string; customerName: string; deletedAt: string; deletedBy?: string }[];
+  };
   reports: HandoverReport[];
   reportVersions: ReportVersion[];
   followUps: CustomerFollowUp[];
@@ -849,4 +880,22 @@ export interface CustomerFollowUp {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Why a project was extended (fixed list, for reporting). */
+export type ExtensionReason = "customer_requirements" | "scope_change" | "material_delays" | "labour_availability" | "weather" | "subcontractor_delays" | "site_issues" | "other";
+
+/** One "Extend project": the finish date moved later, with why and who. Never fabricated for older projects. */
+export interface ProjectExtension {
+  id: ID;
+  jobId: ID;
+  previousEnd: string;
+  newEnd: string;
+  /** Calendar days added. */
+  days: number;
+  reason: ExtensionReason;
+  notes?: string;
+  createdBy: string;
+  createdByUserId?: string;
+  createdAt: string;
 }

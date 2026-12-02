@@ -166,7 +166,7 @@ describe("Other voice commands from the brief", () => {
     const ctx = ctxFor(N93_OWNER);
     const c = new Chat(ctx);
     await c.say("Bob, add £450 of materials to the Copthorne job.");
-    expect(c.text).toMatch(/more than one Copthorne job/);
+    expect(c.text).toMatch(/more than one Copthorne project/);
     await c.say("the Kitchen refit one");
     expect(c.action?.tool).toBe("add_job_expense");
     expect(c.action?.lines[0].value).toContain("Sophie Lambert");
@@ -186,7 +186,7 @@ describe("Other voice commands from the brief", () => {
     const ctx = ctxFor(N93_OWNER);
     const c = await new Chat(ctx).say("Bob, what's happening with that kitchen job in Copthorne?");
     // Two Copthorne kitchens (Lambert and Mackay) → asks which, then answers.
-    expect(c.text).toMatch(/Which job\?.*Sophie Lambert.*Sophie Mackay/);
+    expect(c.text).toMatch(/Which project\?.*Sophie Lambert.*Sophie Mackay/);
     await c.say("Lambert's");
     expect(c.text).toMatch(/^Sophie Lambert's kitchen refit in Copthorne is in progress/);
   });
