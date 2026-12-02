@@ -166,6 +166,20 @@ export function jobFinance(job: Job, payments: Payment[], expenses: Expense[] = 
 
 export const isActiveJob = (j: Job) => j.status !== "completed" && j.status !== "lost";
 
+/**
+ * People can only be allocated (booked) to a LIVE project: won and not finished.
+ * Not while it's still being quoted, and not once it's lost or completed.
+ * Enforced on the server (team.saveBooking); the screens and Ask Bob follow it.
+ */
+export const canAllocateTo = (j: Pick<Job, "status">) => j.status !== "quoted" && j.status !== "lost" && j.status !== "completed";
+/** Why a project can't take allocations, in plain words (undefined when it can). */
+export function allocationBlockedReason(j: Pick<Job, "status" | "title">): string | undefined {
+  if (j.status === "quoted") return `${j.title} is still being quoted. People can be allocated once it's won and live.`;
+  if (j.status === "lost") return `${j.title} didn't go ahead, so people can't be allocated to it.`;
+  if (j.status === "completed") return `${j.title} is completed. Reopen it to allocate people.`;
+  return undefined;
+}
+
 export function jobsAwaitingDeposit(data: Pick<Snapshot, "jobs" | "payments">) {
   return data.jobs
     .filter((j) => isActiveJob(j) && j.status !== "quoted")

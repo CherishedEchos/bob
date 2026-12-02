@@ -16,6 +16,7 @@ import type { Absence, Bill, Booking, Job, JobFile, JobUpdate, Material, Person,
 import { bookingInputSchema, billInputSchema, billPaymentSchema, materialInputSchema, personInputSchema } from "@/lib/validation";
 import { addDays, formatDayShort, formatTimeRange, rangeKeys } from "@/lib/dates";
 import { can } from "@/lib/auth/permissions";
+import { allocationBlockedReason } from "@/lib/derive";
 import { todayKey, uid, gbp } from "@/lib/utils";
 import { getDb, scoped, tx } from "@/server/db";
 import { denied, fail, ok, type Ctx, type Result } from "@/server/context";
@@ -478,6 +479,9 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
   const v = parsed.data;
   const job = getJob(ctx, v.jobId);
   if (!job) return fail("not_found", "Job not found", { jobId: "Pick a job" });
+  // Only live projects take allocations — never one still being quoted (or lost/completed).
+  const blocked = allocationBlockedReason(job);
+  if (blocked) return fail("invalid", blocked, { jobId: "Choose a live project" });
   const existing = v.id ? scoped(ctx).get<Booking>("bookings", v.id) : undefined;
   if (v.id && !existing) return fail("not_found", "That booking no longer exists — it may have been deleted.");
   const personIds = [...new Set(v.personIds)];
