@@ -9,7 +9,7 @@ import { AlertTriangle, Check, Clock, Navigation, Trash2, Users } from "lucide-r
 import { formatTimeRange, formatDayShort } from "@/lib/dates";
 import { useStore } from "@/lib/store/store";
 import { useUI, type FormPrefill } from "@/lib/store/ui";
-import { isActiveJob } from "@/lib/derive";
+import { canAllocateTo, isActiveJob } from "@/lib/derive";
 import type { FieldErrors } from "@/lib/validation";
 import type { MaterialStatus } from "@/lib/types";
 import { todayKey } from "@/lib/utils";
@@ -58,7 +58,8 @@ export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form:
   const { data, actions } = useStore();
   const ui = useUI();
   const existing = prefill.bookingId ? data.bookings.find((b) => b.id === prefill.bookingId) : undefined;
-  const jobs = data.jobs.filter((j) => isActiveJob(j) || j.id === existing?.jobId || j.id === prefill.jobId);
+  // Only live projects can take allocations (the server enforces this too).
+  const jobs = data.jobs.filter((j) => canAllocateTo(j) || j.id === existing?.jobId);
   const people = data.people.filter((p) => !p.archivedAt || existing?.personIds.includes(p.id));
   // Dragged to a new day: start from that day and keep the same length.
   const shift = existing && prefill.date ? daysBetween(existing.date, prefill.date) : 0;
