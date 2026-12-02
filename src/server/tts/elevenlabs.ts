@@ -1,4 +1,5 @@
 import "server-only";
+import { speakableText } from "@/lib/voice/speakable";
 import { createHash } from "node:crypto";
 
 /**
@@ -61,7 +62,8 @@ const cache = new Map<string, { audio: ArrayBuffer; contentType: string }>();
 export async function synthesize(text: string, opts: { env?: Record<string, string | undefined>; fetchImpl?: typeof fetch } = {}): Promise<TtsResult> {
   const config = ttsConfig(opts.env);
   if (!config) return { ok: false, status: 503, error: "not_configured" };
-  const clean = text.replace(/\s+/g, " ").trim();
+  // Money spelt out in pounds, so the voice never says "dollars".
+  const clean = speakableText(text).replace(/\s+/g, " ").trim();
   if (!clean) return { ok: false, status: 400, error: "No text to speak" };
   if (clean.length > MAX_TTS_CHARS) return { ok: false, status: 413, error: "Text too long to speak" };
 
