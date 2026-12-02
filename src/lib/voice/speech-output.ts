@@ -17,6 +17,7 @@
  */
 import * as React from "react";
 import type { BobMessage } from "@/lib/bob/types";
+import { speakableText } from "./speakable";
 
 export type VoiceEngine = "elevenlabs" | "browser";
 
@@ -104,7 +105,7 @@ function playBrowser(id: string, text: string, my: number) {
   }
   const synth = window.speechSynthesis;
   synth.cancel();
-  const u = new SpeechSynthesisUtterance(text);
+  const u = new SpeechSynthesisUtterance(speakableText(text));
   u.lang = "en-GB";
   const voice = pickVoice();
   if (voice) u.voice = voice;
