@@ -162,7 +162,7 @@ export function JobCrew({ job: j }: { job: Job }) {
   const crew = ids.map((id) => data.people.find((p) => p.id === id)).filter(Boolean) as typeof data.people;
   return (
     <section className="border-t border-line px-5 py-5 sm:px-6">
-      <h3 className="mb-2 text-[15px] font-semibold tracking-[-0.01em] text-heading">Crew</h3>
+      <h3 className="mb-2 text-[15px] font-semibold tracking-[-0.01em] text-heading">Team</h3>
       {crew.length ? (
         <ul className="divide-y divide-line">
           {crew.map((p) => {
