@@ -4,11 +4,19 @@
  * currency amount as dollars. So amounts are spelt out in pounds before any
  * voice — Bob's voice or the device's own — speaks them. The text on screen
  * is unchanged.
+ *
+ * Bob only ever works in pounds, so a stray "$", "USD" or "dollars" (which
+ * could only come from an AI slip) is also spoken as pounds — Bob never says
+ * "dollars".
  */
-const MONEY = /£\s?(\d[\d,]*)(?:\.(\d{1,2}))?(?:\s?([km])(?![a-z]))?/gi;
+const MONEY = /(?:£|\$|US\$|GBP\s?|USD\s?)\s?(\d[\d,]*)(?:\.(\d{1,2}))?(?:\s?([km])(?![a-z]))?/gi;
 
 export function speakableText(text: string): string {
-  return text.replace(MONEY, (_m, whole: string, pence: string | undefined, scale: string | undefined) => {
+  return text
+    .replace(/\b(\d[\d,.]*)\s?(?:USD|GBP)\b/gi, "£$1")
+    .replace(/\bdollars\b/gi, "pounds")
+    .replace(/\bdollar\b/gi, "pound")
+    .replace(MONEY, (_m, whole: string, pence: string | undefined, scale: string | undefined) => {
     const n = whole.replace(/,/g, "");
     if (scale) {
       const amount = pence ? `${whole}.${pence}` : whole;

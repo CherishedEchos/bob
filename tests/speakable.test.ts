@@ -15,6 +15,12 @@ describe("speakableText", () => {
     ["£1.5m turnover", "1.5 million pounds turnover"],
     ["Invoice £1,250 and deposit £300 paid", "Invoice 1,250 pounds and deposit 300 pounds paid"],
     ["£450 more for the shelving", "450 pounds more for the shelving"],
+    // Bob only works in pounds: a stray dollar from an AI slip is still spoken as pounds.
+    ["That's $1,250 owed", "That's 1,250 pounds owed"],
+    ["US$300 deposit", "300 pounds deposit"],
+    ["About 500 USD", "About 500 pounds"],
+    ["GBP 75 paid", "75 pounds paid"],
+    ["Twenty dollars and one dollar", "Twenty pounds and one pound"],
     ["No money here, 3 jobs on Monday", "No money here, 3 jobs on Monday"],
   ])("%s", (input, spoken) => {
     expect(speakableText(input)).toBe(spoken);
