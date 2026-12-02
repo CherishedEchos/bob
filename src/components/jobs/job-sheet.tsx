@@ -9,6 +9,7 @@ import { HANDOVER_STATUS_LABEL, downloadFile, handoverStatus, isFinished, longDa
 import { fileUrl } from "@/lib/files/upload";
 import { FollowUpTrail, SendToCustomer } from "@/components/reports/send-to-customer";
 import { ExtrasPanel } from "@/components/jobs/variations";
+import { DeleteProjectDialog } from "@/components/common/delete-record";
 
 import * as React from "react";
 import { PackageCheck } from "lucide-react";
@@ -84,6 +85,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     return !v || ((v === "financials" || v === "extras") && !money) || (v === "handover" && !manager) ? "overview" : v;
   };
   const [tab, setTabState] = React.useState<JobTab>(allowed(initialTab));
+  const [deleting, setDeleting] = React.useState(false);
   // Re-check once permissions are known, so a link straight to ?tab=extras (or financials/handover) opens it.
   React.useEffect(() => setTabState(allowed(initialTab)), [initialTab, id, money, manager]); // eslint-disable-line react-hooks/exhaustive-deps
   // Arriving on a particular section (e.g. back from the handover): bring it into view.
@@ -142,6 +144,8 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     ...(can("expenses.write") ? [{ label: "Add a cost", icon: Hammer, onSelect: () => ui.openForm({ form: "expense", jobId: j.id }) }] : []),
     { label: "Customer details", icon: UserRound, onSelect: () => ui.openCustomer(j.customerId) },
     ...(j.enquiryId ? [{ label: "Original enquiry", icon: Inbox, onSelect: () => ui.openEnquiry(j.enquiryId!) }] : []),
+    // Admins only (the server checks too): last, after a divider, in red.
+    ...(can("data.delete") ? [{ label: "Delete project", icon: Trash2, destructive: true, onSelect: () => setDeleting(true) }] : []),
   ];
 
   const hStatus = handoverStatus(data.reports.find((r) => r.jobId === j.id), data.reportVersions.filter((v) => v.jobId === j.id));
@@ -192,7 +196,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
       </Link>
 
       {/* The job at a glance: what, who, where, status, when — and how to update it. */}
-      <header className="overflow-hidden rounded-2xl bg-card ring-1 ring-line">
+      <header className="rounded-2xl bg-card ring-1 ring-line">
         <div className="flex flex-col gap-4 p-4 sm:p-6 xl:flex-row xl:items-start">
           <div className="flex min-w-0 flex-1 gap-4">
             <JobCover job={j} file={covers.get(j.id)} className="hidden h-[92px] w-[124px] shrink-0 rounded-lg ring-1 ring-line sm:block" small />
@@ -243,11 +247,12 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
           </div>
         </div>
         {quick.length ? (
-          <div className="grid grid-cols-2 gap-2 border-t border-line bg-[#fbf8f4] px-4 py-3 sm:flex sm:flex-wrap sm:px-6" aria-label="Quick actions">
+          <div className="grid grid-cols-2 gap-2 rounded-b-2xl border-t border-line bg-[#fbf8f4] px-4 py-3 sm:flex sm:flex-wrap sm:px-6" aria-label="Quick actions">
             {quick}
           </div>
         ) : null}
       </header>
+      {deleting ? <DeleteProjectDialog jobId={j.id} title={j.title} onClose={() => setDeleting(false)} /> : null}
 
       {/* Sections: one at a time, each with a clear name. Phones get a grid of big buttons, not a sideways strip. */}
       <nav aria-label="Project sections" className="mt-4 grid grid-cols-2 gap-2 sm:hidden">

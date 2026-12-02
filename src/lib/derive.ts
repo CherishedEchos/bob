@@ -164,7 +164,7 @@ export function jobFinance(job: Job, payments: Payment[], expenses: Expense[] = 
   };
 }
 
-export const isActiveJob = (j: Job) => j.status !== "completed" && j.status !== "lost";
+export const isActiveJob = (j: Job) => j.status !== "completed" && j.status !== "lost" && !j.archivedAt;
 
 /**
  * People can only be allocated (booked) to a LIVE project: won and not finished.

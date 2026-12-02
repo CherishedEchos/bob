@@ -18,6 +18,7 @@ import * as Pr from "@/server/services/pricing";
 import * as Est from "@/server/services/estimates";
 import * as W from "@/server/services/welcome";
 import * as Ext from "@/server/services/extensions";
+import * as Del from "@/server/services/deletion";
 
 export const runtime = "nodejs";
 
@@ -32,6 +33,13 @@ const OPS: Record<string, (ctx: Ctx, a: Record<string, any>) => Result<unknown> 
   completeWelcome: (c) => W.completeWelcome(c),
   createEnquiry: (c, a) => R.createEnquiry(c, a.input),
   extendProject: (c, a) => Ext.extendProject(c, s(a.jobId), a.input),
+  projectDeletionImpact: (c, a) => Del.projectDeletionImpact(c, s(a.id)),
+  deleteProject: (c, a) => Del.deleteProject(c, s(a.id)),
+  archiveProject: (c, a) => Del.archiveProject(c, s(a.id), true),
+  unarchiveProject: (c, a) => Del.archiveProject(c, s(a.id), false),
+  restoreProject: (c, a) => Del.restoreProject(c, s(a.id)),
+  deleteTender: (c, a) => Del.deleteTender(c, s(a.id)),
+  restoreTender: (c, a) => Del.restoreTender(c, s(a.id)),
   // Jobs to price
   addToPricing: (c, a) => Pr.addToPricing(c, s(a.id)),
   createPricing: (c, a) => Pr.createPricing(c, a.input),
