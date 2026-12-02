@@ -420,7 +420,8 @@ export function acceptInvite(token: string, input: { password?: unknown; name?: 
 
 export function listBookings(ctx: Ctx): Booking[] {
   if (!can(ctx.role, "schedule.read")) return [];
-  return scoped(ctx).list<Booking>("bookings", { order: "date, start_time" });
+  // Allocations on a deleted or archived project stay stored (history) but leave the diary with it.
+  return scoped(ctx).list<Booking>("bookings", { where: "job_id NOT IN (SELECT id FROM jobs WHERE org_id = bookings.org_id AND (deleted_at IS NOT NULL OR archived_at IS NOT NULL))", order: "date, start_time" });
 }
 
 const bookingEnd = (b: Pick<Booking, "date" | "endDate">) => b.endDate ?? b.date;

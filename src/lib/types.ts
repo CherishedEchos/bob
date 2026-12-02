@@ -176,6 +176,9 @@ export interface Enquiry {
   estimate?: RoughEstimate;
   /** When it was added to Jobs to price. */
   pricingAt?: string;
+  /** Soft-deleted tender/enquiry (restorable by an Admin). */
+  deletedAt?: string;
+  deletedBy?: string;
 }
 
 export interface Measurement {
@@ -248,6 +251,11 @@ export interface Job {
   siteAddress?: string;
   /** Optional what3words address for the site, e.g. "filled.count.soap". */
   what3words?: string;
+  /** Soft-deleted (hidden everywhere; restorable by an Admin) or archived (kept for its money records, off live lists). */
+  deletedAt?: string;
+  deletedBy?: string;
+  archivedAt?: string;
+  archivedBy?: string;
   /** Instructions shared with the people booked on this job (notes stay internal). */
   sharedNotes?: string;
   /** Site access: side gate, where to park, which entrance. Shown to people booked; never in calendar feeds. */
@@ -796,6 +804,12 @@ export interface Snapshot {
   absences: Absence[];
   updates: JobUpdate[];
   variations: Variation[];
+  /** Admins only (empty otherwise): deleted projects/tenders and archived projects, for Settings → Recently deleted. */
+  recentlyDeleted?: {
+    projects: { id: string; title: string; customerName: string; deletedAt: string; deletedBy?: string }[];
+    archived: { id: string; title: string; customerName: string; archivedAt: string; archivedBy?: string }[];
+    tenders: { id: string; title: string; customerName: string; deletedAt: string; deletedBy?: string }[];
+  };
   reports: HandoverReport[];
   reportVersions: ReportVersion[];
   followUps: CustomerFollowUp[];

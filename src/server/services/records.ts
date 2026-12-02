@@ -118,11 +118,12 @@ export function addCustomerNote(ctx: Ctx, id: string, text: string): Result<Note
 /* ------------------------------- Enquiries ------------------------------- */
 
 export function listEnquiries(ctx: Ctx): Enquiry[] {
-  return scoped(ctx).list<Enquiry>("enquiries", { order: "received_at DESC" });
+  return scoped(ctx).list<Enquiry>("enquiries", { where: "deleted_at IS NULL", order: "received_at DESC" });
 }
 
 export function getEnquiry(ctx: Ctx, id: string) {
-  return scoped(ctx).get<Enquiry>("enquiries", id);
+  const e = scoped(ctx).get<Enquiry>("enquiries", id);
+  return e && !e.deletedAt ? e : undefined;
 }
 
 export function createEnquiry(ctx: Ctx, input: unknown, extra: Partial<Enquiry> = {}): Result<Enquiry> {
@@ -257,7 +258,7 @@ export function markEnquiryReplied(ctx: Ctx, id: string): Result<Enquiry> {
 export function listJobs(ctx: Ctx): Job[] {
   const customers = new Map(listCustomers(ctx).map((c) => [c.id, c]));
   return scoped(ctx)
-    .list<Job>("jobs", { order: "created_at DESC" })
+    .list<Job>("jobs", { where: "deleted_at IS NULL", order: "created_at DESC" })
     .map((j) => {
       const c = customers.get(j.customerId);
       return { ...j, customerName: c?.name ?? "Unknown customer", customerPhone: c?.phone, customerEmail: c?.email };
@@ -266,7 +267,7 @@ export function listJobs(ctx: Ctx): Job[] {
 
 export function getJob(ctx: Ctx, id: string): Job | undefined {
   const j = scoped(ctx).get<Job>("jobs", id);
-  if (!j) return undefined;
+  if (!j || j.deletedAt) return undefined;
   const c = getCustomer(ctx, j.customerId);
   return { ...j, customerName: c?.name ?? "Unknown customer", customerPhone: c?.phone, customerEmail: c?.email };
 }

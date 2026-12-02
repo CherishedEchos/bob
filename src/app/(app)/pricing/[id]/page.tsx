@@ -14,7 +14,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Calculator, Camera, CheckCircle2, FileText, Lock, MapPin, Mic, Navigation, NotebookPen, Phone, Ruler, Square, Upload, X, XCircle } from "lucide-react";
+import { ArrowLeft, Calculator, Camera, CheckCircle2, FileText, Lock, MapPin, Mic, Navigation, NotebookPen, Phone, Ruler, Square, Upload, Trash2, X, XCircle } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import type { Enquiry, Job, JobFile, Measurement, Quote } from "@/lib/types";
@@ -28,6 +28,7 @@ import { toast } from "@/components/ui/toaster";
 import { FileViewer, Thumb } from "@/components/files/files-panel";
 import { UploadQueue } from "@/components/files/upload-queue";
 import { pricingStageOf, STAGE_LABEL } from "@/components/pricing/stage";
+import { DeleteTenderDialog } from "@/components/common/delete-record";
 
 type Panel = "note" | "measurement" | null;
 
@@ -565,6 +566,7 @@ function PricePanel({ e, job }: { e: Enquiry; job?: Job }) {
         />
       ) : null}
       <p className="text-[13px] text-subtle">Nothing here sends anything to the customer.</p>
+      {can("data.delete") && !job ? <DeleteTenderButton enquiryId={e.id} title={e.title} /> : null}
     </section>
   );
 }
@@ -696,5 +698,19 @@ function Decision({ onAccept, onDecline }: { onAccept: () => Promise<void>; onDe
         </div>
       )}
     </div>
+  );
+}
+
+/** Admins: remove an accidental or duplicate tender (soft delete, restorable from Settings → Recently deleted). */
+function DeleteTenderButton({ enquiryId, title }: { enquiryId: string; title: string }) {
+  const router = useRouter();
+  const [open, setOpen] = React.useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="mt-1 inline-flex h-10 items-center gap-1.5 self-start rounded-lg px-2 text-[14.5px] font-semibold text-danger-fg hover:bg-destructive/[0.06]">
+        <Trash2 className="size-4" aria-hidden /> Delete tender
+      </button>
+      {open ? <DeleteTenderDialog enquiryId={enquiryId} title={title} onClose={() => setOpen(false)} onDeleted={() => router.push("/pricing")} /> : null}
+    </>
   );
 }

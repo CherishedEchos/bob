@@ -143,7 +143,8 @@ export function feedFor(token: string, host: string): { ics: string; name: strin
   const jobs = new Map(sc.list<Job>("jobs").map((j) => [j.id, j]));
   const people = new Map(sc.list<Person>("people").map((p) => [p.id, p]));
   const from = addDays(new Date().toISOString().slice(0, 10), -30);
-  let bookings = sc.list<Booking>("bookings", { where: "COALESCE(end_date, date) >= ?", params: [from], order: "date" });
+  // Bookings on a deleted project leave calendar feeds with it.
+  let bookings = sc.list<Booking>("bookings", { where: "COALESCE(end_date, date) >= ?", params: [from], order: "date" }).filter((b) => !jobs.get(b.jobId)?.deletedAt);
   let name = `${org.shortName} — Bob diary`;
   if (r.scope === "company") {
     if (!can(m.role, "schedule.read")) return null;

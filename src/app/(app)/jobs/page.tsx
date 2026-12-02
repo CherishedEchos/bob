@@ -24,9 +24,10 @@ const VIEW_LABEL: Record<View, string> = { active: "Active", completed: "Complet
 const VIEW_KEY = "bob.jobs.layout";
 
 /** Shown under Active: everything not finished or lost — including projects added as Quoted, so nothing goes missing. */
-const isActiveJob = (j: Job) => !["completed", "lost"].includes(j.status);
+const isActiveJob = (j: Job) => !["completed", "lost"].includes(j.status) && !j.archivedAt;
 const isLiveJob = (j: Job) => isActiveJob(j) && j.status !== "quoted";
-const isCompletedJob = (j: Job) => j.status === "completed";
+// Archived projects (kept for their money records) are off both lists; search still finds them.
+const isCompletedJob = (j: Job) => j.status === "completed" && !j.archivedAt;
 
 const town = (j: Job) => (j.siteAddress ? j.siteAddress.split(",").map((x) => x.trim()).filter((x) => !/^[A-Z]{1,2}\d/.test(x)).at(-1) : "") || j.location;
 

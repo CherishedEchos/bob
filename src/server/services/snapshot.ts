@@ -20,6 +20,7 @@ import { listHandovers } from "./handover";
 import { listAbsences } from "./absences";
 import { listUpdates } from "./updates";
 import { listVariations } from "./variations";
+import { listRecentlyDeleted } from "./deletion";
 import { listReportVersions, listReports } from "./handover-reports";
 import { listFollowUps } from "./followups";
 import { HttpError } from "@/server/context";
@@ -64,6 +65,7 @@ export function buildSnapshot(ctx: Ctx): Snapshot {
     absences: listAbsences(ctx),
     updates: listUpdates(ctx),
     variations: listVariations(ctx),
+    recentlyDeleted: listRecentlyDeleted(ctx),
     reports: listReports(ctx),
     reportVersions: listReportVersions(ctx),
     followUps: listFollowUps(ctx),

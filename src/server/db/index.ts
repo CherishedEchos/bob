@@ -31,12 +31,17 @@ export const TABLES = {
     location: "text", receivedAt: "text", status: "text", priority: "text", assignedUserId: "text",
     followUpDate: "text", lastContactAt: "text", jobId: "text", notes: "json", messages: "json",
     draftReply: "text", suggestedReply: "text", siteAddress: "text", measurements: "json", estimate: "json", pricingAt: "text",
+    // Soft delete (added Dec 2026, additive): hidden everywhere, restorable from Settings → Recently deleted.
+    deletedAt: "text", deletedBy: "text",
   },
   jobs: {
     customerId: "text", title: "text", description: "text", location: "text", kind: "text",
     quotedValue: "real", depositRequired: "real", status: "text", startDate: "text", depositDueDate: "text", endDate: "text",
     nextAction: "text", notes: "json", enquiryId: "text", lastChasedAt: "text", createdAt: "text",
     siteAddress: "text", what3words: "text", sharedNotes: "text", accessNote: "text",
+    // Soft delete / archive (added Dec 2026, additive). releasedBookings keeps the future allocations taken off the
+    // diary when a project is deleted, so a restore can put them back (after a clash check).
+    deletedAt: "text", deletedBy: "text", archivedAt: "text", archivedBy: "text", releasedBookings: "json",
   },
   quotes: {
     customerId: "text", jobId: "text", enquiryId: "text", description: "text", amount: "real", status: "text",
