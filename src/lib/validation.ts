@@ -94,7 +94,8 @@ export const jobInputSchema = z
     location: z.string().trim().min(2, "Location is required").max(120),
     quotedValue: money,
     depositRequired: money.default(0),
-    status: jobStatusSchema.default("quoted"),
+    // A project added directly is work already won (quotes live in Tenders), so it starts live.
+    status: jobStatusSchema.default("scheduled"),
     startDate: optDate,
     endDate: optDate,
     depositDueDate: optDate,

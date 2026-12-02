@@ -25,7 +25,9 @@ const VIEWS: View[] = ["active", "completed"];
 const VIEW_LABEL: Record<View, string> = { active: "Live", completed: "Completed" };
 const VIEW_KEY = "bob.jobs.layout";
 
-const isActiveJob = (j: Job) => !["quoted", "completed", "lost"].includes(j.status);
+/** Shown under Active: everything not finished or lost — including projects added as Quoted, so nothing goes missing. */
+const isActiveJob = (j: Job) => !["completed", "lost"].includes(j.status);
+const isLiveJob = (j: Job) => isActiveJob(j) && j.status !== "quoted";
 const isCompletedJob = (j: Job) => j.status === "completed";
 
 const town = (j: Job) => (j.siteAddress ? j.siteAddress.split(",").map((x) => x.trim()).filter((x) => !/^[A-Z]{1,2}\d/.test(x)).at(-1) : "") || j.location;
@@ -74,7 +76,8 @@ function Jobs() {
     .filter((j) => !q || [j.title, j.customerName, j.location, j.siteAddress, j.description].some((x) => x?.toLowerCase().includes(q)))
     .filter((j) => !person || data.bookings.some((b) => b.jobId === j.id && b.personIds.includes(person)))
     .sort((a, b) => (view === "completed" ? (b.endDate ?? b.createdAt).localeCompare(a.endDate ?? a.createdAt) : (a.startDate ?? "9999").localeCompare(b.startDate ?? "9999") || a.title.localeCompare(b.title)));
-  const active = data.jobs.filter(isActiveJob);
+  const active = data.jobs.filter(isLiveJob);
+  const quotedCount = data.jobs.filter((j) => j.status === "quoted").length;
   const inProgress = active.filter((j) => j.status === "in_progress" || j.status === "snagging").length;
   const count = (v: View) => data.jobs.filter(v === "active" ? isActiveJob : isCompletedJob).length;
 
@@ -85,6 +88,7 @@ function Jobs() {
         subtitle={
           <span className="tabular">
             {active.length} live · {inProgress} in progress
+            {quotedCount ? ` · ${quotedCount} quoted` : ""}
             {finance ? ` · ${gbp(active.reduce((s, j) => s + j.quotedValue, 0))} of work` : ""}
           </span>
         }

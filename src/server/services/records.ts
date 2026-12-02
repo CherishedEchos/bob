@@ -640,7 +640,8 @@ export function convertToJob(ctx: Ctx, args: { enquiryId?: unknown; quoteId?: un
     description: e?.description ?? acceptedQuote?.description ?? "",
     location: e?.location ?? customer?.town ?? "Not set",
     quotedValue: acceptedQuote?.amount ?? 0,
-    status: "quoted",
+    // Won work is a live project straight away (so it's under Live Projects and can be resourced).
+    status: "scheduled",
     enquiryId: e?.id,
     quoteId: acceptedQuote?.id,
     siteAddress: site,

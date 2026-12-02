@@ -13,7 +13,7 @@ import { z } from "zod";
 import type { ActionLine, ActionNotice } from "@/lib/bob/types";
 import { can } from "@/lib/auth/permissions";
 import { addDays, formatDayShort, formatTimeRange, rangeKeys } from "@/lib/dates";
-import { JOB_STATUS_LABEL } from "@/lib/derive";
+import { JOB_STATUS_LABEL, allocationBlockedReason } from "@/lib/derive";
 import { dateKey, jobStatusSchema, money } from "@/lib/validation";
 import type { Absence, Booking, Customer, Job, Person, Task } from "@/lib/types";
 import { formatDateInline, gbp, todayKey } from "@/lib/utils";
@@ -167,6 +167,8 @@ const createBooking: ActionTool<BookingArgs, BookingArgs & { personIds: string[]
   prepare(ctx, a) {
     const j = R.getJob(ctx, a.jobId);
     if (!j) return notFound("job");
+    const notLive = allocationBlockedReason(j);
+    if (notLive) return blocked(notLive);
     if (a.endDate && a.endDate < a.date) return clarify("The end date is before the start — which days do you mean?");
     if ((a.startTime && !a.endTime) || (!a.startTime && a.endTime)) return clarify("What time does it start and finish? (Or say all day.)");
     if (a.startTime && a.endTime && a.endTime <= a.startTime) return clarify("The finish time is before the start — what times do you mean?");
@@ -215,6 +217,8 @@ const updateBooking: ActionTool<BookingEdit, { next: Booking; previous: Booking 
     if (!b) return notFound("booking");
     const job = R.getJob(ctx, a.jobId ?? b.jobId);
     if (!job) return notFound("job");
+    const notLive = allocationBlockedReason(job);
+    if (notLive) return blocked(notLive);
     let personIds = [...b.personIds];
     if (a.people) {
       const r = resolvePeople(ctx, a.people);
