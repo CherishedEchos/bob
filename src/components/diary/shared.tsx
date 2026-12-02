@@ -6,14 +6,14 @@
  * date picker and the view switch.
  */
 import * as React from "react";
-import { AlertTriangle, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Mic } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Mic } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUI } from "@/lib/store/ui";
 import { useBob } from "@/lib/bob/provider";
 import { ABSENCE_LABEL, PART_LABEL } from "@/lib/leave";
 import { useStore } from "@/lib/store/store";
 import { addDays, daysBetween, formatDayShort, formatTimeRange, weekStart } from "@/lib/dates";
-import { bookingDays } from "@/lib/schedule";
+import { bookingDays, bookingLabel } from "@/lib/schedule";
 import { jobTown, monthWeeks, type DiaryView } from "@/lib/diary";
 import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,9 @@ export const dow = (d: string, style: "short" | "narrow" | "long" = "short") => 
 export const dayNum = (d: string) => Number(d.slice(8));
 
 /* --------------------------------- Blocks --------------------------------- */
+
+/** Standalone diary entries (no project): a calm neutral, so project colours stay meaningful. */
+const ENTRY_TONE = { card: "bg-[#f3f1ee] ring-[#e2ddd5] hover:ring-[#cfc7bb]", bar: "bg-[#8a8178]", text: "text-[#4a443e]", dot: "bg-[#8a8178]" } as const;
 
 export function BookingBlock({
   booking: b,
@@ -59,11 +62,15 @@ export function BookingBlock({
   className?: string;
 }) {
   const who = b.personIds.map((id) => people.get(id)).filter(Boolean) as Person[];
-  const tone = jobTone(b.jobId);
+  // Diary entries keep their linked project's colour, or a neutral one when standalone; the title is written on the block.
+  const entry = !!b.title;
+  const tone = entry && !job ? ENTRY_TONE : jobTone(b.jobId);
   const town = jobTown(job);
   const days = bookingDays(b);
   const time = formatTimeRange(b.startTime, b.endTime);
-  const unassigned = !who.length;
+  const label = bookingLabel(b, job);
+  // "Needs someone" is a project allocation with nobody on it; an entry with nobody is for everyone.
+  const unassigned = !who.length && !entry;
   return (
     <button
       type="button"
@@ -71,8 +78,8 @@ export function BookingBlock({
       draggable={draggable}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
-      aria-label={`${job?.title ?? "Job"}, ${job?.customerName ?? ""}, ${town}, ${time}${days.length > 1 ? `, ${formatDayShort(days[0])} to ${formatDayShort(days.at(-1)!)}` : ""}, ${unassigned ? "nobody assigned" : who.map((p) => p.name).join(", ")}${conflict ? `. Clash: ${conflict}` : ""}`}
-      title={conflict ? `Clash: ${conflict}` : `${job?.title ?? "Project"}${job?.customerName ? ` · ${job.customerName}` : ""} · ${time}`}
+      aria-label={`${entry ? `Diary entry: ${label}${job ? `, ${job.title}` : ""}` : `${job?.title ?? "Job"}, ${job?.customerName ?? ""}, ${town}`}, ${time}${days.length > 1 ? `, ${formatDayShort(days[0])} to ${formatDayShort(days.at(-1)!)}` : ""}, ${unassigned ? "nobody assigned" : who.length ? who.map((p) => p.name).join(", ") : "everyone"}${conflict ? `. Clash: ${conflict}` : ""}`}
+      title={conflict ? `Clash: ${conflict}` : `${label}${entry && job ? ` · ${job.title}` : job?.customerName && !entry ? ` · ${job.customerName}` : ""} · ${time}`}
       className={cn(
         "@container group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-md text-left ring-1 transition-[box-shadow,opacity] duration-100 hover:shadow-[var(--shadow-md)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-copper-500",
         unassigned ? "bg-[#fffbf2] ring-warning/50 [background-image:repeating-linear-gradient(135deg,transparent_0_7px,rgb(209_138_28/0.06)_7px_14px)]" : tone.card,
@@ -87,15 +94,18 @@ export function BookingBlock({
     >
       {continuesBefore ? null : <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", unassigned ? "bg-warning" : tone.bar)} />}
       <span className="flex min-w-0 items-start gap-1.5">
-        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-tight", compact ? "text-[13.5px]" : "text-[14.5px]", unassigned ? "text-[#7a5410]" : tone.text)}>{job?.title ?? "Project"}</span>
+        {entry ? <CalendarClock aria-hidden className={cn("mt-px size-3.5 shrink-0", tone.text)} /> : null}
+        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-tight", compact ? "text-[13.5px]" : "text-[14.5px]", unassigned ? "text-[#7a5410]" : tone.text)}>{label}</span>
         {conflict ? <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-destructive" /> : null}
       </span>
       <span className={cn("mt-0.5 truncate leading-tight text-foreground/75 @max-[72px]:hidden", compact ? "text-[12.5px]" : "text-[13px]")}>
         {compact ? (
           <>
             <span className="tabular">{time}</span>
-            {town ? ` · ${town}` : ""}
+            {entry ? (job ? ` · ${job.title}` : "") : town ? ` · ${town}` : ""}
           </>
+        ) : entry ? (
+          <>{job ? job.title : "Diary entry"}</>
         ) : (
           <>
             {job?.customerName ?? ""}

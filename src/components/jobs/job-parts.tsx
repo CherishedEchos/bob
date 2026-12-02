@@ -197,7 +197,9 @@ export function JobSchedule({ job: j }: { job: Job }) {
   const { data, can } = useStore();
   const ui = useUI();
   const today = todayKey();
-  const mine = data.bookings.filter((b) => b.jobId === j.id).sort((a, b) => a.date.localeCompare(b.date));
+  // Allocations (people on the project) — diary entries linked to the project are listed separately below.
+  const mine = data.bookings.filter((b) => b.jobId === j.id && !b.title).sort((a, b) => a.date.localeCompare(b.date));
+  const linkedEntries = data.bookings.filter((b) => b.jobId === j.id && !!b.title && bookingEndDate(b) >= today).sort((a, b) => a.date.localeCompare(b.date));
   const upcoming = mine.filter((b) => bookingEndDate(b) >= today);
   const past = mine.filter((b) => bookingEndDate(b) < today).reverse();
   const people = new Map(data.people.map((p) => [p.id, p]));
@@ -236,6 +238,26 @@ export function JobSchedule({ job: j }: { job: Job }) {
       ) : null}
       <h3 className="mt-5 text-[15px] font-semibold tracking-[-0.01em] text-heading">Allocated resources</h3>
       {upcoming.length ? <ul className="mt-1 divide-y divide-line">{upcoming.map((b) => <Row key={b.id} b={b} />)}</ul> : <p className="mt-2 text-[15px] text-muted-foreground">No one allocated yet.</p>}
+      {linkedEntries.length ? (
+        <>
+          <h3 className="mt-6 text-[15px] font-semibold tracking-[-0.01em] text-heading">Diary entries for this project</h3>
+          <ul className="mt-1 divide-y divide-line">
+            {linkedEntries.map((b) => (
+              <li key={b.id}>
+                <button type="button" disabled={!can("schedule.manage")} onClick={() => ui.openForm({ form: "entry", bookingId: b.id })} className="row-open flex w-full items-center gap-3 rounded-lg px-1 py-3 text-left disabled:cursor-default">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold">{b.title}</span>
+                    <span className="block text-[14.5px] text-muted-foreground">
+                      {relativeDay(b.date, today)} · {formatTimeRange(b.startTime, b.endTime)}
+                      {b.personIds.length ? ` · ${b.personIds.map((id) => people.get(id)?.name ?? "Someone").join(", ")}` : ""}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       {past.length ? (
         <>
           <h3 className="mt-6 text-[15px] font-semibold tracking-[-0.01em] text-heading">Past allocations</h3>

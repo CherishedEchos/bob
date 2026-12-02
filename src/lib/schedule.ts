@@ -62,3 +62,8 @@ export const initials = (name: string) =>
     .join("")
     .slice(0, 2)
     .toUpperCase();
+
+/** A diary entry (free-text title) rather than a project resource allocation. */
+export const isDiaryEntry = (b: { title?: string }) => !!b.title;
+/** What to call a diary item: the entry's title, else its project's name. */
+export const bookingLabel = (b: { title?: string }, job?: { title: string }) => b.title || job?.title || "Project";

@@ -14,6 +14,7 @@ import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { jobTone } from "@/components/common/people";
 import { LeaveBlock, dayNum, dow, firstName } from "./shared";
+import { bookingLabel } from "@/lib/schedule";
 
 export function Agenda({
   days,
@@ -145,7 +146,7 @@ function AgendaCard({ booking: b, day, job, people, clash, onOpen, onJob }: { bo
           {formatTimeRange(b.startTime, b.endTime)}
           {days.length > 1 ? <span className="font-medium text-subtle">· day {days.indexOf(day) + 1} of {days.length}</span> : null}
         </span>
-        <span className="mt-1 block text-[18px] font-bold leading-snug text-heading">{job?.title ?? "Project"}</span>
+        <span className="mt-1 block text-[18px] font-bold leading-snug text-heading">{bookingLabel(b, job)}</span>
         {jobTown(job) ? <span className="mt-0.5 block text-[15.5px] text-muted-foreground">{jobTown(job)}</span> : null}
         <span className="mt-2 block text-[15.5px] font-medium text-foreground">
           {who.length ? who.map((p) => firstName(p.name)).join(", ") : <span className="font-semibold text-warn-fg">Needs someone</span>}

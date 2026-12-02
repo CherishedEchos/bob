@@ -74,6 +74,8 @@ export const TABLES = {
   bookings: {
     jobId: "text", date: "text", endDate: "text", startTime: "text", endTime: "text", personIds: "json", notes: "text",
     createdAt: "text", updatedAt: "text", createdBy: "text",
+    // Diary entries (added Dec 2026, additive): a free-text title; jobId may be empty for a standalone entry.
+    title: "text",
   },
   materials: {
     jobId: "text", item: "text", quantity: "text", supplier: "text", neededBy: "text", status: "text",

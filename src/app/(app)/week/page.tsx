@@ -15,7 +15,7 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, Users } from "lucide-react";
+import { CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import { addDays, formatWeekRange, isDateKey, weekStart } from "@/lib/dates";
@@ -158,9 +158,19 @@ function Diary() {
   const label = period === "month" ? monthLabel(anchor) : formatWeekRange(weekStart(anchor));
   const isCurrent = period === "month" ? anchor.slice(0, 7) === today.slice(0, 7) : todayInWeek;
 
-  const openBooking = (b: Booking) => (manage ? ui.openForm({ form: "booking", bookingId: b.id, focus: b.personIds.length ? undefined : "people" }) : ui.openJob(b.jobId, { tab: "schedule" }));
-  const add = (day?: string, personId?: string) =>
-    ui.openForm({ form: "booking", date: day ?? (todayInWeek ? today : weekStart(anchor)), personIds: personId ? [personId] : personFilter && personFilter !== "unassigned" ? [personFilter] : undefined });
+  // Diary entries (free-text title) open the entry form; project allocations open Allocate Resource.
+  const openBooking = (b: Booking) =>
+    manage
+      ? ui.openForm(b.title ? { form: "entry", bookingId: b.id } : { form: "booking", bookingId: b.id, focus: b.personIds.length ? undefined : "people" })
+      : b.jobId
+        ? ui.openJob(b.jobId, { tab: "schedule" })
+        : undefined;
+  const defaultDay = todayInWeek ? today : weekStart(anchor);
+  const forPerson = (personId?: string) => (personId ? [personId] : personFilter && personFilter !== "unassigned" ? [personFilter] : undefined);
+  /** Allocate Resource: people on a live project. */
+  const add = (day?: string, personId?: string) => ui.openForm({ form: "booking", date: day ?? defaultDay, personIds: forPerson(personId) });
+  /** + Add entry: anything else on the calendar (also what a tap on an empty slot opens). */
+  const addEntry = (day?: string, personId?: string) => ui.openForm({ form: "entry", date: day ?? defaultDay, personIds: forPerson(personId) });
 
   const pending = data.absences.filter((a) => a.status === "pending").length;
   const filterOptions = (
@@ -209,8 +219,15 @@ function Diary() {
               </Link>
             ) : null}
             {manage ? (
+              <button type="button" className={cn(pageSecondaryClass, "px-3")} onClick={() => addEntry()}>
+                <Plus className="size-4 text-subtle" aria-hidden /> <span className="sm:hidden">Entry</span>
+                <span className="hidden sm:inline">Add entry</span>
+              </button>
+            ) : null}
+            {manage ? (
               <button type="button" className={pageActionClass} onClick={() => add()}>
-                <CalendarPlus className="size-[17px]" aria-hidden /> Allocate Resource
+                <CalendarPlus className="size-[17px]" aria-hidden /> <span className="sm:hidden">Allocate</span>
+                <span className="hidden sm:inline">Allocate Resource</span>
               </button>
             ) : null}
           </>
@@ -278,7 +295,7 @@ function Diary() {
           showUnassigned={!personFilter || personFilter === "unassigned"}
           onOpen={openBooking}
           onOpenProject={(id) => ui.openJob(id)}
-          onAdd={add}
+          onAdd={addEntry}
           onMove={(id, o) => move(id, o)}
           onDay={(d) => (period === "month" ? setParams({ d: d === today ? null : d, period: "week" }) : goTo(d))}
         />
@@ -311,7 +328,7 @@ function Diary() {
           onDay={(d) => goTo(d)}
           onOpen={openBooking}
           onJob={(id) => ui.openJob(id)}
-          onAdd={(d, personId) => add(d, personId)}
+          onAdd={(d, personId) => addEntry(d, personId)}
         />
         <div className="mt-4">
           <AskBobDiaryBar compact />

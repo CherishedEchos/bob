@@ -54,21 +54,24 @@ function Actions({ label, busy, onCancel, extra }: { label: string; busy?: boole
 
 /* ------------------- Allocate resource (a booking underneath) ------------------- */
 
-export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form: "booking" }> }) {
+export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill }: { prefill: Extract<FormPrefill, { form: "booking" }>; entry?: boolean; startTime?: string }) {
   const { data, actions } = useStore();
   const ui = useUI();
   const existing = prefill.bookingId ? data.bookings.find((b) => b.id === prefill.bookingId) : undefined;
-  // Only live projects can take allocations (the server enforces this too).
-  const jobs = data.jobs.filter((j) => canAllocateTo(j) || j.id === existing?.jobId);
+  // A diary entry (free-text title, optional project) or a resource allocation (live project only).
+  const entry = entryProp || !!existing?.title;
+  // Allocations: only live projects (the server enforces this too). Entries: any project, or none.
+  const jobs = entry ? data.jobs : data.jobs.filter((j) => canAllocateTo(j) || j.id === existing?.jobId);
   const people = data.people.filter((p) => !p.archivedAt || existing?.personIds.includes(p.id));
   // Dragged to a new day: start from that day and keep the same length.
   const shift = existing && prefill.date ? daysBetween(existing.date, prefill.date) : 0;
   const f = useForm({
+    title: existing?.title ?? "",
     jobId: existing?.jobId ?? prefill.jobId ?? "",
     date: prefill.date ?? existing?.date ?? todayKey(),
     endDate: existing?.endDate ? addDays(existing.endDate, shift) : "",
-    startTime: existing?.startTime ?? "08:00",
-    endTime: existing?.endTime ?? "16:30",
+    startTime: existing?.startTime ?? startPrefill ?? (entry ? "09:00" : "08:00"),
+    endTime: existing?.endTime ?? (startPrefill ? `${String(Math.min(23, parseInt(startPrefill, 10) + 1)).padStart(2, "0")}:${startPrefill.slice(3)}` : entry ? "10:00" : "16:30"),
     notes: existing?.notes ?? "",
   });
   const [allDay, setAllDay] = React.useState(existing ? !existing.startTime : false);
@@ -95,6 +98,7 @@ export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form:
       input: {
         id: existing?.id,
         jobId: values.jobId,
+        ...(entry ? { title: values.title.trim() } : {}),
         date: values.date,
         endDate: multiDay ? values.endDate : "",
         allDay,
@@ -111,7 +115,7 @@ export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form:
       return f.setErrors(res.errors);
     }
     const job = data.jobs.find((j) => j.id === values.jobId);
-    toast(`${existing ? "Allocation updated" : "Resource allocated"}: ${job?.title ?? "project"}${who.length ? "" : " — nobody assigned yet"}`);
+    toast(entry ? `${existing ? "Entry updated" : "Added to the diary"}: ${values.title.trim()}` : `${existing ? "Allocation updated" : "Resource allocated"}: ${job?.title ?? "project"}${who.length ? "" : " — nobody assigned yet"}`);
     ui.closeForm();
   };
 
@@ -121,7 +125,7 @@ export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form:
     const res = await actions.run("deleteBooking", { id: existing.id });
     f.setBusy(false);
     if (!res.ok) return f.setErrors(res.errors);
-    toast("Allocation removed");
+    toast(entry ? "Entry deleted" : "Allocation removed");
     ui.closeForm();
   };
 
@@ -137,9 +141,22 @@ export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form:
     >
       <FormError errors={errors} />
       {existing ? <BookingSummary bookingId={existing.id} /> : null}
-      <Field label="Project" htmlFor="bk-job" error={errors.jobId}>
+      {entry && !existing ? (
+        <p className="text-[14px] text-muted-foreground">
+          Putting people on project work?{" "}
+          <button type="button" className="font-semibold text-accent-fg" onClick={() => ui.openForm({ form: "booking", date: values.date, personIds: who.length ? who : undefined })}>
+            Allocate Resource
+          </button>
+        </p>
+      ) : null}
+      {entry ? (
+        <Field label="Title" htmlFor="bk-title" error={errors.title}>
+          <Input id="bk-title" value={values.title} onChange={set("title")} placeholder="e.g. Site safety walk, Van MOT, Meeting with architect" autoFocus={!existing} aria-invalid={!!errors.title} />
+        </Field>
+      ) : null}
+      <Field label={entry ? "Linked project (optional)" : "Project"} htmlFor="bk-job" error={errors.jobId}>
         <NativeSelect id="bk-job" value={values.jobId} onChange={set("jobId")} aria-invalid={!!errors.jobId}>
-          <option value="">Choose a project…</option>
+          <option value="">{entry ? "No project" : "Choose a project…"}</option>
           {jobs.map((j) => (
             <option key={j.id} value={j.id}>
               {j.title} · {j.customerName} ({j.location})
@@ -195,7 +212,7 @@ export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form:
       </fieldset>
       <fieldset ref={peopleRef} className={cn("rounded-xl", prefill.focus === "people" && !who.length && "-m-2 bg-amber-500/[0.07] p-2 ring-1 ring-amber-500/30")}>
         <legend className="mb-1.5 text-[15px] font-medium text-foreground/90">
-          Who&apos;s on it{prefill.focus === "people" && !who.length ? <span className="ml-2 font-semibold text-warn-fg">Unassigned — choose someone</span> : null}
+          {entry ? "Team member(s)" : "Who's on it"}{prefill.focus === "people" && !who.length ? <span className="ml-2 font-semibold text-warn-fg">Unassigned — choose someone</span> : null}
         </legend>
         {people.length ? (
           <div className="flex flex-wrap gap-2">
@@ -232,9 +249,11 @@ export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form:
             </button>
           </p>
         )}
-        {!who.length && people.length ? <p className="mt-1.5 text-[14.5px] text-muted-foreground">You can save it without anyone and assign people later.</p> : null}
+        {!who.length && people.length ? (
+          <p className="mt-1.5 text-[14.5px] text-muted-foreground">{entry ? "Leave empty for something for everyone (it won't block anyone's time)." : "You can save it without anyone and assign people later."}</p>
+        ) : null}
       </fieldset>
-      <Field label="Instructions for the team (optional)" htmlFor="bk-notes" hint="Shown to the people booked, in My work.">
+      <Field label={entry ? "Notes (optional)" : "Instructions for the team (optional)"} htmlFor="bk-notes" hint={entry ? undefined : "Shown to the people booked, in My work."}>
         <Textarea id="bk-notes" value={values.notes} onChange={set("notes")} className="min-h-20" />
       </Field>
       {clashes ? (
@@ -270,25 +289,25 @@ export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form:
       <p className="text-[14px] text-muted-foreground">Nobody is notified automatically. People with access see the change next time they open My work.</p>
       {existing && confirmDelete ? (
         <div className="rounded-xl bg-red-500/[0.06] p-3 ring-1 ring-red-500/25">
-          <p className="text-[15px]">Remove this allocation? The project stays; only this slot goes, and it disappears from people&apos;s My work and calendar feeds.</p>
+          <p className="text-[15px]">{entry ? "Delete this diary entry?" : "Remove this allocation? The project stays; only this slot goes, and it disappears from people's My work and calendar feeds."}</p>
           <div className="mt-2 flex gap-2">
             <Button type="button" size="sm" variant="secondary" onClick={() => setConfirmDelete(false)}>
               Keep booking
             </Button>
             <Button type="button" size="sm" variant="destructive" onClick={() => void remove()}>
-              Remove allocation
+              {entry ? "Delete entry" : "Remove allocation"}
             </Button>
           </div>
         </div>
       ) : null}
       <Actions
-        label={existing ? "Save changes" : "Allocate"}
+        label={existing ? "Save changes" : entry ? "Save" : "Allocate"}
         busy={f.busy}
         onCancel={ui.closeForm}
         extra={
           existing && !confirmDelete ? (
             <Button type="button" variant="ghost" className="w-full sm:w-auto" onClick={() => setConfirmDelete(true)}>
-              <Trash2 /> Remove allocation
+              <Trash2 /> {entry ? "Delete entry" : "Remove allocation"}
             </Button>
           ) : null
         }

@@ -25,6 +25,7 @@ import { cn, daysFromToday, gbp, todayKey } from "@/lib/utils";
 import { toast } from "@/components/ui/toaster";
 import { PeopleStack, jobTone } from "@/components/common/people";
 import { firstName } from "@/components/diary/shared";
+import { bookingLabel } from "@/lib/schedule";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -153,7 +154,7 @@ export default function HomePage() {
                         <span className="hidden w-[96px] shrink-0 text-[14.5px] font-semibold tabular text-heading sm:block">{formatTimeRange(b.startTime, b.endTime)}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[13.5px] font-semibold tabular text-subtle sm:hidden">{formatTimeRange(b.startTime, b.endTime)}</span>
-                          <span className="block text-[16.5px] font-bold leading-snug text-heading">{job?.title ?? "Project"}</span>
+                          <span className="block text-[16.5px] font-bold leading-snug text-heading">{bookingLabel(b, job)}</span>
                           <span className="block truncate text-[14.5px] text-muted-foreground">
                             {job?.customerName}
                             {jobTown(job) ? ` · ${jobTown(job)}` : ""}
@@ -253,7 +254,7 @@ export default function HomePage() {
                     <li key={b.id}>
                       <button type="button" onClick={() => openBooking(b)} className="flex w-full items-start gap-2 text-left">
                         <span aria-hidden className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", b.personIds.length ? jobTone(b.jobId).dot : "bg-warning")} />
-                        <span className="min-w-0 text-[15px] font-medium leading-snug text-heading hover:text-accent-fg">{jobs.get(b.jobId)?.title ?? "Project"}</span>
+                        <span className="min-w-0 text-[15px] font-medium leading-snug text-heading hover:text-accent-fg">{bookingLabel(b, jobs.get(b.jobId))}</span>
                       </button>
                     </li>
                   ))}

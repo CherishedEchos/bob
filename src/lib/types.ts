@@ -409,9 +409,20 @@ export interface PersonAccess {
  * times are workspace-local wall-clock "HH:MM" (so DST never shifts a booking).
  * No times = all day. endDate makes it multi-day (same hours each day).
  */
+/**
+ * A Diary item. Two kinds, one record:
+ *  - Resource allocation: people on a LIVE project (no title; jobId required).
+ *  - Diary entry: anything else people are doing — a free-text title, with an
+ *    optional linked project (any project; empty jobId = standalone). Nobody on
+ *    it = a company-wide entry that blocks no one.
+ * People on either are busy then, so both count in clash checks.
+ */
 export interface Booking {
   id: ID;
+  /** The project ("" for a standalone diary entry). */
   jobId: ID;
+  /** Set = a diary entry ("Site safety walk", "Van MOT"); unset = a project allocation. */
+  title?: string;
   date: string; // YYYY-MM-DD
   endDate?: string; // YYYY-MM-DD, inclusive
   startTime?: string; // HH:MM

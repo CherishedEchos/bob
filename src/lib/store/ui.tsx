@@ -17,6 +17,8 @@ export type FormPrefill =
   | { form: "expense"; jobId?: string }
   | { form: "quote"; customerId?: string; enquiryId?: string; jobId?: string }
   | { form: "booking"; bookingId?: string; jobId?: string; date?: string; personIds?: string[]; focus?: "people" }
+  /** A diary entry: anything on the calendar, a free-text title, optional project. Same record and form as an allocation. */
+  | { form: "entry"; bookingId?: string; jobId?: string; date?: string; personIds?: string[]; startTime?: string }
   | { form: "person"; personId?: string }
   | { form: "material"; jobId?: string; materialId?: string }
   | { form: "bill"; jobId?: string }

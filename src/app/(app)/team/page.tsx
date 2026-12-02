@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { toast } from "@/components/ui/toaster";
+import { bookingLabel } from "@/lib/schedule";
 
 type Filter = "all" | "employee" | "subcontractor" | "archived";
 
@@ -180,7 +181,7 @@ function TeamInner() {
                     <div className="flex items-center gap-2">
                       <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden />
                       <span className="min-w-0 truncate">
-                        <span className="font-medium text-heading">Today:</span> {todays.map((b) => `${jobs.get(b.jobId)?.title ?? "Job"}${jobs.get(b.jobId)?.location ? `, ${jobs.get(b.jobId)?.location}` : ""}`).join(" · ")}
+                        <span className="font-medium text-heading">Today:</span> {todays.map((b) => `${bookingLabel(b, jobs.get(b.jobId))}${jobs.get(b.jobId)?.location ? `, ${jobs.get(b.jobId)?.location}` : ""}`).join(" · ")}
                       </span>
                     </div>
                   ) : absencesOnDay(leave.filter((x) => x.status === "approved"), today).length ? (

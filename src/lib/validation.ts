@@ -223,7 +223,10 @@ export const personInputSchema = z.object({
 export const bookingInputSchema = z
   .object({
     id: id.optional(),
-    jobId: id,
+    /** Required for a project allocation; optional for a diary entry (link a project if relevant). */
+    jobId: z.string().max(80).optional().default(""),
+    /** A diary entry's free-text title. Empty = a project resource allocation. */
+    title: optStr(160),
     date: dateKey,
     endDate: optDate,
     allDay: z.boolean().default(false),
@@ -234,6 +237,7 @@ export const bookingInputSchema = z
     /** The planner saw the clash warning and chose to book anyway. */
     confirmOverlap: z.boolean().default(false),
   })
+  .refine((v) => !!v.jobId || !!v.title, { message: "What's it for? Type a title, or pick a project", path: ["title"] })
   .refine((v) => !v.endDate || v.endDate >= v.date, { message: "The end date can't be before the start date", path: ["endDate"] })
   .refine((v) => v.allDay || (v.startTime && v.endTime), { message: "Add a start and end time, or choose All day", path: ["startTime"] })
   .refine((v) => v.allDay || !v.startTime || !v.endTime || v.endTime > v.startTime, { message: "The end time must be after the start time", path: ["endTime"] });

@@ -7,7 +7,7 @@
  * over; nothing is saved until the clash check passes or the planner confirms.
  */
 import * as React from "react";
-import { AlertTriangle, Plus } from "lucide-react";
+import { AlertTriangle, Plus, UsersRound } from "lucide-react";
 import { formatDayLong } from "@/lib/dates";
 import { availability, byStartTime, layoutSegments, liveAbsence, personLabel, type Conflict } from "@/lib/diary";
 import { bookingEndDate } from "@/lib/schedule";
@@ -19,6 +19,7 @@ import { BookingBlock, LeaveBlock, dayNum, dow, firstName, grabbedDay, shiftBetw
 type Item = { kind: "booking"; b: Booking } | { kind: "leave"; a: Absence };
 type Drag = { id: string; from: string | null; grabbed: string };
 const UNASSIGNED = "__unassigned";
+const EVERYONE = "__everyone";
 
 export function TeamView({
   days,
@@ -58,13 +59,16 @@ export function TeamView({
   const [drag, setDrag] = React.useState<Drag | null>(null);
   const [over, setOver] = React.useState<string | null>(null);
   const cols = colsIn ?? days.map((d) => (isWeekend(d) ? "minmax(0,0.72fr)" : "minmax(0,1fr)")).join(" ");
-  const unassigned = showUnassigned ? bookings.filter((b) => !b.personIds.length) : [];
+  // A project allocation with nobody on it needs someone; a diary entry with nobody on it is for everyone.
+  const unassigned = showUnassigned ? bookings.filter((b) => !b.personIds.length && !b.title) : [];
+  const everyone = showUnassigned ? bookings.filter((b) => !b.personIds.length && !!b.title) : [];
   const staff = team.filter((p) => p.kind === "employee");
   const subs = team.filter((p) => p.kind === "subcontractor");
 
   const rowProps = { days, today, cols, jobs, people, bookings, absences, conflicts, manage, onOpen, onAdd, onMove, drag, setDrag, over, setOver };
   const rows = (
     <>
+      {everyone.length ? <Row {...rowProps} rowId={EVERYONE} items={everyone.map((b) => ({ kind: "booking", b }))} label={<EveryoneLabel n={everyone.length} />} /> : null}
       {unassigned.length ? (
         <Row {...rowProps} rowId={UNASSIGNED} items={unassigned.map((b) => ({ kind: "booking", b }))} label={<UnassignedLabel n={unassigned.length} />} tone="unassigned" />
       ) : null}
@@ -137,6 +141,22 @@ function PersonLabel({ person: p }: { person: Person }) {
   );
 }
 
+function EveryoneLabel({ n }: { n: number }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <span className="grid size-7 place-items-center rounded-full bg-surface-3 text-subtle">
+        <UsersRound className="size-3.5" aria-hidden />
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-[15px] font-semibold text-heading">Everyone</span>
+        <span className="block truncate text-[13px] text-subtle">
+          {n} {n === 1 ? "entry" : "entries"} · blocks no one
+        </span>
+      </span>
+    </span>
+  );
+}
+
 function UnassignedLabel({ n }: { n: number }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
@@ -199,7 +219,7 @@ function Row({
   setOver: React.Dispatch<React.SetStateAction<string | null>>;
 }) {
   const { segments, lanes } = layoutSegments(items, days, range, order);
-  const target = rowId === UNASSIGNED ? null : rowId;
+  const target = rowId === UNASSIGNED || rowId === EVERYONE ? null : rowId;
   const conflictFor = (b: Booking) => {
     const c = conflicts.filter((x) => x.personId === rowId && x.bookingIds.includes(b.id));
     if (!c.length) return undefined;

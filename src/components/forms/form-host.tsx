@@ -33,6 +33,7 @@ const TITLES: Record<FormPrefill["form"], [string, string]> = {
   expense: ["Add a cost", "Record materials, labour or hire against a project."],
   quote: ["Record a quote", "Log a quote you've sent so Bob can chase it."],
   booking: ["Allocate resource", "Pick the project, the days and times, and who's on it."],
+  entry: ["Diary entry", "Type what's happening. Link a project only if it's relevant."],
   person: ["Add person", "Add them now and book them straight away. Invite them to Bob whenever you're ready."],
   material: ["Add to order list", "What the project needs, and where it's coming from."],
   merchant: ["Merchant", "A supplier you order from. Never put passwords here — link your password manager instead."],
@@ -55,6 +56,7 @@ export function FormHost() {
           {form.form === "expense" ? <ExpenseForm prefill={form} /> : null}
           {form.form === "quote" ? <QuoteForm prefill={form} /> : null}
           {form.form === "booking" ? <BookingForm prefill={form} /> : null}
+          {form.form === "entry" ? <BookingForm prefill={{ ...form, form: "booking" }} entry startTime={form.startTime} /> : null}
           {form.form === "person" ? <PersonForm prefill={form} /> : null}
           {form.form === "material" ? <MaterialForm prefill={form} /> : null}
           {form.form === "bill" ? <BillForm prefill={form} /> : null}

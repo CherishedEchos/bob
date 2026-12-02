@@ -66,7 +66,7 @@ export function plannedProjects(jobs: Iterable<Job>, from: string, to: string): 
 export const undatedLiveProjects = (jobs: Iterable<Job>) => [...jobs].filter((j) => !NOT_LIVE.has(j.status) && !j.startDate);
 /** Is anyone allocated to this project on any day in [from, to]? */
 export const allocatedIn = (jobId: string, bookings: Booking[], from: string, to: string) =>
-  bookings.some((b) => b.jobId === jobId && b.personIds.length > 0 && b.date <= to && bookingEndDate(b) >= from);
+  bookings.some((b) => b.jobId === jobId && !b.title && b.personIds.length > 0 && b.date <= to && bookingEndDate(b) >= from);
 
 /** Leave that actually takes someone out (not declined or cancelled). */
 export const liveAbsence = (a: Pick<Absence, "status">) => a.status !== "declined" && a.status !== "cancelled";
@@ -218,11 +218,12 @@ export interface DiarySummary {
 /** "5 active sites · 6 people scheduled · 1 person off" for the visible range. */
 export function diarySummary(bookings: Booking[], absences: Absence[], jobs: Map<string, Job>, from: string, to: string): DiarySummary {
   const inRange = bookings.filter((b) => b.date <= to && bookingEndDate(b) >= from);
-  const sites = new Set(inRange.map((b) => jobs.get(b.jobId)?.siteAddress || jobs.get(b.jobId)?.location || b.jobId));
+  // Sites count project allocations only; "needs someone" is an allocation with nobody on it (an entry with nobody is company-wide).
+  const sites = new Set(inRange.filter((b) => !b.title && b.jobId).map((b) => jobs.get(b.jobId)?.siteAddress || jobs.get(b.jobId)?.location || b.jobId));
   const scheduled = new Set(inRange.flatMap((b) => b.personIds));
   const off = new Set(absences.filter((a) => liveAbsence(a) && a.startDate <= to && a.endDate >= from).map((a) => a.personId));
   const conflicts = new Set(findConflicts(bookings, absences, from, to).map((c) => `${c.personId}|${c.day}`));
-  return { sites: sites.size, scheduled: scheduled.size, off: off.size, unassigned: inRange.filter((b) => !b.personIds.length).length, conflicts: conflicts.size };
+  return { sites: sites.size, scheduled: scheduled.size, off: off.size, unassigned: inRange.filter((b) => !b.personIds.length && !b.title).length, conflicts: conflicts.size };
 }
 
 export function summaryParts(s: DiarySummary): string[] {
