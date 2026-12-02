@@ -33,6 +33,9 @@ export function TeamView({
   onOpen,
   onAdd,
   onMove,
+  embedded,
+  cols: colsIn,
+  showUnassigned = true,
 }: {
   days: string[];
   today: string;
@@ -46,15 +49,36 @@ export function TeamView({
   onOpen: (b: Booking) => void;
   onAdd: (day: string, personId?: string) => void;
   onMove: (bookingId: string, opts: { shift: number; from: string | null; to: string | null }) => void;
+  /** Inside the Diary's shared planning timeline: rows only (the timeline draws the header, scroll and key). */
+  embedded?: boolean;
+  /** Column template shared with the project schedule, so both sections line up. */
+  cols?: string;
+  showUnassigned?: boolean;
 }) {
   const [drag, setDrag] = React.useState<Drag | null>(null);
   const [over, setOver] = React.useState<string | null>(null);
-  const cols = days.map((d) => (isWeekend(d) ? "minmax(0,0.72fr)" : "minmax(0,1fr)")).join(" ");
-  const unassigned = bookings.filter((b) => !b.personIds.length);
+  const cols = colsIn ?? days.map((d) => (isWeekend(d) ? "minmax(0,0.72fr)" : "minmax(0,1fr)")).join(" ");
+  const unassigned = showUnassigned ? bookings.filter((b) => !b.personIds.length) : [];
   const staff = team.filter((p) => p.kind === "employee");
   const subs = team.filter((p) => p.kind === "subcontractor");
 
   const rowProps = { days, today, cols, jobs, people, bookings, absences, conflicts, manage, onOpen, onAdd, onMove, drag, setDrag, over, setOver };
+  const rows = (
+    <>
+      {unassigned.length ? (
+        <Row {...rowProps} rowId={UNASSIGNED} items={unassigned.map((b) => ({ kind: "booking", b }))} label={<UnassignedLabel n={unassigned.length} />} tone="unassigned" />
+      ) : null}
+      {staff.length ? <GroupLabel>Staff</GroupLabel> : null}
+      {staff.map((p) => (
+        <Row key={p.id} {...rowProps} rowId={p.id} person={p} items={itemsFor(p.id, bookings, absences)} label={<PersonLabel person={p} />} />
+      ))}
+      {subs.length ? <GroupLabel>Subcontractors</GroupLabel> : null}
+      {subs.map((p) => (
+        <Row key={p.id} {...rowProps} rowId={p.id} person={p} items={itemsFor(p.id, bookings, absences)} label={<PersonLabel person={p} />} />
+      ))}
+    </>
+  );
+  if (embedded) return rows;
   return (
     <section aria-label="Team schedule" className="panel overflow-x-auto">
       <div className="min-w-[920px]">
@@ -68,17 +92,7 @@ export function TeamView({
           ))}
         </div>
 
-        {unassigned.length ? (
-          <Row {...rowProps} rowId={UNASSIGNED} items={unassigned.map((b) => ({ kind: "booking", b }))} label={<UnassignedLabel n={unassigned.length} />} tone="unassigned" />
-        ) : null}
-        {staff.length ? <GroupLabel>Staff</GroupLabel> : null}
-        {staff.map((p) => (
-          <Row key={p.id} {...rowProps} rowId={p.id} person={p} items={itemsFor(p.id, bookings, absences)} label={<PersonLabel person={p} />} />
-        ))}
-        {subs.length ? <GroupLabel>Subcontractors</GroupLabel> : null}
-        {subs.map((p) => (
-          <Row key={p.id} {...rowProps} rowId={p.id} person={p} items={itemsFor(p.id, bookings, absences)} label={<PersonLabel person={p} />} />
-        ))}
+        {rows}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-4 py-2 text-[13px] text-subtle">
         <span className="inline-flex items-center gap-1.5">
@@ -202,7 +216,7 @@ function Row({
             <div
               key={d}
               style={{ gridColumn: i + 1, gridRow: "1 / -1" }}
-              className={cn("group/cell relative border-l border-line", d === today && "bg-copper-50/40", over === key && "bg-copper-500/[0.08]")}
+              className={cn("@container/cell group/cell relative border-l border-line", isWeekend(d) && d !== today && "bg-[#fbfaf8]", d === today && "bg-copper-50/40", over === key && "bg-copper-500/[0.08]")}
               onDragOver={
                 manage
                   ? (e) => {
@@ -225,8 +239,8 @@ function Row({
               }
             >
               {state && state !== "busy" && state !== "off" && d >= today ? (
-                <span className="pointer-events-none absolute bottom-1.5 left-2 inline-flex items-center gap-1 text-[12.5px] font-semibold text-good-fg">
-                  <span className="size-1.5 rounded-full bg-success" />
+                <span className="pointer-events-none absolute bottom-1.5 left-2 inline-flex items-center gap-1 text-[12.5px] font-semibold text-good-fg @max-[64px]/cell:left-1 @max-[64px]/cell:text-[0px]" title={state === "free" ? "Free" : state === "free_am" ? "Free AM" : "Free PM"}>
+                  <span className="size-1.5 shrink-0 rounded-full bg-success" />
                   {state === "free" ? "Free" : state === "free_am" ? "Free AM" : "Free PM"}
                 </span>
               ) : null}

@@ -14,7 +14,7 @@ import { ABSENCE_LABEL, PART_LABEL } from "@/lib/leave";
 import { useStore } from "@/lib/store/store";
 import { addDays, daysBetween, formatDayShort, formatTimeRange, weekStart } from "@/lib/dates";
 import { bookingDays } from "@/lib/schedule";
-import { jobTown, monthWeeks, type DiaryView, DIARY_VIEWS } from "@/lib/diary";
+import { jobTown, monthWeeks, type DiaryView } from "@/lib/diary";
 import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PeopleStack, jobTone } from "@/components/common/people";
@@ -72,14 +72,14 @@ export function BookingBlock({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       aria-label={`${job?.title ?? "Job"}, ${job?.customerName ?? ""}, ${town}, ${time}${days.length > 1 ? `, ${formatDayShort(days[0])} to ${formatDayShort(days.at(-1)!)}` : ""}, ${unassigned ? "nobody assigned" : who.map((p) => p.name).join(", ")}${conflict ? `. Clash: ${conflict}` : ""}`}
-      title={conflict ? `Clash: ${conflict}` : undefined}
+      title={conflict ? `Clash: ${conflict}` : `${job?.title ?? "Project"}${job?.customerName ? ` · ${job.customerName}` : ""} · ${time}`}
       className={cn(
         "@container group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-md text-left ring-1 transition-[box-shadow,opacity] duration-100 hover:shadow-[var(--shadow-md)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-copper-500",
         unassigned ? "bg-[#fffbf2] ring-warning/50 [background-image:repeating-linear-gradient(135deg,transparent_0_7px,rgb(209_138_28/0.06)_7px_14px)]" : tone.card,
         conflict && "ring-2 ring-destructive/70",
         continuesBefore && "rounded-l-none",
         continuesAfter && "rounded-r-none",
-        compact ? "px-2.5 py-1.5" : "px-3 py-2.5",
+        compact ? "px-2.5 py-1.5 @max-[72px]:px-1.5" : "px-3 py-2.5",
         draggable && "cursor-grab active:cursor-grabbing",
         dimmed && "opacity-40",
         className,
@@ -90,7 +90,7 @@ export function BookingBlock({
         <span className={cn("min-w-0 flex-1 truncate font-semibold leading-tight", compact ? "text-[13.5px]" : "text-[14.5px]", unassigned ? "text-[#7a5410]" : tone.text)}>{job?.title ?? "Project"}</span>
         {conflict ? <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-destructive" /> : null}
       </span>
-      <span className={cn("mt-0.5 truncate leading-tight text-foreground/75", compact ? "text-[12.5px]" : "text-[13px]")}>
+      <span className={cn("mt-0.5 truncate leading-tight text-foreground/75 @max-[72px]:hidden", compact ? "text-[12.5px]" : "text-[13px]")}>
         {compact ? (
           <>
             <span className="tabular">{time}</span>
@@ -248,10 +248,11 @@ export const shiftBetween = (from: string, to: string) => daysBetween(from, to);
 
 /* -------------------------------- View switch -------------------------------- */
 
-export function ViewSwitch({ value, onChange }: { value: DiaryView; onChange: (v: DiaryView) => void }) {
+/** A compact segmented control (Diary period and display). */
+export function Segmented<T extends string>({ label, value, options, onChange, className }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
   return (
-    <div role="radiogroup" aria-label="Diary view" className="flex h-11 items-center rounded-lg bg-[#efeae2] p-1">
-      {DIARY_VIEWS.map((v) => (
+    <div role="radiogroup" aria-label={label} className={cn("flex h-11 items-center rounded-lg bg-[#efeae2] p-1", className)}>
+      {options.map((v) => (
         <button
           key={v.value}
           type="button"
@@ -259,7 +260,7 @@ export function ViewSwitch({ value, onChange }: { value: DiaryView; onChange: (v
           aria-checked={value === v.value}
           onClick={() => onChange(v.value)}
           className={cn(
-            "h-9 rounded-md px-4 text-[15px] font-medium transition-colors",
+            "h-9 flex-1 rounded-md px-3 text-[15px] font-medium transition-colors xl:px-4",
             value === v.value ? "bg-card text-heading shadow-[0_1px_2px_rgb(17_17_17/0.08),0_0_0_1px_rgb(17_17_17/0.04)]" : "text-muted-foreground hover:text-heading",
           )}
         >
