@@ -132,6 +132,7 @@ function ProjectCards({ projects, bookings, from, to, empty, onJob }: { projects
                 <span className="block truncate text-[14px] text-muted-foreground">{p.job.customerName}</span>
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13.5px] text-subtle">
                   <span>Planned {p.start === p.end ? formatDayShort(p.start) : `${formatDayShort(p.start)} – ${formatDayShort(p.end)}`}</span>
+                  {p.originalEnd ? <span className="font-semibold text-amber-800">Extended (was {formatDayShort(p.originalEnd)})</span> : null}
                   {allocated ? null : (
                     <span className="inline-flex items-center gap-1 font-semibold text-warn-fg">
                       <AlertTriangle className="size-3.5" aria-hidden /> No one allocated

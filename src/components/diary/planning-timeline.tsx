@@ -17,7 +17,8 @@
  */
 import * as React from "react";
 import { AlertTriangle, CalendarRange } from "lucide-react";
-import { formatDayLong, formatDayShort } from "@/lib/dates";
+import { addDays, formatDayLong, formatDayShort } from "@/lib/dates";
+import { calendarDays } from "@/lib/extensions";
 import { allocatedIn, layoutSegments, plannedProjects, undatedLiveProjects, type Conflict, type DiaryDisplay, type DiaryPeriod, type PlannedProject } from "@/lib/diary";
 import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -176,10 +177,14 @@ function SectionLabel({ title, hint, icon: Icon }: { title: string; hint: string
 /** One project across its planned dates. The name is written on the bar — colour is only a second cue. */
 function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: PlannedProject; days: string[]; today: string; cols: string; month: boolean; allocated: boolean; onOpen: () => void }) {
   const tone = jobTone(p.job.id);
-  const seg = layoutSegments([p], days, (x) => [x.start, x.end]).segments;
+  // An extended project is drawn as its original plan plus a hatched extension (from the day after the original finish).
+  type Part = { kind: "plan" | "ext"; start: string; end: string };
+  const parts: Part[] = p.originalEnd ? [{ kind: "plan", start: p.start, end: p.originalEnd }, { kind: "ext", start: addDays(p.originalEnd, 1), end: p.end }] : [{ kind: "plan", start: p.start, end: p.end }];
+  const seg = layoutSegments(parts, days, (x) => [x.start, x.end]).segments.map((s) => ({ ...s, lane: 0 }));
+  const extDays = p.originalEnd ? calendarDays(p.originalEnd, p.end) : 0;
   const dates = p.start === p.end ? formatDayShort(p.start) : `${formatDayShort(p.start)} – ${formatDayShort(p.end)}`;
   const town = jobTown(p.job);
-  const label = `${p.job.title}, ${p.job.customerName}${town ? `, ${town}` : ""}. Planned ${dates}.${allocated ? "" : " No one allocated in this period."}`;
+  const label = `${p.job.title}, ${p.job.customerName}${town ? `, ${town}` : ""}. Planned ${dates}${p.originalEnd ? ` (extended from ${formatDayShort(p.originalEnd)})` : ""}.${allocated ? "" : " No one allocated in this period."}`;
   return (
     <div className="grid border-b border-line" style={{ gridTemplateColumns: `${LABEL_W}px ${cols}` }}>
       <button type="button" onClick={onOpen} className="flex min-w-0 items-center gap-2.5 px-4 py-2 text-left hover:bg-surface-2" aria-label={`Open ${p.job.title}`}>
@@ -196,8 +201,22 @@ function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: Pla
         {days.map((d, i) => (
           <div key={d} style={{ gridColumn: i + 1, gridRow: 1 }} className={cn("border-l border-line", month && isMonday(d) && "border-l-line-strong", isWeekend(d) && d !== today && "bg-[#fbfaf8]", d === today && "bg-copper-50/40")} />
         ))}
-        {seg.map((s) => (
-          <div key={s.col} className="relative z-10 px-1 py-1.5" style={{ gridColumn: `${s.col + 1} / span ${s.span}`, gridRow: 1 }}>
+        {seg.map((s) =>
+          s.item.kind === "ext" ? (
+            <div key={`x${s.col}`} className={cn("relative z-10 py-1.5", s.continuesBefore ? "pr-1" : "pr-1")} style={{ gridColumn: `${s.col + 1} / span ${s.span}`, gridRow: 1 }}>
+              <button
+                type="button"
+                onClick={onOpen}
+                title={`${p.job.title}: extended by ${extDays} day${extDays === 1 ? "" : "s"} (originally finishing ${formatDayShort(p.originalEnd!)})`}
+                aria-label={`${p.job.title} extension, ${extDays} days, originally finishing ${formatDayShort(p.originalEnd!)}`}
+                className={cn("@container relative flex h-full w-full min-w-0 items-center overflow-hidden rounded-r-md border border-dashed border-l-0 px-2 text-left [background-image:repeating-linear-gradient(135deg,transparent_0_6px,rgb(0_0_0/0.07)_6px_12px)]", tone.card, s.continuesAfter && "rounded-r-none border-r-0")}
+                style={{ borderColor: "rgb(0 0 0 / 0.18)" }}
+              >
+                <span className={cn("truncate text-[12px] font-semibold @max-[44px]:sr-only", tone.text)}>+{extDays}d extension</span>
+              </button>
+            </div>
+          ) : (
+          <div key={s.col} className={cn("relative z-10 py-1.5", p.originalEnd && !s.continuesAfter ? "pl-1" : "px-1")} style={{ gridColumn: `${s.col + 1} / span ${s.span}`, gridRow: 1 }}>
             <button
               type="button"
               onClick={onOpen}
@@ -207,7 +226,7 @@ function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: Pla
                 "@container relative flex h-full w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border border-dashed px-2.5 text-left transition-shadow hover:shadow-[var(--shadow-md)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-copper-500",
                 tone.card,
                 s.continuesBefore && "rounded-l-none border-l-0",
-                s.continuesAfter && "rounded-r-none border-r-0",
+                (s.continuesAfter || p.originalEnd) && "rounded-r-none border-r-0",
               )}
               style={{ borderColor: "rgb(0 0 0 / 0.18)" }}
             >
@@ -221,7 +240,8 @@ function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: Pla
               )}
             </button>
           </div>
-        ))}
+          ),
+        )}
       </div>
     </div>
   );

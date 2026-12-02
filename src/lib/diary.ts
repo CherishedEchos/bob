@@ -48,6 +48,8 @@ export interface PlannedProject {
   job: Job;
   start: string;
   end: string;
+  /** Original planned finish when the project has been extended (the extension runs from the day after). */
+  originalEnd?: string;
 }
 const NOT_LIVE = new Set(["quoted", "completed", "lost"]);
 export function plannedProjects(jobs: Iterable<Job>, from: string, to: string): PlannedProject[] {
@@ -56,7 +58,7 @@ export function plannedProjects(jobs: Iterable<Job>, from: string, to: string): 
     if (NOT_LIVE.has(j.status) || !j.startDate) continue;
     const end = j.endDate && j.endDate >= j.startDate ? j.endDate : j.startDate;
     if (end < from || j.startDate > to) continue;
-    out.push({ job: j, start: j.startDate, end });
+    out.push({ job: j, start: j.startDate, end, originalEnd: j.plannedEndDate && j.plannedEndDate < end ? j.plannedEndDate : undefined });
   }
   return out.sort((a, b) => a.start.localeCompare(b.start) || a.job.title.localeCompare(b.job.title));
 }

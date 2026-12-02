@@ -34,6 +34,7 @@ import { resolveJobs } from "./resolve";
 import { workspaceReadTools } from "./tools-workspace";
 import { workspaceActionTools } from "./tools-actions";
 import { tenderActionTools, tenderReadTools } from "./tools-tenders";
+import { scheduleActionTools, scheduleReadTools } from "./tools-schedule";
 
 /* --------------------------------- Types --------------------------------- */
 
@@ -1231,7 +1232,7 @@ const actionTools: ActionTool<any, any>[] = [
   createFollowUp, addNote, createJob, addJobExpense, sendEmail, saveEmailDraft, createQuote, createInvoice, sendInvoice, recordPayment, markReplied, setEnquiryStatus,
 ];
 
-export const TOOLS: Record<string, AnyTool> = Object.fromEntries([...readTools, ...workspaceReadTools, ...tenderReadTools, ...actionTools, ...workspaceActionTools, ...tenderActionTools].map((t) => [t.name, t]));
+export const TOOLS: Record<string, AnyTool> = Object.fromEntries([...readTools, ...workspaceReadTools, ...tenderReadTools, ...scheduleReadTools, ...actionTools, ...workspaceActionTools, ...tenderActionTools, ...scheduleActionTools].map((t) => [t.name, t]));
 
 export function getTool(name: string): AnyTool | undefined {
   return TOOLS[name];

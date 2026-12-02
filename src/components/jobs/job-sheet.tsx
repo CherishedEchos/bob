@@ -12,12 +12,13 @@ import { ExtrasPanel } from "@/components/jobs/variations";
 
 import * as React from "react";
 import { PackageCheck } from "lucide-react";
-import { AlarmClock, Camera, Download, FileArchive, Loader2, Mail, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, Lock, Hammer, Inbox, MapPin, MoreHorizontal, Navigation, Package, Pencil, Phone, PoundSterling, ReceiptText, Trash2, UserRound } from "lucide-react";
+import { AlarmClock, Camera, Download, FileArchive, Loader2, Mail, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Lock, Hammer, Inbox, MapPin, MoreHorizontal, Navigation, Package, Pencil, Phone, PoundSterling, ReceiptText, Trash2, UserRound } from "lucide-react";
 import type { JobTab } from "@/lib/store/ui";
 import { jobFinancials, type JobFinancials } from "@/lib/job-financials";
 import { JobCover, jobCovers } from "@/components/jobs/job-cover";
 import { JOB_STATUS_STYLE } from "@/components/jobs/job-status";
 import { JobCrew, JobMaterials, JobSchedule, JobTasks, SharedInstructions } from "./job-parts";
+import { ProjectSchedulePanel } from "./extend-project";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import {
@@ -25,7 +26,6 @@ import {
 } from "@/lib/derive";
 import { addDaysKey, cn, firstName, formatDateKey, gbp, timeAgo, todayKey } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Menu, type MenuItem } from "@/components/ui/menu";
@@ -213,7 +213,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
                   </a>
                 ) : null}
               </div>
-              <JobDates job={j} />
+              <ProjectSchedulePanel job={j} />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center xl:justify-end [&>*]:min-w-0">
@@ -755,71 +755,6 @@ function StatusControl({ job: j }: { job: Job }) {
       </select>
       {editable ? <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 opacity-80" /> : null}
     </label>
-  );
-}
-
-/** Start and finish dates: shown plainly, edited in place, and fine to leave blank. */
-function JobDates({ job: j }: { job: Job }) {
-  const { actions, can } = useStore();
-  const [editing, setEditing] = React.useState(false);
-  const [start, setStart] = React.useState(j.startDate ?? "");
-  const [end, setEnd] = React.useState(j.endDate ?? "");
-  const [error, setError] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    setStart(j.startDate ?? "");
-    setEnd(j.endDate ?? "");
-  }, [j.startDate, j.endDate]);
-  const show = (d?: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "Not set");
-  const save = async () => {
-    if (start && end && end < start) return setError("The finish date can't be before the start.");
-    const res = await actions.updateJob(j.id, { startDate: start || null, endDate: end || null });
-    if (!res.ok) return setError(Object.values(res.errors)[0] ?? "Couldn't save the dates");
-    toast("Dates saved", "success");
-    setError(null);
-    setEditing(false);
-  };
-  if (editing)
-    return (
-      <form
-        className="mt-3 flex flex-wrap items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
-        <label className="block">
-          <span className="mb-1 block text-[13.5px] font-medium text-subtle">Start</span>
-          <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} className="w-[170px]" aria-label="Start date" />
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-[13.5px] font-medium text-subtle">Finish</span>
-          <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="w-[170px]" aria-label="Finish date" />
-        </label>
-        <Button type="submit">
-          <Check /> Save dates
-        </Button>
-        <Button variant="ghost" onClick={() => setEditing(false)}>
-          Cancel
-        </Button>
-        {error ? <p role="alert" className="w-full text-[14px] text-danger-fg">{error}</p> : <p className="w-full text-[13.5px] text-subtle">Leave a date empty if you don&apos;t know it yet.</p>}
-      </form>
-    );
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[15.5px]">
-      <span>
-        <span className="text-subtle">Start </span>
-        <strong className={cn("font-semibold", j.startDate ? "text-heading" : "text-subtle")}>{show(j.startDate)}</strong>
-      </span>
-      <span>
-        <span className="text-subtle">Finish </span>
-        <strong className={cn("font-semibold", j.endDate ? "text-heading" : "text-subtle")}>{show(j.endDate)}</strong>
-      </span>
-      {can("jobs.write") ? (
-        <button type="button" onClick={() => setEditing(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-[14.5px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
-          <Pencil className="size-4" aria-hidden /> Edit dates
-        </button>
-      ) : null}
-    </div>
   );
 }
 

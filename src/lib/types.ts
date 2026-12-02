@@ -248,6 +248,11 @@ export interface Job {
   siteAddress?: string;
   /** Optional what3words address for the site, e.g. "filled.count.soap". */
   what3words?: string;
+  /** Original planned start/finish, recorded when the project is first extended (absent = never extended). */
+  plannedStartDate?: string;
+  plannedEndDate?: string;
+  /** Actual completion date (YYYY-MM-DD), kept separate from the planned finish so overruns can be measured. */
+  completedOn?: string;
   /** Instructions shared with the people booked on this job (notes stay internal). */
   sharedNotes?: string;
   /** Site access: side gate, where to park, which entrance. Shown to people booked; never in calendar feeds. */
@@ -796,6 +801,7 @@ export interface Snapshot {
   absences: Absence[];
   updates: JobUpdate[];
   variations: Variation[];
+  projectExtensions: ProjectExtension[];
   reports: HandoverReport[];
   reportVersions: ReportVersion[];
   followUps: CustomerFollowUp[];
@@ -849,4 +855,22 @@ export interface CustomerFollowUp {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Why a project was extended (fixed list, for reporting). */
+export type ExtensionReason = "customer_requirements" | "scope_change" | "material_delays" | "labour_availability" | "weather" | "subcontractor_delays" | "site_issues" | "other";
+
+/** One "Extend project": the finish date moved later, with why and who. Never fabricated for older projects. */
+export interface ProjectExtension {
+  id: ID;
+  jobId: ID;
+  previousEnd: string;
+  newEnd: string;
+  /** Calendar days added. */
+  days: number;
+  reason: ExtensionReason;
+  notes?: string;
+  createdBy: string;
+  createdByUserId?: string;
+  createdAt: string;
 }

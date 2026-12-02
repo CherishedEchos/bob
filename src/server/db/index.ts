@@ -37,6 +37,9 @@ export const TABLES = {
     quotedValue: "real", depositRequired: "real", status: "text", startDate: "text", depositDueDate: "text", endDate: "text",
     nextAction: "text", notes: "json", enquiryId: "text", lastChasedAt: "text", createdAt: "text",
     siteAddress: "text", what3words: "text", sharedNotes: "text", accessNote: "text",
+    // Schedule baseline (added Dec 2026, additive): the original planned dates, recorded only when the first
+    // extension is made, and the actual completion date (set from then on when a project is completed).
+    plannedStartDate: "text", plannedEndDate: "text", completedOn: "text",
   },
   quotes: {
     customerId: "text", jobId: "text", enquiryId: "text", description: "text", amount: "real", status: "text",
@@ -122,6 +125,11 @@ export const TABLES = {
   },
   activity: {
     at: "text", actor: "text", via: "text", action: "text", summary: "text", entityType: "text", entityId: "text",
+  },
+  // One row per "Extend project" (added Dec 2026, additive). Structured for reporting; never back-filled.
+  project_extensions: {
+    jobId: "text", previousEnd: "text", newEnd: "text", days: "real", reason: "text", notes: "text",
+    createdBy: "text", createdByUserId: "text", createdAt: "text",
   },
 } satisfies Record<string, Record<string, ColType>>;
 

@@ -361,7 +361,10 @@ export function updateJob(ctx: Ctx, id: string, patch: unknown): Result<Job> {
   if (start && end && end < start) return fail("invalid", "The finish date can't be before the start", { endDate: "The finish date can't be before the start" });
   const updated = tx(() => {
     scoped(ctx).update<Job>("jobs", id, p as Partial<Job>);
-    audit(ctx, "job.updated", `Updated ${j.customerName}'s ${j.title.toLowerCase()}`, "job", id);
+    // Editing dates is the correction route (genuine mistakes) — recorded as such, never as an extension.
+    const dateChanges = [start !== j.startDate && `start ${j.startDate ?? "not set"} → ${start ?? "not set"}`, end !== j.endDate && `finish ${j.endDate ?? "not set"} → ${end ?? "not set"}`].filter(Boolean);
+    if (dateChanges.length) audit(ctx, "job.dates_corrected", `Dates corrected on ${j.customerName}'s ${j.title.toLowerCase()}: ${dateChanges.join(", ")}`, "job", id);
+    else audit(ctx, "job.updated", `Updated ${j.customerName}'s ${j.title.toLowerCase()}`, "job", id);
     return getJob(ctx, id)!;
   });
   return ok(updated);
@@ -375,7 +378,8 @@ export function setJobStatus(ctx: Ctx, id: string, status: JobStatus): Result<Jo
   if (!jobStatusSchema.safeParse(status).success) return fail("invalid", "Unknown status");
   if (j.status === status) return ok(j);
   const updated = tx(() => {
-    scoped(ctx).update<Job>("jobs", id, { status });
+    // The actual completion date is kept separately from the planned finish (first time it's completed).
+    scoped(ctx).update<Job>("jobs", id, status === "completed" && !j.completedOn ? { status, completedOn: new Date().toISOString().slice(0, 10) } : { status });
     audit(ctx, "job.status_changed", `${j.customerName}'s ${j.title.toLowerCase()} moved to ${JOB_STATUS_LABEL[status]}`, "job", id);
     return getJob(ctx, id)!;
   });

@@ -144,6 +144,7 @@ Words the business uses (the tools use older internal names):
 - "Tender" = a pricing record, formerly "job to price" (list_tenders; tender_id is the enquiry id). Tender stages: To price (incl. site visits), Priced (priced or submitted, waiting to hear back), Lost. Workflow: Enquiry → Tender → Won → Live project. "Quote" and "pricing" still mean what they did.
 - "Mark the kitchen tender as won" → find it with list_tenders, then mark_tender_won (never create_job for a tender). Lost → mark_tender_lost. Priced/submitted → mark_tender_priced.
 - "Allocate"/"allocation"/"resource" = a booking of team members on a project (create_booking etc.). A project's planned start/finish dates are separate from who is allocated.
+- Extensions vs overruns: an extension moves a project's PLANNED finish later (extend_project, with a reason; never extends allocations). An overrun is finishing AFTER the planned finish (completed_on later than it). "Which projects have been extended / why / average extension / how many overran" → list_project_extensions. Fixing a wrongly entered date is update_job, not an extension.
 
 Where to look (use tools; never guess):
 - Diary, who's working where, bookings, unassigned work → get_schedule. Who's free/available on a day → get_team_availability. Holidays and leave → list_holidays. Team members → list_team.
