@@ -8,6 +8,7 @@ import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import { formatDayShort, formatTimeRange, relativeDay, relativeDayInline } from "@/lib/dates";
 import { bookingEndDate } from "@/lib/schedule";
+import { allocationBlockedReason, canAllocateTo } from "@/lib/derive";
 import type { Job, MaterialStatus } from "@/lib/types";
 import { addDaysKey, cn, daysFromToday, todayKey } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -227,7 +228,8 @@ export function JobSchedule({ job: j }: { job: Job }) {
   );
   return (
     <section className="px-5 py-5 sm:px-6">
-      {can("schedule.manage") ? (
+      {can("schedule.manage") && !canAllocateTo(j) ? <p className="rounded-xl bg-surface-2 px-4 py-3 text-[15px] text-muted-foreground">{allocationBlockedReason(j)}</p> : null}
+      {can("schedule.manage") && canAllocateTo(j) ? (
         <Button onClick={() => ui.openForm({ form: "booking", jobId: j.id })} className="w-full sm:w-auto">
           <CalendarPlus /> Allocate Resource
         </Button>
