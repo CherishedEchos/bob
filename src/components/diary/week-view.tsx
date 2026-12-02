@@ -119,7 +119,7 @@ export function WeekView({
                   <button
                     type="button"
                     onClick={() => onAdd(d)}
-                    aria-label={`Schedule work on ${formatDayLong(d)}`}
+                    aria-label={`Allocate a resource on ${formatDayLong(d)}`}
                     className="flex h-9 w-full items-center justify-center gap-1 rounded-md text-[13.5px] font-medium text-subtle opacity-0 transition hover:bg-card hover:text-foreground hover:ring-1 hover:ring-line-strong focus-visible:opacity-100 group-hover/day:opacity-100"
                   >
                     <Plus className="size-3.5" aria-hidden /> Add
@@ -181,7 +181,7 @@ function LeaveLegend({ absences, days }: { absences: Absence[]; days: string[] }
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-[13px] text-subtle">
       <span className="inline-flex items-center gap-1.5">
-        <span className="h-2.5 w-4 rounded-sm bg-[#fdf1e6] ring-1 ring-[#f6d9bf]" /> Each job keeps its colour
+        <span className="h-2.5 w-4 rounded-sm bg-[#fdf1e6] ring-1 ring-[#f6d9bf]" /> Each project keeps its colour
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span className="h-2.5 w-4 rounded-sm bg-[#fffbf2] ring-1 ring-warning/60" /> Needs someone

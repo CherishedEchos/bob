@@ -87,7 +87,7 @@ export function BookingBlock({
     >
       {continuesBefore ? null : <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", unassigned ? "bg-warning" : tone.bar)} />}
       <span className="flex min-w-0 items-start gap-1.5">
-        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-tight", compact ? "text-[13.5px]" : "text-[14.5px]", unassigned ? "text-[#7a5410]" : tone.text)}>{job?.title ?? "Job"}</span>
+        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-tight", compact ? "text-[13.5px]" : "text-[14.5px]", unassigned ? "text-[#7a5410]" : tone.text)}>{job?.title ?? "Project"}</span>
         {conflict ? <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-destructive" /> : null}
       </span>
       <span className={cn("mt-0.5 truncate leading-tight text-foreground/75", compact ? "text-[12.5px]" : "text-[13px]")}>

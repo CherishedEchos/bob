@@ -46,7 +46,7 @@ const cleanStage = (v: unknown): UpdateStage | undefined => (STAGES.includes(v a
 /** Save a new update. A note is optional (photos are added next, each on its own request). */
 export function createUpdate(ctx: Ctx, input: { jobId?: unknown; note?: unknown; stage?: unknown; clientRef?: unknown }): Result<JobUpdate & { existed: boolean }> {
   const jobId = typeof input.jobId === "string" ? input.jobId : "";
-  if (!mayUseJob(ctx, jobId)) return fail("not_found", "Job not found");
+  if (!mayUseJob(ctx, jobId)) return fail("not_found", "Project not found");
   const clientRef = typeof input.clientRef === "string" && input.clientRef.length <= 80 ? input.clientRef : undefined;
   const db = scoped(ctx);
   if (clientRef) {
@@ -54,7 +54,7 @@ export function createUpdate(ctx: Ctx, input: { jobId?: unknown; note?: unknown;
     if (prior && prior.jobId === jobId) return ok({ ...meta(prior), existed: true });
   }
   const note = cleanNote(input.note);
-  if (note && SECRETY.test(note)) return fail("invalid", "That looks like an entry code or password. Keep codes out of job updates — customers may see them.", { note: "Remove the code" });
+  if (note && SECRETY.test(note)) return fail("invalid", "That looks like an entry code or password. Keep codes out of project updates — customers may see them.", { note: "Remove the code" });
   const job = db.get<Job>("jobs", jobId)!;
   const row: Row = { id: uid("upd"), jobId, note, stage: cleanStage(input.stage), authorName: ctx.userName, authorUserId: ctx.userId, createdAt: now(), updatedAt: now(), clientRef };
   try {
@@ -90,13 +90,13 @@ export function editUpdate(ctx: Ctx, id: string, patch: { note?: unknown; stage?
   const next: Partial<Row> = { updatedAt: now() };
   if (patch.note !== undefined) {
     const note = cleanNote(patch.note);
-    if (note && SECRETY.test(note)) return fail("invalid", "That looks like an entry code or password. Keep codes out of job updates.", { note: "Remove the code" });
+    if (note && SECRETY.test(note)) return fail("invalid", "That looks like an entry code or password. Keep codes out of project updates.", { note: "Remove the code" });
     next.note = note ?? (null as unknown as undefined);
   }
   if (patch.stage !== undefined) next.stage = cleanStage(patch.stage) ?? (null as unknown as undefined);
   const out = tx(() => {
     const r = db.update<Row>("job_updates", id, next)!;
-    audit(ctx, "job.update_edited", "Job update edited", "job", u.jobId);
+    audit(ctx, "job.update_edited", "Project update edited", "job", u.jobId);
     return r;
   });
   return ok(meta(out));
@@ -111,7 +111,7 @@ export function deleteUpdate(ctx: Ctx, id: string): Result<{ id: string }> {
   tx(() => {
     db.update<Row>("job_updates", id, { deletedAt: now() });
     getDb().prepare("UPDATE job_files SET update_id = NULL WHERE org_id = ? AND update_id = ?").run(ctx.orgId, id);
-    audit(ctx, "job.update_removed", "Job update removed (its photos stay in Files & photos)", "job", u.jobId);
+    audit(ctx, "job.update_removed", "Project update removed (its photos stay in Files & photos)", "job", u.jobId);
   });
   return ok({ id });
 }

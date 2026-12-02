@@ -200,6 +200,8 @@ export function JobSchedule({ job: j }: { job: Job }) {
   const upcoming = mine.filter((b) => bookingEndDate(b) >= today);
   const past = mine.filter((b) => bookingEndDate(b) < today).reverse();
   const people = new Map(data.people.map((p) => [p.id, p]));
+  // Project dates and allocations are separate: an allocation outside the planned dates is flagged for review, never blocked.
+  const outsidePlan = (b: (typeof mine)[number]) => (!!j.startDate && b.date < j.startDate) || (!!(j.endDate ?? j.startDate) && bookingEndDate(b) > (j.endDate ?? j.startDate)!);
   const Row = ({ b }: { b: (typeof mine)[number] }) => (
     <li>
       <button
@@ -217,6 +219,7 @@ export function JobSchedule({ job: j }: { job: Job }) {
             {b.personIds.length ? b.personIds.map((id) => people.get(id)?.name ?? "Someone").join(", ") : <span className="font-semibold text-warn-fg">Needs someone</span>}
           </span>
           {b.notes ? <span className="mt-0.5 block text-[14.5px] text-muted-foreground">{b.notes}</span> : null}
+          {outsidePlan(b) ? <span className="mt-0.5 block text-[14px] font-medium text-warn-fg">Outside the planned project dates — check this is right</span> : null}
         </span>
         {can("schedule.manage") ? <span className="text-[15px] font-semibold text-accent-fg">Edit</span> : null}
       </button>
@@ -226,14 +229,14 @@ export function JobSchedule({ job: j }: { job: Job }) {
     <section className="px-5 py-5 sm:px-6">
       {can("schedule.manage") ? (
         <Button onClick={() => ui.openForm({ form: "booking", jobId: j.id })} className="w-full sm:w-auto">
-          <CalendarPlus /> Schedule work
+          <CalendarPlus /> Allocate Resource
         </Button>
       ) : null}
-      <h3 className="mt-5 text-[15px] font-semibold tracking-[-0.01em] text-heading">Booked</h3>
-      {upcoming.length ? <ul className="mt-1 divide-y divide-line">{upcoming.map((b) => <Row key={b.id} b={b} />)}</ul> : <p className="mt-2 text-[15px] text-muted-foreground">Nothing booked yet.</p>}
+      <h3 className="mt-5 text-[15px] font-semibold tracking-[-0.01em] text-heading">Allocated resources</h3>
+      {upcoming.length ? <ul className="mt-1 divide-y divide-line">{upcoming.map((b) => <Row key={b.id} b={b} />)}</ul> : <p className="mt-2 text-[15px] text-muted-foreground">No one allocated yet.</p>}
       {past.length ? (
         <>
-          <h3 className="mt-6 text-[15px] font-semibold tracking-[-0.01em] text-heading">Done</h3>
+          <h3 className="mt-6 text-[15px] font-semibold tracking-[-0.01em] text-heading">Past allocations</h3>
           <ul className="mt-1 divide-y divide-line">{past.map((b) => <Row key={b.id} b={b} />)}</ul>
         </>
       ) : null}
@@ -287,7 +290,7 @@ export function JobTasks({ job: j }: { job: Job }) {
           })}
         </ul>
       ) : (
-        <p className="mt-3 text-[15px] text-muted-foreground">No tasks on this job.</p>
+        <p className="mt-3 text-[15px] text-muted-foreground">No tasks on this project.</p>
       )}
     </section>
   );

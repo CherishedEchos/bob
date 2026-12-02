@@ -34,7 +34,7 @@ describe("Incorrect / ambiguous customer matches", () => {
   it("customer exists but not in that town → refuses rather than picking another job", async () => {
     const c = new Chat(ctxFor(N93_OWNER));
     await c.say("invoice Sophie Lambert £500 for the job in Horley");
-    expect(c.text).toMatch(/can't find a job for Sophie Lambert in Horley/);
+    expect(c.text).toMatch(/can't find a project for Sophie Lambert in Horley/);
     expect(c.text).toMatch(/haven't created anything/);
   });
 

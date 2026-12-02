@@ -40,7 +40,7 @@ export function addPhoto(ctx: Ctx, input: unknown): Result<Photo> {
   const v = parsed.data;
   const db = scoped(ctx);
   const target = v.relatedType === "job" ? db.get<Job>("jobs", v.relatedId) : db.get<Enquiry>("enquiries", v.relatedId);
-  if (!target) return fail("not_found", v.relatedType === "job" ? "Job not found" : "Enquiry not found");
+  if (!target) return fail("not_found", v.relatedType === "job" ? "Project not found" : "Enquiry not found");
   const b64 = v.dataBase64.replace(/^data:[^,]+,/, "");
   if (!/^[A-Za-z0-9+/=\s]+$/.test(b64)) return fail("invalid", "That photo couldn't be read. Try another.");
   const bytes = Math.floor((b64.replace(/\s/g, "").length * 3) / 4);
@@ -58,7 +58,7 @@ export function addPhoto(ctx: Ctx, input: unknown): Result<Photo> {
     createdAt: new Date().toISOString(),
     createdBy: ctx.userName,
   };
-  const label = v.relatedType === "job" ? `${(target as Job).title} job` : `${(target as Enquiry).customerName}'s enquiry`;
+  const label = v.relatedType === "job" ? `${(target as Job).title} project` : `${(target as Enquiry).customerName}'s enquiry`;
   tx(() => {
     db.insert("photos", photo);
     audit(ctx, "photo.added", `Photo added to ${label}${v.caption ? `: ${v.caption}` : ""}`, v.relatedType, v.relatedId);

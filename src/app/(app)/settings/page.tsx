@@ -184,7 +184,7 @@ function SettingsInner() {
           </ul>
           <dl className="mt-3 space-y-1 text-[14.5px] text-subtle">
             <div><dt className="inline font-medium text-foreground">Admin</dt> <dd className="inline">— everything, including money, settings and the team.</dd></div>
-            <div><dt className="inline font-medium text-foreground">Staff</dt> <dd className="inline">— diary, jobs, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings.</dd></div>
+            <div><dt className="inline font-medium text-foreground">Staff</dt> <dd className="inline">— diary, projects, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings.</dd></div>
           </dl>
           <p className="mt-3 text-[14.5px] text-subtle">Invite someone, or change their access, from Team.</p>
         </Section>
@@ -425,7 +425,7 @@ function FollowUpSection({ org, owner, save }: { org: OrgConfig; owner: boolean;
           <input type="checkbox" className="mt-1 size-5 accent-[var(--color-copper-500)]" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} disabled={!owner} />
           <span className="text-[15px]">
             <span className="block font-semibold">Ask customers for a Google review</span>
-            <span className="block text-muted-foreground">The same honest request to every customer, once per job. Bob never asks only happy customers and never says a review was left.</span>
+            <span className="block text-muted-foreground">The same honest request to every customer, once per project. Bob never asks only happy customers and never says a review was left.</span>
           </span>
         </label>
         <fieldset>
@@ -446,7 +446,7 @@ function FollowUpSection({ org, owner, save }: { org: OrgConfig; owner: boolean;
           <input type="checkbox" className="mt-1 size-5 accent-[var(--color-copper-500)]" checked={reminder} onChange={(e) => setReminder(e.target.checked)} disabled={!owner} />
           <span className="text-[15px]">
             <span className="block font-semibold">One reminder after seven days</span>
-            <span className="block text-muted-foreground">Only if a review was asked for. It can be cancelled on the job.</span>
+            <span className="block text-muted-foreground">Only if a review was asked for. It can be cancelled on the project.</span>
           </span>
         </label>
         <details className="rounded-xl ring-1 ring-line">
@@ -834,7 +834,7 @@ function PricesSection({ open }: { open: boolean }) {
             className="mt-1 size-4 accent-[var(--color-accent)]"
           />
           <span>
-            <span className="block text-[15.5px] font-semibold">Rough estimates in Jobs to price (pilot)</span>
+            <span className="block text-[15.5px] font-semibold">Rough estimates in Tenders (pilot)</span>
             <span className="block text-[14.5px] text-muted-foreground">Fitted furniture first. Uses only the prices below; anything without a price is left out and flagged. Never sent to a customer.</span>
           </span>
         </label>

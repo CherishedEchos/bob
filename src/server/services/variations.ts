@@ -53,11 +53,11 @@ export function saveVariation(ctx: Ctx, raw: unknown): Result<Variation> {
   const v = p.data;
   const db = scoped(ctx);
   const job = db.get<Job>("jobs", v.jobId);
-  if (!job) return fail("not_found", "Job not found");
-  if (v.invoiceId && db.get<Invoice>("invoices", v.invoiceId)?.jobId !== job.id) return fail("invalid", "That invoice isn't on this job.", { invoiceId: "Choose an invoice for this job" });
+  if (!job) return fail("not_found", "Project not found");
+  if (v.invoiceId && db.get<Invoice>("invoices", v.invoiceId)?.jobId !== job.id) return fail("invalid", "That invoice isn't on this project.", { invoiceId: "Choose an invoice for this project" });
   const existing = v.id ? db.get<Variation>("variations", v.id) : undefined;
   if (v.id && !existing) return fail("not_found", "Extra not found");
-  if (v.fileId && db.get<{ jobId?: string }>("job_files", v.fileId)?.jobId !== job.id) return fail("invalid", "That photo isn't on this job.");
+  if (v.fileId && db.get<{ jobId?: string }>("job_files", v.fileId)?.jobId !== job.id) return fail("invalid", "That photo isn't on this project.");
   const at = new Date().toISOString();
   // A decision (approved/declined) records who logged it and when; changing the decision re-records it.
   const decided = v.status !== "proposed";

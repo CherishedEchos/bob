@@ -275,7 +275,7 @@ export function createJob(ctx: Ctx, input: unknown): Result<Job> {
   const no = denied(ctx, "jobs.write");
   if (no) return no;
   const parsed = jobInputSchema.safeParse(input);
-  if (!parsed.success) return fail("invalid", "Check the job details.", toFieldErrors(parsed.error));
+  if (!parsed.success) return fail("invalid", "Check the project details.", toFieldErrors(parsed.error));
   const v = parsed.data;
   // Staff never set money: the job's value and deposit come from an admin (or the accepted quote).
   if (!can(ctx.role, "finance.read")) {
@@ -334,7 +334,7 @@ export function createJob(ctx: Ctx, input: unknown): Result<Job> {
     if (enquiryId) scoped(ctx).update<Enquiry>("enquiries", enquiryId, { status: "won", jobId: job.id, customerId });
     if (fromQuote) scoped(ctx).update<Quote>("quotes", fromQuote.id, { status: "accepted", jobId: job.id, respondedAt: fromQuote.respondedAt ?? now() });
     const full = getJob(ctx, job.id)!;
-    audit(ctx, "job.created", `Job added: ${full.title} for ${full.customerName}, ${full.location} (${gbp(full.quotedValue)})`, "job", job.id);
+    audit(ctx, "job.created", `Project added: ${full.title} for ${full.customerName}, ${full.location} (${gbp(full.quotedValue)})`, "job", job.id);
     return ok(full);
   });
 }
@@ -343,9 +343,9 @@ export function updateJob(ctx: Ctx, id: string, patch: unknown): Result<Job> {
   const no = denied(ctx, "jobs.write");
   if (no) return no;
   const j = getJob(ctx, id);
-  if (!j) return fail("not_found", "Job not found");
+  if (!j) return fail("not_found", "Project not found");
   const parsed = jobPatchSchema.safeParse(patch);
-  if (!parsed.success) return fail("invalid", "Check the job details.", toFieldErrors(parsed.error));
+  if (!parsed.success) return fail("invalid", "Check the project details.", toFieldErrors(parsed.error));
   const p = parsed.data as Record<string, unknown>;
   // Staff can't change money on a job, whatever the request says.
   if (!can(ctx.role, "finance.read")) {
@@ -371,7 +371,7 @@ export function setJobStatus(ctx: Ctx, id: string, status: JobStatus): Result<Jo
   const no = denied(ctx, "jobs.write");
   if (no) return no;
   const j = getJob(ctx, id);
-  if (!j) return fail("not_found", "Job not found");
+  if (!j) return fail("not_found", "Project not found");
   if (!jobStatusSchema.safeParse(status).success) return fail("invalid", "Unknown status");
   if (j.status === status) return ok(j);
   const updated = tx(() => {
@@ -386,7 +386,7 @@ export function addJobNote(ctx: Ctx, id: string, text: string): Result<Note> {
   const no = denied(ctx, "notes.write");
   if (no) return no;
   const j = getJob(ctx, id);
-  if (!j) return fail("not_found", "Job not found");
+  if (!j) return fail("not_found", "Project not found");
   const parsed = noteInputSchema.safeParse({ text });
   if (!parsed.success) return fail("invalid", "Write a note first.", toFieldErrors(parsed.error));
   const note = makeNote(ctx, parsed.data.text);
@@ -401,7 +401,7 @@ export function removeJobNote(ctx: Ctx, jobId: string, noteId: string): Result<t
   const no = denied(ctx, "notes.write");
   if (no) return no;
   const j = getJob(ctx, jobId);
-  if (!j) return fail("not_found", "Job not found");
+  if (!j) return fail("not_found", "Project not found");
   tx(() => {
     scoped(ctx).update<Job>("jobs", jobId, { notes: j.notes.filter((n) => n.id !== noteId) });
     audit(ctx, "job.note_removed", `Note removed from ${j.customerName}'s ${j.title.toLowerCase()}`, "job", jobId);
@@ -492,7 +492,7 @@ export function addExpense(ctx: Ctx, input: unknown): Result<Expense> {
   const parsed = expenseInputSchema.safeParse(input);
   if (!parsed.success) return fail("invalid", "Check the expense.", toFieldErrors(parsed.error));
   const j = getJob(ctx, parsed.data.jobId);
-  if (!j) return fail("not_found", "Job not found");
+  if (!j) return fail("not_found", "Project not found");
   const expense: Expense = { id: uid("exp"), ...parsed.data, recordedBy: ctx.userName, createdAt: now() };
   tx(() => {
     scoped(ctx).insert("expenses", expense);
@@ -617,7 +617,7 @@ export function convertToJob(ctx: Ctx, args: { enquiryId?: unknown; quoteId?: un
   const enquiryId = (typeof args.enquiryId === "string" ? args.enquiryId : undefined) ?? quote?.enquiryId;
   const e = enquiryId ? getEnquiry(ctx, enquiryId) : undefined;
   if (enquiryId && !e) return fail("not_found", "Enquiry not found");
-  if (!e && !quote) return fail("invalid", "Choose an enquiry or quote to turn into a job.");
+  if (!e && !quote) return fail("invalid", "Choose an enquiry or quote to turn into a project.");
   const existingId = e?.jobId ?? quote?.jobId;
   const existing = existingId ? getJob(ctx, existingId) : undefined;
   if (existing) return ok({ ...existing, existed: true });
@@ -632,7 +632,7 @@ export function convertToJob(ctx: Ctx, args: { enquiryId?: unknown; quoteId?: un
   const site = typeof args.siteAddress === "string" && args.siteAddress.trim() ? args.siteAddress.trim() : customer?.address ?? e?.location ?? customer?.town;
   const created = createJob(ctx, {
     customerId,
-    title: e?.title ?? acceptedQuote?.description ?? "New job",
+    title: e?.title ?? acceptedQuote?.description ?? "New project",
     description: e?.description ?? acceptedQuote?.description ?? "",
     location: e?.location ?? customer?.town ?? "Not set",
     quotedValue: acceptedQuote?.amount ?? 0,

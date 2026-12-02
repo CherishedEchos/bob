@@ -31,7 +31,7 @@ function HandoverPageInner() {
   if (!job)
     return (
       <p className="py-16 text-center text-[15.5px] text-muted-foreground">
-        Job not found. <Link href="/jobs" className="font-semibold text-accent-fg">Back to Jobs</Link>
+        Project not found. <Link href="/jobs" className="font-semibold text-accent-fg">Back to Projects</Link>
       </p>
     );
   return <HandoverWorkspace job={job} askedStep={askedStep} />;

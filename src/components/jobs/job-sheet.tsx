@@ -104,7 +104,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     { value: "overview", label: "Overview" },
     { value: "updates", label: "Progress & photos", count: data.updates.filter((u) => u.jobId === j.id).length + photoCount },
     { value: "documents", label: "Documents", count: docCount },
-    { value: "schedule", label: "Schedule", count: data.bookings.filter((b) => b.jobId === j.id && (b.endDate ?? b.date) >= today).length },
+    { value: "schedule", label: "Resources", count: data.bookings.filter((b) => b.jobId === j.id && (b.endDate ?? b.date) >= today).length },
     { value: "materials", label: "Materials & tasks", count: data.materials.filter((m) => m.jobId === j.id && m.status === "to_order").length + data.tasks.filter((t) => !t.done && t.relatedType === "job" && t.relatedId === j.id).length },
     ...(money ? [{ value: "extras" as const, label: "Extras", count: data.variations.filter((v) => v.jobId === j.id && v.status === "proposed").length || undefined }, { value: "financials" as const, label: "Financials" }] : []),
     ...(manager ? [{ value: "handover" as const, label: "Handover" }] : []),
@@ -170,7 +170,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     ) : null,
     can("schedule.manage") && j.status !== "completed" && j.status !== "lost" ? (
       <Button key="s" variant="secondary" className={quickBtn} onClick={() => ui.openForm({ form: "booking", jobId: j.id })}>
-        <CalendarPlus /> Schedule work
+        <CalendarPlus /> Allocate Resource
       </Button>
     ) : null,
     can("materials.write") ? (
@@ -188,7 +188,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
   return (
     <div className="mx-auto w-full max-w-[1480px]">
       <Link href="/jobs" className="mb-3 hidden h-9 items-center gap-1 rounded-lg pr-2 text-[15px] font-medium text-subtle hover:text-foreground lg:inline-flex">
-        <ChevronLeft className="size-4" aria-hidden /> Jobs
+        <ChevronLeft className="size-4" aria-hidden /> Projects
       </Link>
 
       {/* The job at a glance: what, who, where, status, when — and how to update it. */}
@@ -250,7 +250,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
       </header>
 
       {/* Sections: one at a time, each with a clear name. Phones get a grid of big buttons, not a sideways strip. */}
-      <nav aria-label="Job sections" className="mt-4 grid grid-cols-2 gap-2 sm:hidden">
+      <nav aria-label="Project sections" className="mt-4 grid grid-cols-2 gap-2 sm:hidden">
         {tabs.map((t) => (
           <button
             key={t.value}
@@ -271,7 +271,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
           </button>
         ))}
       </nav>
-      <div role="tablist" aria-label="Job sections" className="sticky top-0 z-10 -mx-4 mt-5 hidden flex-wrap gap-1 border-b border-line bg-background/95 px-4 backdrop-blur-xl sm:-mx-6 sm:flex sm:px-6 lg:mx-0 lg:px-0">
+      <div role="tablist" aria-label="Project sections" className="sticky top-0 z-10 -mx-4 mt-5 hidden flex-wrap gap-1 border-b border-line bg-background/95 px-4 backdrop-blur-xl sm:-mx-6 sm:flex sm:px-6 lg:mx-0 lg:px-0">
         {tabs.map((t) => (
           <button
             key={t.value}
@@ -472,7 +472,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[15px] text-subtle">No invoices for this job yet.</p>
+                  <p className="text-[15px] text-subtle">No invoices for this project yet.</p>
                 )}
               </Fold>
               <Fold title="Recorded costs" summary={expenses.length ? `${expenses.length} · ${gbp(f.expenses)}` : "None recorded"} last>
@@ -505,7 +505,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[15px] text-subtle">No costs recorded. Tell Bob “add £450 of materials to this job”, or use More → Add a cost.</p>
+                  <p className="text-[15px] text-subtle">No costs recorded. Tell Bob “add £450 of materials to this project”, or use More → Add a cost.</p>
                 )}
               </Fold>
             </div>
@@ -736,7 +736,7 @@ function StatusControl({ job: j }: { job: Job }) {
   const editable = can("jobs.write");
   return (
     <label className="relative inline-flex">
-      <span className="sr-only">Job status</span>
+      <span className="sr-only">Project status</span>
       <select
         value={j.status}
         disabled={!editable}

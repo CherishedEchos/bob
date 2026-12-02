@@ -95,7 +95,7 @@ export default function TasksPage() {
         <EmptyState
           icon={AlarmClock}
           title={view === "completed" ? "Nothing completed yet" : view === "today" ? "Nothing due today" : "Nothing coming up"}
-          body={view === "completed" ? undefined : "Add a task for yourself or someone in the team, or link it to a job."}
+          body={view === "completed" ? undefined : "Add a task for yourself or someone in the team, or link it to a project."}
         />
       ) : null}
       <div className="space-y-4">
@@ -196,7 +196,7 @@ function TaskRow({ task: t }: { task: Task }) {
           ) : null}
           {t.relatedType === "job" && t.relatedId ? (
             <button className="h-10 font-medium text-accent-fg" onClick={() => ui.openJob(t.relatedId!)}>
-              Open job
+              Open project
             </button>
           ) : t.relatedType === "enquiry" && t.relatedId ? (
             <button className="h-10 font-medium text-accent-fg" onClick={() => ui.openEnquiry(t.relatedId!)}>

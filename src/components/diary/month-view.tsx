@@ -125,7 +125,7 @@ export function MonthView({
                       s.continuesAfter && "rounded-r-none",
                     )}
                   >
-                    <span className="truncate">{job?.title ?? "Job"}</span>
+                    <span className="truncate">{job?.title ?? "Project"}</span>
                   </button>
                 </div>
               );

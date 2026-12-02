@@ -82,9 +82,9 @@ export function setClaudeClientForTests(f: (() => Pick<Anthropic, "beta">) | nul
 function focusNote(ctx: Ctx, state: BobState): string {
   const bits: string[] = [];
   const page = state.focus?.onPage;
-  if (page) bits.push(`The user is looking at the ${page.type} page for ${page.label} (${page.type}_id ${page.id}). A request that doesn't name another record is about this ${page.type} — e.g. "add another £450 for the shelving" on a job page is a variation on this job.`);
+  if (page) bits.push(`The user is looking at the ${page.type} page for ${page.label} (${page.type}_id ${page.id}). A request that doesn't name another record is about this ${page.type} — e.g. "add another £450 for the shelving" on a project page is a variation on this project.`);
   const job = state.focus?.jobId ? getJob(ctx, state.focus.jobId) : undefined;
-  if (job) bits.push(`Job in focus: ${job.customerName} — ${job.title}, ${job.siteAddress || job.location} (job_id ${job.id}). "That job", "it", "there" mean this job.`);
+  if (job) bits.push(`Project in focus: ${job.customerName} — ${job.title}, ${job.siteAddress || job.location} (job_id ${job.id}). "That project", "it", "there" mean this project.`);
   if (state.focus?.personName) bits.push(`Person last discussed: ${state.focus.personName}. "He", "she", "them" probably mean this person.`);
   if (state.focus?.customerName && (!job || job.customerName !== state.focus.customerName)) bits.push(`Customer last discussed: ${state.focus.customerName}.`);
   const draftId = state.invoice?.draftInvoiceId;
@@ -139,12 +139,18 @@ How to answer:
 - Voice: when a request was spoken (see the note at the end), keep the first paragraph short enough to read aloud and put detail after a blank line.
 - Don't repeat what a card on screen already shows, and don't list every record when a count and the top few will do.
 
+Words the business uses (the tools use older internal names):
+- "Project" / "live project" = a job (job tools, job_id). People say both "job" and "project" — treat them the same.
+- "Tender" = a pricing record, formerly "job to price" (list_tenders; tender_id is the enquiry id). Tender stages: To price (incl. site visits), Priced (priced or submitted, waiting to hear back), Lost. Workflow: Enquiry → Tender → Won → Live project. "Quote" and "pricing" still mean what they did.
+- "Mark the kitchen tender as won" → find it with list_tenders, then mark_tender_won (never create_job for a tender). Lost → mark_tender_lost. Priced/submitted → mark_tender_priced.
+- "Allocate"/"allocation"/"resource" = a booking of team members on a project (create_booking etc.). A project's planned start/finish dates are separate from who is allocated.
+
 Where to look (use tools; never guess):
 - Diary, who's working where, bookings, unassigned work → get_schedule. Who's free/available on a day → get_team_availability. Holidays and leave → list_holidays. Team members → list_team.
 - Double bookings or clashes ("have I double-booked anyone this week?") → find_double_bookings. "Move <person> onto <job> on <day>": book them on that job for that day (create_booking, same hours as their current booking that day if they have one) and take them off what they were on that day (update_booking removePeople) — two previews in one reply.
 - Materials and order status → list_materials ("this week" = needed by Sunday of this week, plus undated and late items). Which merchants to contact → list_merchants with only_with_items_to_order.
 - A job's full picture (crew, bookings, materials, tasks, updates, variations, money, handover) → get_job_profile (pass job_id, or a query such as "Patels kitchen" to find it in one step). "What's outstanding on X" = what's left to do AND to pay: next step, open tasks, materials to order, upcoming bookings and the money left to pay/invoice.
-- Jobs by stage, incl. ready to invoice → list_jobs. Quotes → list_quotes; enquiries waiting for a quote → list_enquiries_to_quote.
+- Projects (jobs) by stage, incl. ready to invoice, and by planned start date → list_jobs. Tenders to price / priced / lost (with dates lost) → list_tenders. Quotes → list_quotes; enquiries waiting for a quote → list_enquiries_to_quote.
 - Tasks and reminders → list_tasks_detailed. Someone's priorities ("what should Ryan do today") → get_person_priorities. Morning briefing → get_morning_briefing (keep it to the essentials; the diary and off-today lists are in the result).
 - Money owed → get_money_owed / list_outstanding_invoices. Site updates → list_job_updates. Handover reports → list_handover_reports.
 - Sending a customer their handover report / thank-you email / review request → send_handover_email (it saves a draft if no mailbox is connected; "draft a thank-you email" = draftOnly). Who hasn't been asked for a review → list_review_requests. Never say a review was received, and never ask only happy customers.

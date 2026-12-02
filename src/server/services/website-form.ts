@@ -50,8 +50,8 @@ export const websiteEnquirySchema = z
     email: z.string().trim().email("Enter a valid email").optional().or(z.literal("")).transform((v) => v || undefined),
     phone: optional(30),
     job: optional(80),
-    town: z.string().trim().min(2, "Where's the job?").max(80),
-    message: z.string().trim().min(10, "Tell us a bit about the job").max(2000),
+    town: z.string().trim().min(2, "Where's the project?").max(80),
+    message: z.string().trim().min(10, "Tell us a bit about the project").max(2000),
     website: optional(200), // honeypot — real people never fill this in
   })
   .refine((v) => v.email || v.phone, { message: "Leave an email or phone number so they can get back to you", path: ["email"] });

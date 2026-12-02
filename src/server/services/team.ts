@@ -452,7 +452,7 @@ export function findClashes(ctx: Ctx, draft: Pick<Booking, "date" | "endDate" | 
         personId: pid,
         personName: people.get(pid)?.name ?? "Someone",
         bookingId: other.id,
-        jobTitle: j ? `${j.title} · ${j.customerName}` : "another job",
+        jobTitle: j ? `${j.title} · ${j.customerName}` : "another project",
         when: `${formatDayShort(days[0])}${days.length > 1 ? `–${formatDayShort(days.at(-1)!)}` : ""}, ${formatTimeRange(other.startTime, other.endTime)}`,
       });
     }
@@ -477,7 +477,7 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
   if (!parsed.success) return fail("invalid", "Check the booking.", fieldErrors(parsed.error.issues));
   const v = parsed.data;
   const job = getJob(ctx, v.jobId);
-  if (!job) return fail("not_found", "Job not found", { jobId: "Pick a job" });
+  if (!job) return fail("not_found", "Project not found", { jobId: "Pick a project" });
   const existing = v.id ? scoped(ctx).get<Booking>("bookings", v.id) : undefined;
   if (v.id && !existing) return fail("not_found", "That booking no longer exists — it may have been deleted.");
   const personIds = [...new Set(v.personIds)];
@@ -554,7 +554,7 @@ export function saveMaterial(ctx: Ctx, input: unknown): Result<Material> {
   if (!parsed.success) return fail("invalid", "Check the item.", fieldErrors(parsed.error.issues));
   const v = parsed.data;
   const job = getJob(ctx, v.jobId);
-  if (!job) return fail("not_found", "Job not found");
+  if (!job) return fail("not_found", "Project not found");
   const existing = v.id ? scoped(ctx).get<Material>("materials", v.id) : undefined;
   if (v.id && !existing) return fail("not_found", "That item no longer exists.");
   if (v.merchantId && !scoped(ctx).get("merchants", v.merchantId)) return fail("not_found", "Merchant not found", { merchantId: "Choose a merchant from the list" });
@@ -611,7 +611,7 @@ export function createBill(ctx: Ctx, input: unknown): Result<Bill> {
   if (no) return no;
   const parsed = billInputSchema.safeParse(input);
   if (!parsed.success) return fail("invalid", "Check the bill.", fieldErrors(parsed.error.issues));
-  if (parsed.data.jobId && !getJob(ctx, parsed.data.jobId)) return fail("not_found", "Job not found");
+  if (parsed.data.jobId && !getJob(ctx, parsed.data.jobId)) return fail("not_found", "Project not found");
   if (parsed.data.merchantId && !scoped(ctx).get("merchants", parsed.data.merchantId)) return fail("not_found", "Merchant not found");
   const bill: Bill = { id: uid("bill"), ...parsed.data, status: "due", createdAt: now() };
   tx(() => {

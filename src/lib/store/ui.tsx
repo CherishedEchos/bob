@@ -74,7 +74,7 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
       // A job is a full page (/jobs/[id]) so it can be linked, refreshed and shared.
       openJob: (id, opts) => {
         setState((s) => ({ ...s, jobId: null, jobTab: opts?.tab ?? "overview", enquiryId: null, customerId: null, assistantOpen: false }));
-        router.push(`/jobs/${encodeURIComponent(id)}${opts?.tab && opts.tab !== "overview" ? `?tab=${opts.tab}` : ""}`);
+        router.push(`/projects/${encodeURIComponent(id)}${opts?.tab && opts.tab !== "overview" ? `?tab=${opts.tab}` : ""}`);
       },
       openCustomer: (id) => setState((s) => ({ ...s, customerId: id, jobId: null, enquiryId: null, assistantOpen: false })),
       openForm: (form) => setState((s) => ({ ...s, form })),

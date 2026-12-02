@@ -43,9 +43,9 @@ const forJob = (ctx: Ctx, jobId: string) => scoped(ctx).list<CustomerFollowUp>("
 /** The finished report for a job and the PDF version it published. */
 function published(ctx: Ctx, jobId: string): { job: Job; report: HandoverReport; version?: ReportVersion } | { error: string } {
   const job = getJob(ctx, jobId);
-  if (!job) return { error: "I couldn't find that job." };
+  if (!job) return { error: "I couldn't find that project." };
   const report = scoped(ctx).list<HandoverReport>("handover_reports", { where: "job_id = ?", params: [jobId] })[0];
-  if (!report) return { error: `There's no handover report for ${job.customerName}'s ${job.title.toLowerCase()} yet. Create it from the job first.` };
+  if (!report) return { error: `There's no handover report for ${job.customerName}'s ${job.title.toLowerCase()} yet. Create it from the project first.` };
   if (!report.completedAt) return { error: `${job.customerName}'s handover isn't finished yet. Open it and press Finish handover first.` };
   if (report.completedRevision !== report.revision) return { error: `The handover has changes that aren't in the PDF yet. Finish it again first, so ${job.customerName.split(" ")[0]} gets the latest version.` };
   const versions = scoped(ctx).list<ReportVersion & { content?: unknown; selection?: unknown }>("report_versions", { where: "report_id = ?", params: [report.id], order: "version DESC" });

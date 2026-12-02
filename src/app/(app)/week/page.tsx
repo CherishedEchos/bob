@@ -177,7 +177,7 @@ function Diary() {
             ) : null}
             {manage ? (
               <button type="button" className={pageActionClass} onClick={() => add()}>
-                <CalendarPlus className="size-[17px]" aria-hidden /> Schedule work
+                <CalendarPlus className="size-[17px]" aria-hidden /> Allocate Resource
               </button>
             ) : null}
           </>

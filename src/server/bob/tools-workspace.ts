@@ -62,7 +62,7 @@ function bookingOut(b: Booking, day: string | undefined, jobs: Map<string, Job>,
     day_of: days.length > 1 && day ? `day ${days.indexOf(day) + 1} of ${days.length}` : undefined,
     time: formatTimeRange(b.startTime, b.endTime),
     job_id: b.jobId,
-    job: j ? `${j.customerName} — ${j.title}` : "Unknown job",
+    job: j ? `${j.customerName} — ${j.title}` : "Unknown project",
     town: j?.location,
     site: j?.siteAddress,
     people: b.personIds.map((pid) => byId.get(pid)?.name ?? "someone"),
@@ -119,7 +119,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
     kind: "read",
     name: "get_schedule",
     description:
-      "Diary bookings for a day or date range: who is working where, on which job, at what time, and any booking with nobody assigned. Use for 'where is everyone tomorrow', 'what's booked next week', 'where is Liam on Friday', 'who is on the Patels' job'. Dates are YYYY-MM-DD (today's calendar is in the system prompt).",
+      "Diary bookings for a day or date range: who is working where, on which project, at what time, and any booking with nobody assigned. Use for 'where is everyone tomorrow', 'what's booked next week', 'where is Liam on Friday', 'who is on the Patels' project'. Dates are YYYY-MM-DD (today's calendar is in the system prompt).",
     permission: "schedule.read",
     schema: z.object({ from: dateKey, to: dateKey.optional(), person: z.string().max(80).optional().describe("A person's name to filter to"), job_id: id.optional() }),
     run(ctx, a: { from: string; to?: string; person?: string; job_id?: string }) {
@@ -138,7 +138,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
     kind: "read",
     name: "find_double_bookings",
     description:
-      "Clashes in the diary for a date range: anyone booked on two overlapping jobs, or booked while on approved holiday/unavailable. Use for 'have I double-booked anyone this week?', 'any clashes next week?'. Default range: this week (Monday–Sunday).",
+      "Clashes in the diary for a date range: anyone booked on two overlapping projects, or booked while on approved holiday/unavailable. Use for 'have I double-booked anyone this week?', 'any clashes next week?'. Default range: this week (Monday–Sunday).",
     permission: "schedule.read",
     schema: z.object({ from: dateKey.optional(), to: dateKey.optional() }),
     run(ctx, a: { from?: string; to?: string }) {
@@ -154,7 +154,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
         return {
           person: byId.get(c.personId)?.name ?? "Someone",
           date: c.day,
-          kind: c.kind === "double" ? "booked on two jobs at once" : `booked while on ${leave ? ABSENCE_LABEL[leave.kind].toLowerCase() : "leave"}`,
+          kind: c.kind === "double" ? "booked on two projects at once" : `booked while on ${leave ? ABSENCE_LABEL[leave.kind].toLowerCase() : "leave"}`,
           bookings: bs.map((b) => bookingOut(b, c.day, jobs, byId)),
         };
       });
@@ -165,7 +165,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
     kind: "read",
     name: "get_team_availability",
     description:
-      "For each employee and subcontractor on a given day (or range): booked (which job), off (holiday/unavailable, approved or pending) or free. Use for 'who is available next Thursday', 'who's free tomorrow', 'can Ellie do Monday'.",
+      "For each employee and subcontractor on a given day (or range): booked (which project), off (holiday/unavailable, approved or pending) or free. Use for 'who is available next Thursday', 'who's free tomorrow', 'can Ellie do Monday'.",
     permission: "schedule.read",
     schema: z.object({ from: dateKey, to: dateKey.optional(), type: z.enum(["employee", "subcontractor", "all"]).default("all") }),
     run(ctx, a: { from: string; to?: string; type: string }) {
@@ -302,18 +302,18 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
     kind: "read",
     name: "get_job_profile",
     description:
-      "Everything about one job: customer and site, status and next step, upcoming bookings and who's assigned, materials (to order / ordered / on site), open tasks, latest site updates, approved variations, money position (contract value, received, outstanding, invoices, recorded costs by type) and handover report status. Use for 'what's outstanding on the Patels' kitchen', 'how's the extension going'. Pass job_id, or query (customer, street, town or type of work) to find and open the job in one step — if several jobs match you get the candidates instead.",
+      "Everything about one project: customer and site, status and next step, upcoming bookings and who's assigned, materials (to order / ordered / on site), open tasks, latest site updates, approved variations, money position (contract value, received, outstanding, invoices, recorded costs by type) and handover report status. Use for 'what's outstanding on the Patels' kitchen', 'how's the extension going'. Pass job_id, or query (customer, street, town or type of work) to find and open the project in one step — if several projects match you get the candidates instead.",
     permission: "records.read",
     schema: z.object({ job_id: id.optional(), query: z.string().min(2).max(200).optional() }),
     run(ctx, a: { job_id?: string; query?: string }) {
       let job_id = a.job_id;
       if (!job_id && a.query) {
         const r = resolveJobs(ctx, a.query, { includeClosed: true });
-        if (r.jobs.length !== 1) return { data: r.jobs.length ? { several_match: r.jobs.slice(0, 5).map((x) => ({ job_id: x.id, customer: x.customerName, title: x.title, town: x.location, status: JOB_STATUS_LABEL[x.status] })) } : { error: `No job matches "${a.query}".` } };
+        if (r.jobs.length !== 1) return { data: r.jobs.length ? { several_match: r.jobs.slice(0, 5).map((x) => ({ job_id: x.id, customer: x.customerName, title: x.title, town: x.location, status: JOB_STATUS_LABEL[x.status] })) } : { error: `No project matches "${a.query}".` } };
         job_id = r.jobs[0].id;
       }
       const j = job_id ? R.getJob(ctx, job_id) : undefined;
-      if (!j) return { data: { error: "Job not found" } };
+      if (!j) return { data: { error: "Project not found" } };
       const today = todayKey();
       const finance = can(ctx.role, "finance.read");
       const schedule = can(ctx.role, "schedule.read");
@@ -364,7 +364,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
           };
         }
         out.variations = variations.map((v) => ({ description: v.description, amount: v.amount, status: v.status }));
-        out.recorded_costs = { total: exp.reduce((s, e) => s + e.amount, 0), by_type: byCat, note: exp.length ? undefined : "No costs recorded on this job" };
+        out.recorded_costs = { total: exp.reduce((s, e) => s + e.amount, 0), by_type: byCat, note: exp.length ? undefined : "No costs recorded on this project" };
       }
       if (isManager(ctx)) {
         const reps = listReports(ctx).filter((r) => r.jobId === j.id);
@@ -378,10 +378,14 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
     kind: "read",
     name: "list_jobs",
     description:
-      "Jobs by stage: active (not completed or lost), quoted, unscheduled (won, nothing booked), in_progress, completed, or ready_to_invoice (work finished or snagging, or in progress with its booked days all done, and money still left to invoice — uses Bob's billing figures). Use for 'what jobs are on', 'which jobs are ready to invoice'.",
+      "Projects (called jobs internally) by stage: active = live projects (not completed or lost), quoted, unscheduled (won, nothing booked), in_progress, completed, or ready_to_invoice (work finished or snagging, or in progress with its booked days all done, and money still left to invoice — uses Bob's billing figures). Use for 'what live projects have we got', 'which jobs are ready to invoice'. starts_from/starts_to (YYYY-MM-DD) filter by planned start date ('which projects are starting next month').",
     permission: "records.read",
-    schema: z.object({ stage: z.enum(["active", "quoted", "unscheduled", "in_progress", "completed", "ready_to_invoice"]).default("active") }),
-    run(ctx, a: { stage: string }) {
+    schema: z.object({
+      stage: z.enum(["active", "quoted", "unscheduled", "in_progress", "completed", "ready_to_invoice"]).default("active"),
+      starts_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      starts_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    }),
+    run(ctx, a: { stage: string; starts_from?: string; starts_to?: string }) {
       const today = todayKey();
       const bookings = can(ctx.role, "schedule.read") ? listBookings(ctx) : [];
       const all = R.listJobs(ctx);
@@ -400,9 +404,10 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
           return finished;
         },
       };
-      let list = all.filter(pick[a.stage]);
+      // "Which projects are starting next month?": planned start date within the range.
+      let list = all.filter(pick[a.stage]).filter((j) => (!a.starts_from && !a.starts_to) || (!!j.startDate && (!a.starts_from || j.startDate >= a.starts_from) && (!a.starts_to || j.startDate <= a.starts_to)));
       const rows = list.map((j) => {
-        const base: Record<string, unknown> = { job_id: j.id, customer: j.customerName, title: j.title, town: j.location, status: JOB_STATUS_LABEL[j.status], next_step: j.nextAction };
+        const base: Record<string, unknown> = { job_id: j.id, customer: j.customerName, title: j.title, town: j.location, status: JOB_STATUS_LABEL[j.status], next_step: j.nextAction, planned_start: j.startDate, planned_finish: j.endDate };
         const next = booked(j).filter((b) => bookingEndDate(b) >= today).sort((x, y) => x.date.localeCompare(y.date))[0];
         if (next) base.next_booking = `${next.date} ${formatTimeRange(next.startTime, next.endTime)}`;
         if (finance) {
@@ -442,7 +447,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
   {
     kind: "read",
     name: "list_job_updates",
-    description: "Recent site updates (notes and photos logged from site), newest first, optionally for one job.",
+    description: "Recent site updates (notes and photos logged from site), newest first, optionally for one project.",
     permission: "records.read",
     schema: z.object({ job_id: id.optional(), days: z.number().int().min(1).max(90).default(14) }),
     run(ctx, a: { job_id?: string; days: number }) {
@@ -455,7 +460,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
   {
     kind: "read",
     name: "list_handover_reports",
-    description: "Customer handover reports: which jobs have one, when last edited and how many PDF versions were made. Owners and admins only.",
+    description: "Customer handover reports: which projects have one, when last edited and how many PDF versions were made. Owners and admins only.",
     permission: "records.read",
     schema: z.object({}),
     run(ctx) {
@@ -468,7 +473,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
   {
     kind: "read",
     name: "get_morning_briefing",
-    description: "A short morning briefing built from the records (replies waiting, money due, follow-ups, today's tasks, jobs on site) plus today's diary. Use for 'give me a quick briefing', 'what's my day'.",
+    description: "A short morning briefing built from the records (replies waiting, money due, follow-ups, today's tasks, projects on site) plus today's diary. Use for 'give me a quick briefing', 'what's my day'.",
     permission: "records.read",
     schema: z.object({}),
     run(ctx) {

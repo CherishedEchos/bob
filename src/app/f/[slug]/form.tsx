@@ -63,7 +63,7 @@ export function EnquiryForm({ slug, name, shortName, logoUrl, services, embed }:
           </Row>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Row label="What's the job?" id="job" error={errors.job}>
+          <Row label="What's the project?" id="job" error={errors.job}>
             <select id="job" name="job" className={`${field} h-12`} defaultValue="">
               <option value="">Choose…</option>
               {services.map((s) => (
@@ -78,7 +78,7 @@ export function EnquiryForm({ slug, name, shortName, logoUrl, services, embed }:
             <input id="town" name="town" autoComplete="address-level2" className={`${field} h-12`} aria-invalid={!!errors.town} required />
           </Row>
         </div>
-        <Row label="Tell us about the job" id="message" error={errors.message}>
+        <Row label="Tell us about the project" id="message" error={errors.message}>
           <textarea id="message" name="message" rows={5} className={`${field} py-3 leading-relaxed`} aria-invalid={!!errors.message} placeholder="Size, what you're after, when you'd like it done…" required />
         </Row>
         {/* Honeypot: hidden from people, irresistible to bots. */}

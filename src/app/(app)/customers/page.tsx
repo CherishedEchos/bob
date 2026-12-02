@@ -81,7 +81,7 @@ export default function CustomersPage() {
           })}
         </ul>
       ) : (
-        <EmptyState icon={Users} title={q ? "No matches" : "No customers yet"} body={q ? "Try a different search." : "Customers are added when you create jobs, or here."} />
+        <EmptyState icon={Users} title={q ? "No matches" : "No customers yet"} body={q ? "Try a different search." : "Customers are added when you create projects, or here."} />
       )}
     </div>
   );

@@ -52,7 +52,7 @@ function Actions({ label, busy, onCancel, extra }: { label: string; busy?: boole
   );
 }
 
-/* ------------------------------ Schedule work ------------------------------ */
+/* ------------------- Allocate resource (a booking underneath) ------------------- */
 
 export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form: "booking" }> }) {
   const { data, actions } = useStore();
@@ -110,7 +110,7 @@ export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form:
       return f.setErrors(res.errors);
     }
     const job = data.jobs.find((j) => j.id === values.jobId);
-    toast(`${existing ? "Booking updated" : "Work scheduled"}: ${job?.title ?? "job"}${who.length ? "" : " — nobody assigned yet"}`);
+    toast(`${existing ? "Allocation updated" : "Resource allocated"}: ${job?.title ?? "project"}${who.length ? "" : " — nobody assigned yet"}`);
     ui.closeForm();
   };
 
@@ -120,7 +120,7 @@ export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form:
     const res = await actions.run("deleteBooking", { id: existing.id });
     f.setBusy(false);
     if (!res.ok) return f.setErrors(res.errors);
-    toast("Booking cancelled");
+    toast("Allocation removed");
     ui.closeForm();
   };
 
@@ -136,9 +136,9 @@ export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form:
     >
       <FormError errors={errors} />
       {existing ? <BookingSummary bookingId={existing.id} /> : null}
-      <Field label="Job" htmlFor="bk-job" error={errors.jobId}>
+      <Field label="Project" htmlFor="bk-job" error={errors.jobId}>
         <NativeSelect id="bk-job" value={values.jobId} onChange={set("jobId")} aria-invalid={!!errors.jobId}>
-          <option value="">Choose a job…</option>
+          <option value="">Choose a project…</option>
           {jobs.map((j) => (
             <option key={j.id} value={j.id}>
               {j.title} · {j.customerName} ({j.location})
@@ -269,25 +269,25 @@ export function BookingForm({ prefill }: { prefill: Extract<FormPrefill, { form:
       <p className="text-[14px] text-muted-foreground">Nobody is notified automatically. People with access see the change next time they open My work.</p>
       {existing && confirmDelete ? (
         <div className="rounded-xl bg-red-500/[0.06] p-3 ring-1 ring-red-500/25">
-          <p className="text-[15px]">Cancel this booking? The job stays; only this slot goes, and it disappears from people&apos;s My work and calendar feeds.</p>
+          <p className="text-[15px]">Remove this allocation? The project stays; only this slot goes, and it disappears from people&apos;s My work and calendar feeds.</p>
           <div className="mt-2 flex gap-2">
             <Button type="button" size="sm" variant="secondary" onClick={() => setConfirmDelete(false)}>
               Keep booking
             </Button>
             <Button type="button" size="sm" variant="destructive" onClick={() => void remove()}>
-              Cancel booking
+              Remove allocation
             </Button>
           </div>
         </div>
       ) : null}
       <Actions
-        label={existing ? "Save changes" : "Schedule work"}
+        label={existing ? "Save changes" : "Allocate"}
         busy={f.busy}
         onCancel={ui.closeForm}
         extra={
           existing && !confirmDelete ? (
             <Button type="button" variant="ghost" className="w-full sm:w-auto" onClick={() => setConfirmDelete(true)}>
-              <Trash2 /> Cancel booking
+              <Trash2 /> Remove allocation
             </Button>
           ) : null
         }
@@ -388,9 +388,9 @@ export function MaterialForm({ prefill }: { prefill: Extract<FormPrefill, { form
     <form onSubmit={submit} noValidate className="space-y-4">
       <FormError errors={errors} />
       {!prefill.jobId || m ? (
-        <Field label="Job" htmlFor="mf-job" error={errors.jobId}>
+        <Field label="Project" htmlFor="mf-job" error={errors.jobId}>
           <NativeSelect id="mf-job" value={values.jobId} onChange={set("jobId")}>
-            <option value="">Choose a job…</option>
+            <option value="">Choose a project…</option>
             {data.jobs.filter((j) => isActiveJob(j) || j.id === values.jobId).map((j) => (
               <option key={j.id} value={j.id}>
                 {j.title} · {j.customerName}
@@ -515,9 +515,9 @@ export function BillForm({ prefill }: { prefill: Extract<FormPrefill, { form: "b
         <Field label="Invoice reference (optional)" htmlFor="bf-ref">
           <Input id="bf-ref" value={values.reference} onChange={set("reference")} />
         </Field>
-        <Field label="Job (optional)" htmlFor="bf-job" className="sm:col-span-2">
+        <Field label="Project (optional)" htmlFor="bf-job" className="sm:col-span-2">
           <NativeSelect id="bf-job" value={values.jobId} onChange={set("jobId")}>
-            <option value="">Not for a particular job</option>
+            <option value="">Not for a particular project</option>
             {data.jobs.map((j) => (
               <option key={j.id} value={j.id}>
                 {j.title} · {j.customerName}

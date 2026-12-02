@@ -161,7 +161,11 @@ function DemoBanner() {
 
 type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; badge?: "unanswered" | "due"; perm?: "schedule.read" | "finance.read" };
 
-/** Grouped by how a trade business runs: plan the week, win and run the work, people and supplies, money. */
+/**
+ * Grouped the way a construction business runs: win the work (Pre-construction),
+ * deliver it (Live projects), the records behind it (Database), and money.
+ * Ask Bob sits above these as the first item. URLs are unchanged (/pricing, /jobs).
+ */
 const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
   {
     items: [
@@ -170,20 +174,25 @@ const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
     ],
   },
   {
-    label: "Work",
+    label: "Pre-construction",
     items: [
       { href: "/enquiries", label: "Enquiries", icon: Inbox, badge: "unanswered" },
-      { href: "/pricing", label: "Jobs to price", icon: ClipboardList },
-      { href: "/jobs", label: "Jobs", icon: HardHat },
-      { href: "/customers", label: "Customers", icon: Users },
-      { href: "/tasks", label: "Tasks", icon: CheckSquare, badge: "due" },
+      { href: "/pricing", label: "Tenders", icon: ClipboardList },
     ],
   },
   {
-    label: "Resources",
+    label: "Live projects",
     items: [
-      { href: "/team", label: "Team", icon: UsersRound, perm: "schedule.read" },
+      { href: "/jobs", label: "Live Projects", icon: HardHat },
+      { href: "/tasks", label: "Tasks", icon: CheckSquare, badge: "due" },
       { href: "/materials", label: "Materials", icon: Package },
+    ],
+  },
+  {
+    label: "Database",
+    items: [
+      { href: "/customers", label: "Customers", icon: Users },
+      { href: "/team", label: "Team", icon: UsersRound, perm: "schedule.read" },
       { href: "/merchants", label: "Merchants", icon: Store },
     ],
   },
@@ -480,7 +489,8 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
 /** Detail pages get a back link to their list on phones (the browser back button still works too). */
 function backTarget(p: string): { href: string; label: string } | null {
   if (/^\/jobs\/[^/]+\/handover/.test(p)) return null; // the handover has its own back and Save & exit
-  if (p.startsWith("/jobs/")) return { href: "/jobs", label: "Jobs" };
+  if (p.startsWith("/jobs/")) return { href: "/jobs", label: "Projects" };
+  if (p.startsWith("/pricing/")) return { href: "/pricing", label: "Tenders" };
   if (p.startsWith("/cresaro")) return { href: "/settings", label: "Settings" };
   if (p.startsWith("/activity")) return { href: "/settings", label: "Settings" };
   if (p.startsWith("/replies")) return { href: "/enquiries", label: "Enquiries" };
@@ -528,16 +538,24 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
   const counts = useNavCounts();
   const orgs = useWorkspaces();
   const pathname = usePathname();
-  const links = [
-    { href: "/enquiries", label: "Enquiries", icon: Inbox, count: counts.unanswered },
-    { href: "/customers", label: "Customers", icon: Users, count: 0 },
-    ...(can("schedule.read") ? [{ href: "/team", label: "Team", icon: UsersRound, count: 0 }] : []),
-    { href: "/materials", label: "Materials", icon: Package, count: 0 },
-    { href: "/merchants", label: "Merchants", icon: Store, count: 0 },
-    ...(can("finance.read") ? [{ href: "/invoices", label: "Money", icon: ReceiptText, count: 0 }] : []),
-    ...(can("activity.read") ? [{ href: "/activity", label: "Activity", icon: History, count: 0 }] : []),
-    { href: "/settings", label: "Settings", icon: Settings, count: 0 },
-    { href: "/settings?open=help", label: "Help", icon: BookOpen, count: 0 },
+  type Tile = { href: string; label: string; icon: NavItem["icon"]; count: number };
+  // Same structure as the desktop sidebar: win the work, deliver it, the records behind it, then money and the rest.
+  const groups: { label: string; items: Tile[] }[] = [
+    { label: "Pre-construction", items: [{ href: "/enquiries", label: "Enquiries", icon: Inbox, count: counts.unanswered }, { href: "/pricing", label: "Tenders", icon: ClipboardList, count: 0 }] },
+    { label: "Live projects", items: [{ href: "/jobs", label: "Projects", icon: HardHat, count: 0 }, { href: "/tasks", label: "Tasks", icon: CheckSquare, count: 0 }, { href: "/materials", label: "Materials", icon: Package, count: 0 }] },
+    {
+      label: "Database",
+      items: [{ href: "/customers", label: "Customers", icon: Users, count: 0 }, ...(can("schedule.read") ? [{ href: "/team", label: "Team", icon: UsersRound, count: 0 }] : []), { href: "/merchants", label: "Merchants", icon: Store, count: 0 }],
+    },
+    {
+      label: can("finance.read") ? "Finance & more" : "More",
+      items: [
+        ...(can("finance.read") ? [{ href: "/invoices", label: "Money", icon: ReceiptText, count: 0 }] : []),
+        ...(can("activity.read") ? [{ href: "/activity", label: "Activity", icon: History, count: 0 }] : []),
+        { href: "/settings", label: "Settings", icon: Settings, count: 0 },
+        { href: "/settings?open=help", label: "Help", icon: BookOpen, count: 0 },
+      ],
+    },
   ];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -551,26 +569,33 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {links.map((l) => {
-            const active = isActive(pathname, l.href);
-            return (
-              <Link
-                key={l.href}
-                href={l.href}
-                onClick={() => onOpenChange(false)}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "relative flex h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl text-[13.5px] font-medium ring-1 transition active:scale-[0.97]",
-                  active ? "bg-copper-500/10 text-accent-fg ring-copper-500/40" : "bg-card text-foreground ring-line shadow-[var(--shadow-xs)]",
-                )}
-              >
-                <l.icon className={cn("size-5", active ? "text-accent-icon" : "text-foreground/70")} />
-                {l.label}
-                {l.count ? <span className="tabular absolute right-1.5 top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-copper-500 px-1.5 text-[12px] font-semibold text-white">{l.count}</span> : null}
-              </Link>
-            );
-          })}
+        <div className="space-y-2.5">
+          {groups.map((g) => (
+            <section key={g.label} aria-label={g.label}>
+              <div className="mb-1 px-0.5 text-[11.5px] font-semibold uppercase tracking-[0.07em] text-subtle">{g.label}</div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {g.items.map((l) => {
+                  const active = isActive(pathname, l.href);
+                  return (
+                    <Link
+                      key={l.href}
+                      href={l.href}
+                      onClick={() => onOpenChange(false)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "relative flex h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-[11.5px] font-medium tracking-[-0.01em] ring-1 transition active:scale-[0.97] min-[380px]:px-1 min-[380px]:text-[12.5px] min-[380px]:tracking-normal",
+                        active ? "bg-copper-500/10 text-accent-fg ring-copper-500/40" : "bg-card text-foreground ring-line shadow-[var(--shadow-xs)]",
+                      )}
+                    >
+                      <l.icon className={cn("size-5 shrink-0", active ? "text-accent-icon" : "text-foreground/70")} />
+                      <span className="max-w-full truncate">{l.label}</span>
+                      {l.count ? <span className="tabular absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-copper-500 px-1.5 text-[12px] font-semibold text-white">{l.count}</span> : null}
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
         {orgs.length > 1 ? (
           <>
@@ -601,7 +626,7 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
   );
 }
 
-/** Floating dark tab bar: Diary · Jobs · Bob's microphone · Tasks · More. */
+/** Floating dark tab bar: Home · Diary · Bob's microphone · Projects · Tasks. */
 function BottomNav() {
   const pathname = usePathname();
   const { due } = useNavCounts();
@@ -636,7 +661,7 @@ function BottomNav() {
             <Mic className="size-6" strokeWidth={2} />
           </Link>
         </div>
-        {side("/jobs", "Jobs", HardHat)}
+        {side("/jobs", "Projects", HardHat)}
         {side("/tasks", "Tasks", CheckSquare, due)}
       </div>
     </nav>

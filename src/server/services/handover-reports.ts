@@ -155,7 +155,7 @@ export function createReport(ctx: Ctx, input: { jobId?: unknown }): Result<Hando
   if (!isManager(ctx)) return deny();
   const jobId = typeof input.jobId === "string" ? input.jobId : "";
   const d = jobData(ctx, jobId);
-  if (!d) return fail("not_found", "Job not found");
+  if (!d) return fail("not_found", "Project not found");
   const existing = scoped(ctx).list<HandoverReport>("handover_reports", { where: "job_id = ?", params: [jobId] })[0];
   if (existing) return ok(existing);
   const selection = defaultSelection(d);

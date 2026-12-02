@@ -219,7 +219,7 @@ function TeamInner() {
                 </dl>
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[13.5px] text-subtle">
-                  <span>{jobIds.length ? `${jobIds.length} job${jobIds.length === 1 ? "" : "s"} booked` : "No upcoming work"} · tap to see their schedule</span>
+                  <span>{jobIds.length ? `${jobIds.length} project${jobIds.length === 1 ? "" : "s"} booked` : "No upcoming work"} · tap to see their schedule</span>
                   {manage ? <StatusText tone={ACCESS_LABEL[a.state].tone} className="text-[13px]">{ACCESS_LABEL[a.state].label}</StatusText> : null}
                 </div>
               </li>
@@ -231,7 +231,7 @@ function TeamInner() {
         <EmptyState
           icon={Users}
           title={filter === "archived" ? "No one archived" : q ? "No matches" : "No one in your team yet"}
-          body={filter === "archived" || q ? undefined : "Add the people you book onto jobs — staff and subcontractors. They don't need a login to be scheduled."}
+          body={filter === "archived" || q ? undefined : "Add the people you book onto projects — staff and subcontractors. They don't need a login to be scheduled."}
           action={manage && !q && filter !== "archived" ? <Button onClick={() => ui.openForm({ form: "person" })}><UserPlus /> Add person</Button> : undefined}
         />
       )}
@@ -377,7 +377,7 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
       <li>
         <button type="button" onClick={() => (can("schedule.manage") ? ui.openForm({ form: "booking", bookingId: b.id }) : j && ui.openJob(j.id, { tab: "schedule" }))} className="flex w-full items-center justify-between gap-3 rounded-lg py-2.5 text-left hover:bg-surface-2">
           <span className="min-w-0">
-            <span className="block truncate text-[15px] font-medium">{j ? `${j.title} · ${j.customerName}` : "Job"}</span>
+            <span className="block truncate text-[15px] font-medium">{j ? `${j.title} · ${j.customerName}` : "Project"}</span>
             <span className="block text-[14.5px] text-muted-foreground">
               {relativeDay(b.date, today)}
               {b.endDate ? ` – ${formatDayShort(b.endDate)}` : ""} · {formatTimeRange(b.startTime, b.endTime)} · {j?.location}
@@ -421,7 +421,7 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
             ) : null}
             {can("schedule.manage") && !p.archivedAt ? (
               <Button size="sm" onClick={() => ui.openForm({ form: "booking", personIds: [p.id] })}>
-                <CalendarPlus /> Schedule work
+                <CalendarPlus /> Allocate Resource
               </Button>
             ) : null}
             <Button asChild size="sm" variant="secondary">
@@ -457,7 +457,7 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
                 {a.state === "accepted" && (admin === "owner" || admin === "office")
                   ? "Admin: everything, including money, settings and the team."
                   : a.state === "accepted"
-                    ? "Staff: the diary, jobs, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings."
+                    ? "Staff: the diary, projects, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings."
                     : a.state === "pending"
                       ? `${ACCESS_NAME[a.role ?? "staff"]} invite sent. They get that access when they accept.`
                       : "Invite them so they can sign in to Bob. They can be booked without it."}
@@ -535,7 +535,7 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
               </div>
               {confirm === "revoke" ? (
                 <ConfirmBox
-                  text={`${p.name} will be signed out and can't see any jobs. Their bookings and history stay.`}
+                  text={`${p.name} will be signed out and can't see any projects. Their bookings and history stay.`}
                   action="Remove access"
                   onCancel={() => setConfirm(null)}
                   onConfirm={async () => {

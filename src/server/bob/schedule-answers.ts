@@ -59,7 +59,7 @@ export function whoIsOn(ctx: Ctx, lower: string): Answer {
   const lines = onDay.map((b) => {
     const j = jobs.find((x) => x.id === b.jobId);
     const who = b.personIds.map((id) => people.get(id) ?? "someone");
-    return `${who.length ? listNames(who, 4) : "Nobody yet"} on ${j?.title ?? "a job"} in ${j?.location ?? "?"} (${formatTimeRange(b.startTime, b.endTime)})`;
+    return `${who.length ? listNames(who, 4) : "Nobody yet"} on ${j?.title ?? "a project"} in ${j?.location ?? "?"} (${formatTimeRange(b.startTime, b.endTime)})`;
   });
   const unassigned = onDay.filter((b) => !b.personIds.length).length;
   return {
@@ -76,7 +76,7 @@ export function needsOrdering(ctx: Ctx): Answer {
   const toOrder = listMaterials(ctx).filter((m) => m.status === "to_order");
   const week = toOrder.filter((m) => !m.neededBy || m.neededBy <= end);
   if (!toOrder.length) return { text: "Nothing is waiting to be ordered.", chips: [{ kind: "link", label: "Open materials", href: "/materials" }] };
-  const list = (week.length ? week : toOrder).slice(0, 6).map((m) => `${m.quantity} × ${m.item} for ${jobs.get(m.jobId)?.title ?? "a job"}${m.neededBy ? ` (needed ${formatDayLong(m.neededBy).replace(/ \w+$/, "")})` : ""}${m.supplier ? ` from ${m.supplier}` : ""}`);
+  const list = (week.length ? week : toOrder).slice(0, 6).map((m) => `${m.quantity} × ${m.item} for ${jobs.get(m.jobId)?.title ?? "a project"}${m.neededBy ? ` (needed ${formatDayLong(m.neededBy).replace(/ \w+$/, "")})` : ""}${m.supplier ? ` from ${m.supplier}` : ""}`);
   void weekday;
   return {
     text: week.length

@@ -374,7 +374,7 @@ function EditFile({ file, onClose, onSaved }: { file: JobFile; onClose: () => vo
           <div>
             <Label htmlFor="ef-vis">Who can see it</Label>
             <NativeSelect id="ef-vis" value={v.visibility} onChange={(e) => setV({ ...v, visibility: e.target.value as "team" | "office" })}>
-              <option value="team">Shared with people booked on the job</option>
+              <option value="team">Shared with people booked on the project</option>
               <option value="office">Office only</option>
             </NativeSelect>
           </div>
@@ -405,7 +405,7 @@ function DeleteFile({ file, inHandover, onClose, onDone }: { file: JobFile; inHa
   const [busy, setBusy] = React.useState(false);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent title={`Delete ${file.title ?? file.filename}?`} description={inHandover ? "It's in a saved customer handover, so a copy is kept inside that handover. It disappears from the job straight away." : "It disappears from the job for everyone. This can't be undone."}>
+      <DialogContent title={`Delete ${file.title ?? file.filename}?`} description={inHandover ? "It's in a saved customer handover, so a copy is kept inside that handover. It disappears from the project straight away." : "It disappears from the project for everyone. This can't be undone."}>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Keep it

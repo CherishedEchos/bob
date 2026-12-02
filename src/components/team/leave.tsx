@@ -440,7 +440,7 @@ export function TimeOffHistory() {
                   {booked.map((b) => (
                     <li key={`${b.bookingId}-${b.date}`} className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-2.5 text-[15px] lg:px-5">
                       <span className="tabular font-medium">{formatDayShort(b.date)}</span>
-                      <span className="min-w-0 flex-1 text-foreground/90">{jobs.get(b.jobId)?.title ?? "Job"}</span>
+                      <span className="min-w-0 flex-1 text-foreground/90">{jobs.get(b.jobId)?.title ?? "Project"}</span>
                       <span className="tabular text-muted-foreground">{b.startTime ? formatTimeRange(b.startTime, b.endTime) : "All day"}</span>
                     </li>
                   ))}
