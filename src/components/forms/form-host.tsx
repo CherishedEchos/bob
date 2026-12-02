@@ -112,7 +112,7 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
     description: v.description ?? "",
     quotedValue: v.quotedValue ?? "",
     depositRequired: v.depositRequired ?? "",
-    status: "quoted",
+    status: "scheduled",
     startDate: "",
     endDate: "",
     depositDueDate: "",

@@ -14,5 +14,7 @@ export default defineConfig({
     pool: "forks",
     env: { BOB_DB_PATH: ":memory:", TZ: "Europe/London" },
     testTimeout: 20000,
+    // Yield between tests so worker RPC replies are read (see tests/setup-yield.ts).
+    setupFiles: ["tests/setup-yield.ts"],
   },
 });

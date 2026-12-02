@@ -21,7 +21,7 @@ import { JobCrew, JobMaterials, JobSchedule, JobTasks, SharedInstructions } from
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import {
-  EXPENSE_CATEGORY_LABEL, JOB_STATUSES, JOB_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_TYPE_LABEL, invoiceStatusLabel, jobFinance, paymentsForJob,
+  EXPENSE_CATEGORY_LABEL, JOB_STATUSES, JOB_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_TYPE_LABEL, canAllocateTo, invoiceStatusLabel, jobFinance, paymentsForJob,
 } from "@/lib/derive";
 import { addDaysKey, cn, firstName, formatDateKey, gbp, timeAgo, todayKey } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -168,7 +168,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
         <Camera /> Upload photo
       </Button>
     ) : null,
-    can("schedule.manage") && j.status !== "completed" && j.status !== "lost" ? (
+    can("schedule.manage") && canAllocateTo(j) ? (
       <Button key="s" variant="secondary" className={quickBtn} onClick={() => ui.openForm({ form: "booking", jobId: j.id })}>
         <CalendarPlus /> Schedule work
       </Button>
