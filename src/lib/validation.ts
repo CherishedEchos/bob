@@ -236,8 +236,10 @@ export const bookingInputSchema = z
     notes: optStr(1000),
     /** The planner saw the clash warning and chose to book anyway. */
     confirmOverlap: z.boolean().default(false),
+    /** Schedules this task (its title is used; one slot per task — saving again moves it). */
+    taskId: z.string().max(80).optional(),
   })
-  .refine((v) => !!v.jobId || !!v.title, { message: "What's it for? Type a title, or pick a project", path: ["title"] })
+  .refine((v) => !!v.jobId || !!v.title || !!v.taskId, { message: "What's it for? Type a title, or pick a project", path: ["title"] })
   .refine((v) => !v.endDate || v.endDate >= v.date, { message: "The end date can't be before the start date", path: ["endDate"] })
   .refine((v) => v.allDay || (v.startTime && v.endTime), { message: "Add a start and end time, or choose All day", path: ["startTime"] })
   .refine((v) => v.allDay || !v.startTime || !v.endTime || v.endTime > v.startTime, { message: "The end time must be after the start time", path: ["endTime"] });

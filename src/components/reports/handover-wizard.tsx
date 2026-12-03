@@ -12,6 +12,7 @@
  * "Save & exit" and coming back later carries on exactly where you were.
  * The PDF, its numbered versions and the ZIP handover pack all live in step 5.
  */
+import { byEntryDateDesc, entryDateOf } from "@/lib/diary-date";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -580,7 +581,7 @@ function StepReport({
   const { data, actions } = useStore();
   const [drafting, setDrafting] = React.useState(false);
   const [note, setNote] = React.useState<string | undefined>(report.aiNote);
-  const updates = data.updates.filter((u) => u.jobId === job.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const updates = data.updates.filter((u) => u.jobId === job.id).sort((a, b) => byEntryDateDesc(b, a));
   const section = (id: string) => content.sections.find((s) => s.id === id);
   const editSection = (id: string, patch: Partial<ReportSection>) => edit((c) => ({ ...c, sections: c.sections.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
   const hasText = !!(section("overview")?.body?.trim() || section("work")?.items?.some((i) => i.trim()));
@@ -661,7 +662,7 @@ function StepReport({
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl px-2 py-2 hover:bg-surface-2">
                   <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--color-copper-500)]" checked={sel.updateIds.includes(u.id)} onChange={(e) => editSel((s) => ({ ...s, updateIds: e.target.checked ? [...s.updateIds, u.id] : s.updateIds.filter((x) => x !== u.id) }))} />
                   <span className="text-[15px]">
-                    <span className="font-medium">{formatDateKey(u.createdAt.slice(0, 10))}</span> · <span className="text-muted-foreground">{u.authorName}</span>
+                    <span className="font-medium">{formatDateKey(entryDateOf(u))}</span> · <span className="text-muted-foreground">{u.authorName}</span>
                     <span className="block text-foreground/90">{u.note || "Photos only"}</span>
                   </span>
                 </label>

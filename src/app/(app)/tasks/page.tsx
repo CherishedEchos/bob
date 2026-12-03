@@ -1,5 +1,6 @@
 "use client";
 
+import { ScheduleTaskButton } from "@/components/tasks/schedule-task-button";
 import * as React from "react";
 import { AlarmClock, Check, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { NativeSelect } from "@/components/ui/input";
@@ -203,6 +204,7 @@ function TaskRow({ task: t }: { task: Task }) {
               Open enquiry
             </button>
           ) : null}
+          {!t.done ? <ScheduleTaskButton task={t} /> : null}
           <button
             onClick={async () => {
               const r = await actions.deleteTask(t.id);

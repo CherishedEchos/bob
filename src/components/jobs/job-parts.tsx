@@ -1,6 +1,7 @@
 "use client";
 
 /** Job profile sections: shared instructions, schedule, tasks and materials. */
+import { ScheduleTaskButton } from "@/components/tasks/schedule-task-button";
 import * as React from "react";
 import { CalendarPlus, Check, ExternalLink, Eye, MapPin, Package, Pencil, Phone, Plus } from "lucide-react";
 import { W3W_HELP, normaliseW3w } from "@/lib/validation";
@@ -309,6 +310,7 @@ export function JobTasks({ job: j }: { job: Job }) {
                     {t.assignedPersonId ? <span>For {people.get(t.assignedPersonId)?.name ?? "someone"}</span> : <span>Office</span>}
                   </span>
                 </span>
+                {!t.done ? <ScheduleTaskButton task={t} className="shrink-0 text-[14px]" /> : null}
               </li>
             );
           })}

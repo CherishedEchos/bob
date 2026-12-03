@@ -1,5 +1,6 @@
 "use client";
 
+import { jobFinancials, projectValue, valueLabel } from "@/lib/job-financials";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,7 +23,7 @@ const rowCls =
   "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function AssistantCard({ card, onNavigate }: { card: Card; onNavigate?: () => void }) {
-  const { data, can } = useStore();
+  const { data, can, org } = useStore();
   const ui = useUI();
   const router = useRouter();
   const go = (href: string) => {
@@ -103,7 +104,6 @@ export function AssistantCard({ card, onNavigate }: { card: Card; onNavigate?: (
     case "job_detail": {
       const j = data.jobs.find((x) => x.id === card.jobId);
       if (!j) return null;
-      const f = jobFinance(j, data.payments, data.expenses);
       return (
         <CardShell className="p-3.5">
           <button className="flex w-full items-center gap-3 text-left" onClick={() => ui.openJob(j.id)}>
@@ -120,10 +120,20 @@ export function AssistantCard({ card, onNavigate }: { card: Card; onNavigate?: (
           </button>
           {can("finance.read") ? (
             <div className="mt-2">
-              <MoneyRow label="Price" value={gbp(j.quotedValue)} />
-              <MoneyRow label="Paid so far" value={gbp(f.totalPaid)} tone="green" />
-              {f.expenses ? <MoneyRow label="Costs recorded" value={gbp(f.expenses)} /> : null}
-              <MoneyRow label="Left to pay" value={gbp(f.balance)} strong />
+              {(() => {
+                // Same definitions as the project page and Money: base + approved extras = total agreed value.
+                const v = jobFinancials(j, { ...data, finance: org.finance });
+                return (
+                  <>
+                    <MoneyRow label="Base contract value" value={v.priceRecorded ? gbp(v.price) : "Not recorded"} />
+                    <MoneyRow label="Approved extras" value={gbp(v.approvedVariations)} />
+                    <MoneyRow label="Total agreed value" value={valueLabel(projectValue(v))} />
+                    <MoneyRow label="Paid so far" value={gbp(v.received)} tone="green" />
+                    {v.costs.total ? <MoneyRow label="Recorded costs" value={gbp(v.costs.total)} /> : null}
+                    <MoneyRow label="Outstanding balance" value={gbp(v.outstanding)} strong />
+                  </>
+                );
+              })()}
             </div>
           ) : null}
         </CardShell>

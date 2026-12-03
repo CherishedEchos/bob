@@ -15,10 +15,12 @@ import { formatDayLong, formatDayShort, formatTimeRange, relativeDay, relativeDa
 import { cn, timeAgo } from "@/lib/utils";
 import { SiteActions } from "@/components/jobs/job-parts";
 import { CalendarLink, type FeedInfo } from "@/components/settings/calendar-links";
-import type { MyBooking, MyWork } from "@/server/services/team";
+import type { MyBooking, MyEntry, MyWork } from "@/server/services/team";
+import { SiteLinks } from "@/components/locations/locations";
 import type { Absence, JobFile, JobUpdate } from "@/lib/types";
 import { UploadButtons, UploadQueue } from "@/components/files/upload-queue";
 import { AddUpdateDialog, STAGE_LABEL } from "@/components/updates/add-update";
+import { byEntryDateDesc, entryDateOf } from "@/lib/diary-date";
 import { FileViewer, Thumb } from "@/components/files/files-panel";
 import { CATEGORY_SINGULAR, fileUrl } from "@/lib/files/upload";
 import { ABSENCE_LABEL, PART_LABEL } from "@/lib/leave";
@@ -87,7 +89,16 @@ export default function MyWorkPage() {
     window.location.href = "/login";
   };
 
-  const [next, ...rest] = data?.bookings ?? [];
+  const [next, ...restBookings] = data?.bookings ?? [];
+  // Coming up: the rest of their project work and their diary entries (theirs or for everyone), in date order.
+  const rest: ({ kind: "booking"; b: MyBooking } | { kind: "entry"; e: MyEntry })[] = [
+    ...restBookings.map((b) => ({ kind: "booking" as const, b })),
+    ...(data?.entries ?? []).map((e) => ({ kind: "entry" as const, e })),
+  ].sort((x, y) => {
+    const a = x.kind === "booking" ? x.b : x.e;
+    const c = y.kind === "booking" ? y.b : y.e;
+    return a.date.localeCompare(c.date) || (a.startTime ?? "").localeCompare(c.startTime ?? "");
+  });
   const changed = (b: MyBooking) => !!seen[b.id] && seen[b.id] !== b.updatedAt;
 
   return (
@@ -184,11 +195,17 @@ export default function MyWorkPage() {
                   Coming up
                 </h2>
                 <ul className="flex flex-col gap-2">
-                  {rest.map((b) => (
-                    <li key={b.id}>
-                      <BookingCard b={b} today={data.today} changed={changed(b)} files={(data.files ?? []).filter((f) => f.jobId === b.job.id)} updates={(data.updates ?? []).filter((u) => u.jobId === b.job.id)} onUploaded={load} />
-                    </li>
-                  ))}
+                  {rest.map((x) =>
+                    x.kind === "entry" ? (
+                      <li key={x.e.id}>
+                        <EntryCard e={x.e} today={data.today} onToggle={(done) => void toggleTask(x.e.task!.id, done)} />
+                      </li>
+                    ) : (
+                      <li key={x.b.id}>
+                        <BookingCard b={x.b} today={data.today} changed={changed(x.b)} files={(data.files ?? []).filter((f) => f.jobId === x.b.job.id)} updates={(data.updates ?? []).filter((u) => u.jobId === x.b.job.id)} onUploaded={load} />
+                      </li>
+                    ),
+                  )}
                 </ul>
               </section>
             ) : null}
@@ -243,13 +260,18 @@ function BookingCard({ b, today, expanded = false, changed, files, updates, onUp
             {changed ? <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[13px] font-semibold text-warn-fg">Changed</span> : null}
           </p>
           <h3 className={cn("mt-0.5 font-bold leading-tight text-heading", expanded ? "text-[21px]" : "text-[17px]")}>{b.job.title}</h3>
-          <p className="mt-1 flex items-start gap-1.5 text-[15px] text-foreground">
-            <MapPin className="mt-0.5 size-4 shrink-0 text-accent-icon" aria-hidden /> {b.job.siteAddress}
+          <p className="mt-1 flex items-start gap-1.5 text-[15px] text-foreground" data-testid="mywork-site">
+            <MapPin className="mt-0.5 size-4 shrink-0 text-accent-icon" aria-hidden />
+            <span>
+              {b.job.siteName ? <span className="block font-semibold">{b.job.siteName}</span> : null}
+              {b.job.siteAddress}
+            </span>
           </p>
           {!open ? <p className="mt-0.5 text-[14px] text-muted-foreground">{formatDayLong(b.date)}</p> : null}
         </div>
         <ChevronDown className={cn("mt-1 size-5 shrink-0 text-subtle transition", open && "rotate-180")} aria-hidden />
       </button>
+      {!open ? <SiteLinks address={b.job.siteAddress} what3words={b.job.what3words} className="-mt-1 px-4 pb-3.5" /> : null}
       {open ? (
         <div className="space-y-3 border-t border-line px-4 pb-4 pt-3">
           <SiteActions compact job={{ siteAddress: b.job.siteAddress, location: b.job.siteAddress, what3words: b.job.what3words, accessNote: b.job.accessNote }} />
@@ -281,14 +303,47 @@ function BookingCard({ b, today, expanded = false, changed, files, updates, onUp
   );
 }
 
-/** "Add update" from site, and the latest few updates on the job. */
+/** A diary entry on My work: theirs, or for everyone. A scheduled task can be ticked off here. */
+function EntryCard({ e, today, onToggle }: { e: MyEntry; today: string; onToggle: (done: boolean) => void }) {
+  const done = !!e.task?.done;
+  return (
+    <article className="panel px-4 py-3.5" data-testid="mywork-entry">
+      <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-accent-fg">
+        {relativeDay(e.date, today)}
+        {e.endDate ? ` – ${formatDayShort(e.endDate)}` : ""} · {e.startTime ? formatTimeRange(e.startTime, e.endTime) : "No set time"}
+        <span className="rounded-md bg-surface-3 px-1.5 py-0.5 text-[13px] font-semibold text-muted-foreground">{e.task ? "Task" : "Diary"}</span>
+        {e.everyone ? <span className="rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[13px] font-semibold text-info-fg">Everyone</span> : null}
+      </p>
+      <div className="mt-0.5 flex items-start gap-2">
+        {e.task?.mine ? (
+          <button type="button" aria-label={done ? `Reopen: ${e.title}` : `Complete: ${e.title}`} aria-pressed={done} onClick={() => onToggle(!done)} className="-ml-1 grid size-9 shrink-0 place-items-center rounded-full">
+            <span className={cn("grid size-6 place-items-center rounded-md ring-2", done ? "bg-emerald-600 text-white ring-emerald-600" : "bg-card text-transparent ring-[rgb(16_24_40/0.25)]")}>
+              <Check className="size-3.5" strokeWidth={3} aria-hidden />
+            </span>
+          </button>
+        ) : null}
+        <h3 className={cn("text-[17px] font-bold leading-tight text-heading", done && "font-normal text-muted-foreground line-through")}>{e.title}</h3>
+      </div>
+      {e.job ? (
+        <p className="mt-1 text-[15px] text-muted-foreground">
+          {e.job.title}
+          {e.job.siteName ? ` · ${e.job.siteName}` : ""}
+        </p>
+      ) : null}
+      {e.notes ? <p className="mt-1 whitespace-pre-wrap text-[15px]">{e.notes}</p> : null}
+      {e.job ? <SiteLinks address={e.job.siteAddress} what3words={e.job.what3words} className="mt-2" /> : null}
+    </article>
+  );
+}
+
+/** "Project diary" from site, and the latest few diary entries on the job. */
 function WorkerUpdates({ jobId, jobTitle, updates, files, onSaved }: { jobId: string; jobTitle: string; updates: JobUpdate[]; files: JobFile[]; onSaved: () => Promise<void> | void }) {
   const [open, setOpen] = React.useState(false);
-  const recent = [...updates].sort((a, c) => c.createdAt.localeCompare(a.createdAt)).slice(0, 3);
+  const recent = [...updates].sort(byEntryDateDesc).slice(0, 3);
   return (
     <div className="border-t border-line pt-3">
       <Button className="h-13 w-full text-[16px]" onClick={() => setOpen(true)}>
-        <Camera /> Add update
+        <Camera /> Project diary
       </Button>
       {recent.length ? (
         <ul className="mt-3 space-y-2">
@@ -296,7 +351,7 @@ function WorkerUpdates({ jobId, jobTitle, updates, files, onSaved }: { jobId: st
             const n = files.filter((f) => f.updateId === u.id).length;
             return (
               <li key={u.id} className="text-[15px]">
-                <span className="font-semibold">{formatDayShort(u.createdAt.slice(0, 10))}</span>
+                <span className="font-semibold">{formatDayShort(entryDateOf(u))}</span>
                 <span className="text-muted-foreground"> · {u.authorName}{u.stage ? ` · ${STAGE_LABEL[u.stage]}` : ""}{n ? ` · ${n} photo${n === 1 ? "" : "s"}` : ""}</span>
                 {u.note ? <span className="block text-foreground/90">{u.note}</span> : null}
               </li>

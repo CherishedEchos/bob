@@ -66,6 +66,7 @@ const OPS: Record<string, (ctx: Ctx, a: Record<string, any>) => Result<unknown> 
   createJob: (c, a) => R.createJob(c, a.input),
   updateJob: (c, a) => R.updateJob(c, s(a.id), a.patch),
   setJobStatus: (c, a) => R.setJobStatus(c, s(a.id), a.status),
+  decideQuotedProject: (c, a) => R.decideQuotedProject(c, s(a.id), a.outcome),
   addJobNote: (c, a) => R.addJobNote(c, s(a.id), s(a.text)),
   recordPayment: (c, a) => F.recordPayment(c, a.input),
   logPaymentChased: (c, a) => F.logPaymentChased(c, s(a.jobId)),

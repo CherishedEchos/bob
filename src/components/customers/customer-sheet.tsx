@@ -4,7 +4,8 @@ import * as React from "react";
 import { AlarmClock, ChevronRight, HardHat, Mail, MapPin, Phone, ReceiptText, ShieldAlert, Pencil } from "lucide-react";
 import { api, useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
-import { invoiceBalance, invoiceStatusLabel, jobFinance } from "@/lib/derive";
+import { invoiceBalance, invoiceStatusLabel } from "@/lib/derive";
+import { jobFinancials, projectValue, valueLabel } from "@/lib/job-financials";
 import type { Snapshot } from "@/lib/types";
 import { addDaysKey, firstName, gbp, timeAgo } from "@/lib/utils";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -33,7 +34,7 @@ export function CustomerSheet() {
 }
 
 function CustomerDetail({ id }: { id: string }) {
-  const { data, actions, can, setSnapshot } = useStore();
+  const { data, actions, can, setSnapshot, org } = useStore();
   const ui = useUI();
   const c = data.customers.find((x) => x.id === id)!;
   const jobs = data.jobs.filter((j) => j.customerId === id);
@@ -172,7 +173,7 @@ function CustomerDetail({ id }: { id: string }) {
                     <div className="truncate text-[15px] font-medium">{j.title}</div>
                     <div className="text-[14.5px] text-muted-foreground">
                       {j.location}
-                      {can("finance.read") ? ` · ${gbp(j.quotedValue)} · ${jobFinance(j, data.payments).paidPercent}% paid` : ""}
+                      {can("finance.read") ? ` · ${valueLabel(projectValue(jobFinancials(j, { ...data, finance: org.finance })))}${projectValue(jobFinancials(j, { ...data, finance: org.finance })) === null ? "" : ` · ${jobFinancials(j, { ...data, finance: org.finance }).paidPercent}% paid`}` : ""}
                     </div>
                   </div>
                   <span className="flex shrink-0 items-center gap-2">

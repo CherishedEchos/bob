@@ -1,4 +1,5 @@
 import "server-only";
+import { byEntryDateDesc, entryDateOf } from "@/lib/diary-date";
 /**
  * Customer handover reports: one working draft per job, owners/admins only.
  *
@@ -62,7 +63,11 @@ function jobData(ctx: Ctx, jobId: string): JobData | null {
   return {
     job,
     files: db.list<JobFile>("job_files", { where: "job_id = ? AND deleted_at IS NULL AND report_id IS NULL", params: [jobId], order: "created_at" }),
-    updates: db.list<JobUpdate & { deletedAt?: string }>("job_updates", { where: "job_id = ? AND deleted_at IS NULL", params: [jobId], order: "created_at" }),
+    // Oldest first by project diary date (older entries use the date they were written).
+    updates: db
+      .list<JobUpdate & { deletedAt?: string }>("job_updates", { where: "job_id = ? AND deleted_at IS NULL", params: [jobId], order: "created_at" })
+      .map((u) => ({ ...u, entryDate: entryDateOf(u) }))
+      .sort((a, b) => byEntryDateDesc(b, a)),
   };
 }
 
@@ -258,7 +263,7 @@ export function reportFacts(ctx: Ctx, r: HandoverReport): ReportFacts {
     job: { title: r.content.title, description: d.job.description || undefined, town: d.job.location, status: d.job.status },
     customerName: r.content.customerName,
     completionDate: r.content.completionDate,
-    updates: updates.map((u) => ({ date: formatDayShort(u.createdAt.slice(0, 10)), stage: u.stage ? STAGE_LABEL[u.stage] : undefined, note: u.note, author: u.authorName.split(" ")[0], photoRefs: d.files.filter((f) => f.updateId === u.id && photoRefs.has(f.id)).map((f) => photoRefs.get(f.id)!) })),
+    updates: updates.map((u) => ({ date: formatDayShort(entryDateOf(u)), stage: u.stage ? STAGE_LABEL[u.stage] : undefined, note: u.note, author: u.authorName.split(" ")[0], photoRefs: d.files.filter((f) => f.updateId === u.id && photoRefs.has(f.id)).map((f) => photoRefs.get(f.id)!) })),
     photos: r.content.photos.filter((p) => p.include).map((p) => {
       const f = byId.get(p.fileId);
       const u = f?.updateId ? d.updates.find((x) => x.id === f.updateId) : undefined;

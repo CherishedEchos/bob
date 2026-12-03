@@ -35,6 +35,7 @@ import { morningBriefing } from "./briefing";
 import { findConflicts } from "@/lib/diary";
 import { reviewRequestStatus } from "@/server/services/followups";
 import { resolveJobs } from "./resolve";
+import { commercialFigures, commercialRows } from "@/server/services/commercial";
 import type { ReadTool } from "./tools";
 
 const id = z.string().min(1).max(80);
@@ -342,7 +343,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
           on_site: materials.filter((m) => m.status === "on_site").length,
         },
         open_tasks: tasks.map((t) => ({ title: t.title, due: t.dueDate, overdue: t.dueDate < today })),
-        latest_updates: updates.map((u) => ({ at: u.createdAt.slice(0, 10), by: u.authorName, note: u.note, stage: u.stage })),
+        latest_updates: updates.map((u) => ({ at: u.entryDate ?? u.createdAt.slice(0, 10), by: u.authorName, note: u.note, stage: u.stage })),
       };
       if (finance) {
         const b = Bill.jobBilling(ctx, j.id);
@@ -351,7 +352,9 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
         const byCat: Record<string, number> = {};
         for (const e of exp) byCat[EXPENSE_CATEGORY_LABEL[e.category]] = (byCat[EXPENSE_CATEGORY_LABEL[e.category]] ?? 0) + e.amount;
         if (b.ok) {
+          const row = commercialRows(ctx).find((r) => r.job.id === j.id);
           out.money = {
+            ...(row ? { base_contract_value: commercialFigures(row).base_contract_value, approved_extras: commercialFigures(row).approved_extras, total_agreed_value: commercialFigures(row).total_agreed_value, position: commercialFigures(row).position } : {}),
             price: b.value.price,
             approved_variations: b.value.approvedVariations,
             contract_value: b.value.contractValue,
@@ -454,8 +457,8 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
     run(ctx, a: { job_id?: string; days: number }) {
       const since = addDays(todayKey(), -a.days);
       const jobs = new Map(R.listJobs(ctx).map((j) => [j.id, j]));
-      const list = listUpdates(ctx).filter((u) => (!a.job_id || u.jobId === a.job_id) && u.createdAt.slice(0, 10) >= since);
-      return { data: list.slice(0, 20).map((u) => ({ job: jobs.get(u.jobId) ? `${jobs.get(u.jobId)!.customerName} — ${jobs.get(u.jobId)!.title}` : undefined, job_id: u.jobId, at: u.createdAt.slice(0, 10), by: u.authorName, stage: u.stage, note: u.note })) };
+      const list = listUpdates(ctx).filter((u) => (!a.job_id || u.jobId === a.job_id) && (u.entryDate ?? u.createdAt.slice(0, 10)) >= since);
+      return { data: list.slice(0, 20).map((u) => ({ job: jobs.get(u.jobId) ? `${jobs.get(u.jobId)!.customerName} — ${jobs.get(u.jobId)!.title}` : undefined, job_id: u.jobId, at: u.entryDate ?? u.createdAt.slice(0, 10), by: u.authorName, stage: u.stage, note: u.note })) };
     },
   } as ReadTool<{ days: number }> as ReadTool<unknown>,
   {

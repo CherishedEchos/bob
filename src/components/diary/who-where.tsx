@@ -6,6 +6,7 @@
  * person: where they are, when, the address and directions. Then who's off,
  * work that still needs someone, and who's free. No squeezed week grid.
  */
+import { useStore } from "@/lib/store/store";
 import * as React from "react";
 import { CalendarPlus, ChevronRight, Clock, MapPin, Navigation } from "lucide-react";
 import { formatTimeRange } from "@/lib/dates";
@@ -169,6 +170,7 @@ export function WhoWhere({
 }
 
 function PlaceRow({ booking: b, day, job, withPeople, onOpen, onJob }: { booking: Booking; day: string; job?: Job; withPeople: string[]; onOpen: () => void; onJob: () => void }) {
+  const { data } = useStore();
   const address = job?.siteAddress || job?.location || "";
   const span = bookingDays(b);
   return (
@@ -182,12 +184,12 @@ function PlaceRow({ booking: b, day, job, withPeople, onOpen, onJob }: { booking
         {b.title ? (
           <>
             <span className="mt-0.5 block text-[17.5px] font-bold leading-snug text-heading">{bookingLabel(b, job)}</span>
-            {job ? <span className="block text-[15px] text-muted-foreground">{projectHeading(job).primary}</span> : null}
+            {job ? <span className="block text-[15px] text-muted-foreground">{projectHeading(job, data.locations).primary}</span> : null}
           </>
         ) : (
           <>
-            <span className="mt-0.5 block text-[17.5px] font-bold leading-snug text-heading">{projectHeading(job).primary}</span>
-            <span className="block text-[15px] text-muted-foreground">{[projectHeading(job).secondary, job?.customerName].filter(Boolean).join(" · ")}</span>
+            <span className="mt-0.5 block text-[17.5px] font-bold leading-snug text-heading">{projectHeading(job, data.locations).primary}</span>
+            <span className="block text-[15px] text-muted-foreground">{[projectHeading(job, data.locations).secondary, job?.customerName].filter(Boolean).join(" · ")}</span>
           </>
         )}
         {withPeople.length ? <span className="mt-1 block text-[14.5px] text-foreground/80">With {withPeople.join(", ")}</span> : null}

@@ -20,6 +20,8 @@ export type FormPrefill =
   | { form: "location"; customerId?: string; locationId?: string }
   /** A diary entry: anything on the calendar, a free-text title, optional project. Same record and form as an allocation. */
   | { form: "entry"; bookingId?: string; jobId?: string; date?: string; personIds?: string[]; startTime?: string }
+  /** Schedule a task in the diary (existing or new); one slot per task. */
+  | { form: "task-slot"; taskId?: string; jobId?: string; date?: string; personIds?: string[] }
   | { form: "person"; personId?: string }
   | { form: "material"; jobId?: string; materialId?: string }
   | { form: "bill"; jobId?: string }

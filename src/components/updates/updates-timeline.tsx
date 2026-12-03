@@ -14,8 +14,9 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { FileViewer } from "@/components/files/files-panel";
 import { AddUpdateDialog, STAGE_LABEL } from "./add-update";
+import { byEntryDateDesc, entryDateOf } from "@/lib/diary-date";
 
-export function AddUpdateButton({ job, className, label = "Add update", variant, size }: { job: Job; className?: string; label?: string; variant?: "secondary" | "ghost"; size?: "sm" }) {
+export function AddUpdateButton({ job, className, label = "Project diary", variant, size }: { job: Job; className?: string; label?: string; variant?: "secondary" | "ghost"; size?: "sm" }) {
   const { refresh, can } = useStore();
   const [open, setOpen] = React.useState(false);
   if (!can("notes.write")) return null;
@@ -36,11 +37,11 @@ export function UpdatesTimeline({ job, limit }: { job: Job; limit?: number }) {
   const [editing, setEditing] = React.useState<JobUpdate | null>(null);
   const [viewing, setViewing] = React.useState<{ list: JobFile[]; index: number } | null>(null);
   const [showAll, setShowAll] = React.useState(false);
-  const updates = data.updates.filter((u) => u.jobId === job.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const updates = data.updates.filter((u) => u.jobId === job.id).sort(byEntryDateDesc);
   const photosFor = (u: JobUpdate) => data.files.filter((f) => f.updateId === u.id && !f.deletedAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const manager = user.role === "owner" || user.role === "office";
   const shown = limit && !showAll ? updates.slice(0, limit) : updates;
-  if (!updates.length) return <p className="text-[15px] text-muted-foreground">No updates yet. Add one from site with a photo and a line about what&apos;s been done.</p>;
+  if (!updates.length) return <p className="text-[15px] text-muted-foreground">No diary entries yet. Add one from site with a photo and a line about what&apos;s been done.</p>;
   return (
     <>
       <ol className="relative space-y-5 border-l-2 border-line pl-5">
@@ -51,13 +52,13 @@ export function UpdatesTimeline({ job, limit }: { job: Job; limit?: number }) {
             <li key={u.id} className="relative">
               <span aria-hidden className={cn("absolute -left-[27px] top-1.5 size-3 rounded-full ring-4 ring-card", u.stage === "finished" ? "bg-emerald-500" : "bg-copper-500")} />
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14.5px] text-muted-foreground">
-                <time dateTime={u.createdAt} className="font-semibold text-foreground">{formatDayShort(u.createdAt.slice(0, 10))}</time>
+                <time dateTime={entryDateOf(u)} className="font-semibold text-foreground">{formatDayShort(entryDateOf(u))}</time>
                 <span>· {u.authorName}</span>
                 {u.stage ? <span className={cn("rounded-md px-1.5 py-0.5 text-[13.5px] font-semibold", STAGE_TONE[u.stage])}>{STAGE_LABEL[u.stage]}</span> : null}
                 <span className="sr-only">{timeAgo(u.createdAt)}</span>
                 {manager || mine ? (
                   <span className="ml-auto flex">
-                    <button type="button" onClick={() => setEditing(u)} aria-label="Edit update" className="grid size-9 place-items-center rounded-lg hover:bg-surface-3 hover:text-foreground"><Pencil className="size-4" /></button>
+                    <button type="button" onClick={() => setEditing(u)} aria-label="Edit diary entry" className="grid size-9 place-items-center rounded-lg hover:bg-surface-3 hover:text-foreground"><Pencil className="size-4" /></button>
                     <button
                       type="button"
                       aria-label="Remove update"

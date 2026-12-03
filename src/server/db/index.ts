@@ -86,6 +86,8 @@ export const TABLES = {
     createdAt: "text", updatedAt: "text", createdBy: "text",
     // Diary entries (added Dec 2026, additive): a free-text title; jobId may be empty for a standalone entry.
     title: "text",
+    // Task scheduled in the diary (added Dec 2026, additive, nullable): at most one slot per task.
+    taskId: "text",
   },
   materials: {
     jobId: "text", item: "text", quantity: "text", supplier: "text", neededBy: "text", status: "text",
@@ -108,6 +110,8 @@ export const TABLES = {
   job_updates: {
     jobId: "text", note: "text", stage: "text", authorName: "text", authorUserId: "text", createdAt: "text", updatedAt: "text",
     clientRef: "text", deletedAt: "text",
+    // Project diary date (added Dec 2026, additive, nullable): older entries fall back to created_at's date.
+    entryDate: "text",
   },
   variations: {
     jobId: "text", description: "text", amount: "real", amountsAre: "text", status: "text", invoiceId: "text", approvedAt: "text",
