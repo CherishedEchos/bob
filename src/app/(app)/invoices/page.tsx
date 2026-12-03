@@ -14,6 +14,8 @@ import { cn, daysFromToday, formatDateInline, gbp, timeAgo, todayKey } from "@/l
 import { DemoNote, EmptyState, ListPanel, ListRow, PageHeader, StatCard, StatusText, Tabs, pageActionClass, pageSecondaryClass } from "@/components/common/bits";
 import { Button } from "@/components/ui/button";
 import { MoneyRow } from "@/components/common/bits";
+import { CommercialOverview, ProjectCommercialProfile } from "@/components/money/commercial";
+import { EXPENSE_CATEGORY_LABEL } from "@/lib/derive";
 import { toast } from "@/components/ui/toaster";
 import { ActionCard } from "@/components/assistant/assistant-cards";
 
@@ -48,23 +50,27 @@ function InvoicesInner() {
   const owed = data.invoices.filter(isInvoiceOutstanding).reduce((s, i) => s + invoiceBalance(i), 0);
   const overdue = data.invoices.filter(isInvoiceOverdue).reduce((s, i) => s + invoiceBalance(i), 0);
   const deposits = jobsAwaitingDeposit(data);
-  const depositTotal = deposits.reduce((s, d) => s + d.finance.depositOutstanding, 0);
 
-  type View = "invoices" | "bills" | "deposits" | "overview";
+  // Three sections: Commercial overview (default), Invoices (deposits kept inside), Bills & costs.
+  // Old links still work: view=overview → commercial, view=deposits → invoices, filter/open → invoices.
+  type View = "commercial" | "invoices" | "bills";
   const rawView = params.get("view");
-  const view: View = rawView === "bills" || rawView === "deposits" || rawView === "overview" ? rawView : "invoices";
-  const setView = (v: string) => router.replace(v === "invoices" ? "/invoices" : `/invoices?view=${v}`, { scroll: false });
+  const projectId = params.get("project");
+  const view: View =
+    rawView === "bills" ? "bills" : rawView === "invoices" || rawView === "deposits" || params.get("filter") || params.get("open") ? "invoices" : "commercial";
+  const setView = (v: string) => router.replace(v === "commercial" ? "/invoices" : `/invoices?view=${v}`, { scroll: false });
+  const goInvoices = (f: Filter) => { setFilter(f); setView("invoices"); };
   const dueBills = data.bills.filter((b) => b.status === "due");
 
   const qbLink = org.quickbooksUrl || (data.connections.some((c) => c.provider === "quickbooks" && c.status === "connected") ? "https://qbo.intuit.com/app/homepage" : undefined);
 
   const drafts = data.invoices.filter((i) => i.status === "draft");
-  const draftTotal = drafts.reduce((s, i) => s + i.total, 0);
   const today = todayKey();
   const periodStart = period === "month" ? `${today.slice(0, 8)}01` : new Date(Date.now() - (period === "7" ? 6 : period === "90" ? 89 : 29) * 864e5).toISOString().slice(0, 10);
   const received = data.payments.filter((p) => p.receivedAt >= periodStart && p.receivedAt <= today).reduce((s, p) => s + p.amount, 0);
   const rangeLabel = `${new Date(`${periodStart}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – ${new Date(`${today}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
   const outstandingCount = data.invoices.filter(isInvoiceOutstanding).length;
+  if (projectId) return <div className="mx-auto max-w-[1400px]"><ProjectCommercialProfile jobId={projectId} openExtras={params.get("section") === "extras"} /></div>;
   const overdueCount = data.invoices.filter(isInvoiceOverdue).length;
 
   return (
@@ -95,13 +101,14 @@ function InvoicesInner() {
       />
       {/* Three headline figures: what you're owed (overdue is part of it) and what came in over a stated period */}
       <Tip id="money">Invoices you create are saved as drafts — nothing goes to a customer until you send it. Ask Bob to “invoice Sophie for the final balance”.</Tip>
+      {view === "invoices" ? (
       <section aria-label="Headline figures" className="panel grid overflow-hidden sm:grid-cols-3">
-        <button type="button" onClick={() => { setView("invoices"); setFilter("outstanding"); }} className="group px-5 py-4 text-left transition-colors hover:bg-surface-2 sm:px-6">
+        <button type="button" onClick={() => goInvoices("outstanding")} className="group px-5 py-4 text-left transition-colors hover:bg-surface-2 sm:px-6">
           <span className="block text-[13.5px] font-medium text-subtle">Owed to you</span>
           <span className="t-figure mt-1 block">{gbp(owed)}</span>
           <span className="mt-1 block text-[13.5px] text-subtle">{outstandingCount} unpaid invoice{outstandingCount === 1 ? "" : "s"}</span>
         </button>
-        <button type="button" aria-pressed={view === "invoices" && filter === "overdue"} onClick={() => { setView("invoices"); setFilter("overdue"); }} className="border-t border-line px-5 py-4 text-left transition-colors hover:bg-surface-2 sm:border-l sm:border-t-0 sm:px-6">
+        <button type="button" aria-pressed={view === "invoices" && filter === "overdue"} onClick={() => goInvoices("overdue")} className="border-t border-line px-5 py-4 text-left transition-colors hover:bg-surface-2 sm:border-l sm:border-t-0 sm:px-6">
           <span className="block text-[13.5px] font-medium text-subtle">Overdue</span>
           <span className={cn("t-figure mt-1 block", overdue ? "text-danger-fg" : "text-subtle")}>{gbp(overdue)}</span>
           <span className="mt-1 block text-[13.5px] text-subtle">{overdue ? `Part of the ${gbp(owed)} owed · ${overdueCount} past due` : "Nothing overdue"}</span>
@@ -121,32 +128,25 @@ function InvoicesInner() {
           </label>
         </div>
       </section>
+      ) : null}
       <Tabs
         label="Money sections"
         className="self-start"
         value={view}
         onChange={setView}
         options={[
+          { value: "commercial", label: "Commercial overview" },
           { value: "invoices", label: "Invoices", count: outstandingCount },
-          { value: "bills", label: "Bills to pay", count: dueBills.length, highlight: true },
-          { value: "deposits", label: "Deposits", count: deposits.length },
-          { value: "overview", label: "Overview" },
+          { value: "bills", label: "Bills & costs", count: dueBills.length, highlight: true },
         ]}
       />
-      {view === "bills" ? <BillsView /> : view === "overview" ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <ReceivedChart payments={data.payments} />
-          <section className="rounded-2xl bg-card px-5 py-4 ring-1 ring-line">
-            <h2 className="text-[13.5px] font-medium text-subtle">At a glance</h2>
-            <MoneyRow label="Owed on sent invoices" value={gbp(owed)} />
-            <MoneyRow label="Overdue (part of that)" value={gbp(overdue)} />
-            <MoneyRow label={`Drafts not sent yet (${drafts.length})`} value={gbp(draftTotal)} />
-            <MoneyRow label="Deposits due" value={gbp(depositTotal)} />
-            <MoneyRow label="Bills to pay" value={gbp(dueBills.reduce((t, b) => t + b.amount, 0))} />
-          </section>
-        </div>
-      ) : view === "deposits" ? (
-        deposits.length ? <DepositsList deposits={deposits} /> : <EmptyState icon={PoundSterling} title="No deposits due" body="Deposits you ask for on a project appear here until they're paid." />
+      {view === "bills" ? (
+        <>
+          <BillsView />
+          <CostsList />
+        </>
+      ) : view === "commercial" ? (
+        <CommercialOverview />
       ) : (
       <>
       {org.dataMode === "sample" ? (
@@ -191,6 +191,8 @@ function InvoicesInner() {
         )}
       </div>
 
+      {deposits.length ? <DepositsList deposits={deposits} /> : <p className="text-[15px] text-subtle">No deposits due. Deposits you ask for on a project appear here until they&apos;re paid.</p>}
+
       </>
       )}
     </div>
@@ -222,35 +224,6 @@ function DepositsList({ deposits }: { deposits: ReturnType<typeof jobsAwaitingDe
 }
 
 /** Payments received by month: six restrained bars, this month highlighted. */
-function ReceivedChart({ payments }: { payments: { amount: number; receivedAt: string }[] }) {
-  const months = Array.from({ length: 6 }, (_, k) => {
-    const d = new Date();
-    d.setDate(1);
-    d.setMonth(d.getMonth() - (5 - k));
-    const key = d.toISOString().slice(0, 7);
-    return { key, label: d.toLocaleDateString("en-GB", { month: "short" }), total: payments.filter((p) => p.receivedAt.slice(0, 7) === key).reduce((s, p) => s + p.amount, 0) };
-  });
-  const max = Math.max(1, ...months.map((m) => m.total));
-  const total = months.reduce((s, m) => s + m.total, 0);
-  return (
-    <section className="rounded-2xl bg-card px-5 py-4 shadow-[var(--shadow-xs)] ring-1 ring-line" aria-label="Payments received, last six months">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-[13.5px] font-medium text-subtle">Received · 6 months</h2>
-        <span className="text-[15px] font-semibold tabular text-heading">{gbp(total)}</span>
-      </div>
-      <div className="mt-3 flex h-[84px] items-end gap-2">
-        {months.map((m, i) => (
-          <div key={m.key} className="flex flex-1 flex-col items-center gap-1.5" title={`${m.label}: ${gbp(m.total)}`}>
-            <div className="flex h-[64px] w-full items-end">
-              <div className={cn("w-full rounded-[5px]", i === months.length - 1 ? "bg-copper-500" : "bg-[#e7e4de]")} style={{ height: `${Math.max(4, (m.total / max) * 100)}%` }} />
-            </div>
-            <span className="text-[12px] text-subtle">{m.label}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 /** Supplier and subcontractor bills the business needs to pay. Bob records payments; it never makes them. */
 function BillsView() {
@@ -547,5 +520,56 @@ export default function InvoicesPage() {
     <React.Suspense fallback={null}>
       <InvoicesInner />
     </React.Suspense>
+  );
+}
+
+/** Bills & costs: every cost recorded against a project, with "Add a cost". */
+function CostsList() {
+  const { data, can } = useStore();
+  const ui = useUI();
+  const jobs = new Map(data.jobs.map((j) => [j.id, j]));
+  const costs = [...data.expenses].sort((a, b) => b.incurredOn.localeCompare(a.incurredOn));
+  const [all, setAll] = React.useState(false);
+  const shown = all ? costs : costs.slice(0, 15);
+  return (
+    <section aria-labelledby="costs-h" className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="costs-h" className="text-[15px] font-semibold text-heading">
+          Recorded project costs <span className="font-normal text-subtle">· {costs.length} · {gbp(costs.reduce((s, e) => s + e.amount, 0))}</span>
+        </h2>
+        {can("expenses.write") ? (
+          <button type="button" onClick={() => ui.openForm({ form: "expense" })} className={pageSecondaryClass}>
+            <Plus className="size-4 text-subtle" aria-hidden /> Add a cost
+          </button>
+        ) : null}
+      </div>
+      {costs.length ? (
+        <div className="panel overflow-hidden">
+          <ul className="divide-y divide-line" aria-label="Recorded project costs">
+            {shown.map((e) => {
+              const j = jobs.get(e.jobId);
+              return (
+                <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-[15px] font-medium">{e.description}</div>
+                    <div className="truncate text-[13.5px] text-subtle">
+                      {EXPENSE_CATEGORY_LABEL[e.category]} · {j ? j.title : "Project removed"} · {formatDateInline(e.incurredOn)}
+                    </div>
+                  </div>
+                  <span className="tabular shrink-0 text-[15px] font-semibold">{gbp(e.amount)}</span>
+                </li>
+              );
+            })}
+          </ul>
+          {costs.length > 15 ? (
+            <button type="button" onClick={() => setAll((v) => !v)} className="w-full border-t border-line px-5 py-3 text-left text-[14.5px] font-medium hover:bg-surface-2">
+              {all ? "Show fewer" : `Show all ${costs.length}`}
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <p className="text-[15px] text-subtle">No costs recorded yet. Add labour, materials or subcontractor costs against a project to see its commercial position.</p>
+      )}
+    </section>
   );
 }

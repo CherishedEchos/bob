@@ -8,7 +8,6 @@ import { AddUpdateButton, UpdatesTimeline } from "@/components/updates/updates-t
 import { HANDOVER_STATUS_LABEL, downloadFile, handoverStatus, isFinished, longDate, publishedVersion, type HandoverStatus } from "@/components/reports/handover-wizard";
 import { fileUrl } from "@/lib/files/upload";
 import { FollowUpTrail, SendToCustomer } from "@/components/reports/send-to-customer";
-import { ExtrasPanel } from "@/components/jobs/variations";
 import { DeleteProjectDialog } from "@/components/common/delete-record";
 
 import * as React from "react";
@@ -75,8 +74,6 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
   const j = data.jobs.find((x) => x.id === id)!;
   const money = can("finance.read");
   const f = jobFinance(j, data.payments, data.expenses, data.invoices);
-  const payments = paymentsForJob(data.payments, j.id);
-  const expenses = data.expenses.filter((e) => e.jobId === j.id);
   const invoices = data.invoices.filter((i) => i.jobId === j.id);
   const router = useRouter();
   const manager = user.role === "owner" || user.role === "office";
@@ -88,7 +85,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
   const [deleting, setDeleting] = React.useState(false);
   // Detailed finances live in Money now: old links (?tab=financials / extras / money) open the project's commercial profile there.
   React.useEffect(() => {
-    if (money && (initialTab === "financials" || initialTab === "extras" || initialTab === "money" || (initialTab as string) === "variations")) router.replace(`/invoices?project=${encodeURIComponent(id)}`);
+    if (money && (initialTab === "financials" || initialTab === "extras" || initialTab === "money" || (initialTab as string) === "variations")) router.replace(`/invoices?project=${encodeURIComponent(id)}${initialTab === "financials" || initialTab === "money" ? "" : "&section=extras"}`);
   }, [initialTab, money, id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Re-check once permissions are known, so a link straight to ?tab=extras (or financials/handover) opens it.
   React.useEffect(() => setTabState(allowed(initialTab)), [initialTab, id, money, manager]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -131,16 +128,6 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
         : money && can("payments.record") && fin.outstanding > 0 && j.status !== "quoted"
           ? { label: "Record payment", icon: PoundSterling, run: payment }
           : null;
-  const paymentStatus = !money
-    ? null
-    : j.depositRequired > 0 && f.depositOutstanding > 0 && j.status !== "quoted"
-      ? {
-          tone: f.depositOverdue ? ("red" as const) : ("amber" as const),
-          text: `${gbp(f.depositOutstanding)} deposit ${f.depositOverdue ? "overdue" : f.depositDaysUntilDue !== null ? (f.depositDaysUntilDue === 0 ? "due today" : `due in ${f.depositDaysUntilDue} day${f.depositDaysUntilDue === 1 ? "" : "s"}`) : "not yet paid"}`,
-        }
-      : fin.outstanding === 0 && fin.contractValue > 0
-        ? { tone: "green" as const, text: "Paid in full" }
-        : { tone: "neutral" as const, text: j.depositRequired > 0 ? `Deposit paid · ${gbp(fin.outstanding)} left to pay` : `${gbp(fin.outstanding)} left to pay` };
   const more: MenuItem[] = [
     ...(money && can("payments.record") && fin.outstanding > 0 && moneyAction?.run !== payment ? [{ label: "Record payment", icon: PoundSterling, onSelect: payment }] : []),
     ...(money && can("invoices.draft") && moneyAction?.run !== invoice ? [{ label: "Create invoice draft", icon: ReceiptText, onSelect: invoice }] : []),
@@ -189,8 +176,6 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
 
   const latestUpdate = data.updates.filter((u) => u.jobId === j.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
   const updateCount = data.updates.filter((u) => u.jobId === j.id).length;
-  const openTasks = data.tasks.filter((t) => !t.done && t.relatedType === "job" && t.relatedId === j.id);
-  const toOrder = data.materials.filter((m) => m.jobId === j.id && m.status === "to_order");
 
   return (
     <div className="mx-auto w-full max-w-[1480px]">
@@ -458,22 +443,36 @@ function FinancialDetail({ fin, status }: { fin: JobFinancials; status: string }
         </dl>
       </section>
       <section className="panel px-5 py-5 sm:px-6">
-        <h2 className="text-[13.5px] font-medium text-subtle">{fin.basis === "actual" ? "Actual profit" : "Estimated profit"}</h2>
-        {fin.profit === null ? (
+        {status === "completed" ? (
           <>
-            <div className="t-figure mt-1 text-subtle">—</div>
-            <p className="mt-3 text-[15px] text-subtle">No costs are recorded on this job yet, so Bob can&apos;t work out a profit. Add labour, materials and subcontractor costs (or link supplier bills) to see it.</p>
+            <h2 className="text-[13.5px] font-medium text-subtle">Actual gross profit</h2>
+            {fin.profit === null ? (
+              <>
+                <div className="t-figure mt-1 text-subtle">—</div>
+                <p className="mt-3 text-[15px] text-subtle">No costs are recorded on this project, so Bob can&apos;t work out a profit. Missing costs are never counted as zero.</p>
+              </>
+            ) : (
+              <>
+                <div className={cn("t-figure mt-1", fin.profit < 0 && "text-danger-fg")}>{gbp(fin.profit)}</div>
+                <div className="mt-4 flex items-baseline gap-2">
+                  <span className={cn("t-figure-sm", fin.margin! < 0 ? "text-danger-fg" : fin.margin! < 15 || fin.missing.length ? "text-warn-fg" : "text-good-fg")}>{fin.margin}%</span>
+                  <span className="text-[14px] text-subtle">gross margin</span>
+                </div>
+                <p className="mt-3 text-[14px] text-subtle">
+                  Contract value less recorded costs.{" "}
+                  {fin.missing.length ? `Incomplete: no ${fin.missing.map((m) => (m === "subcontractors" ? "subcontractor" : m)).join(" or ")} costs recorded, so the real figure is likely lower.` : "Based on all costs recorded."}
+                </p>
+              </>
+            )}
           </>
         ) : (
           <>
-            <div className={cn("t-figure mt-1", fin.profit < 0 && "text-danger-fg")}>{gbp(fin.profit)}</div>
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className={cn("t-figure-sm", fin.margin! < 0 ? "text-danger-fg" : fin.margin! < 15 || fin.missing.length ? "text-warn-fg" : "text-good-fg")}>{fin.margin}%</span>
-              <span className="text-[14px] text-subtle">margin</span>
-            </div>
+            <h2 className="text-[13.5px] font-medium text-subtle">Current commercial position</h2>
+            <div className={cn("t-figure mt-1", fin.contractValue - fin.costs.total < 0 && "text-danger-fg")}>{gbp(fin.contractValue - fin.costs.total)}</div>
+            <p className="mt-1 text-[14px] text-subtle">Remaining contract value after recorded costs</p>
             <p className="mt-3 text-[14px] text-subtle">
-              Contract value less recorded costs.{" "}
-              {fin.missing.length ? `Incomplete: no ${fin.missing.join(" or ")} costs recorded, so the real figure is likely lower.` : status === "completed" ? "Based on all costs recorded." : "Will change as more costs are recorded."}
+              This project is still live, so this isn&apos;t a profit figure — it changes as costs are recorded.{" "}
+              {fin.costs.total === 0 ? "No costs are recorded yet." : fin.missing.length ? `No ${fin.missing.map((m) => (m === "subcontractors" ? "subcontractor" : m)).join(" or ")} costs recorded yet.` : ""}
             </p>
           </>
         )}
