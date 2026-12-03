@@ -277,7 +277,7 @@ function MerchantSheet({ id, onClose }: { id: string | null; onClose: () => void
           </section>
           {bills.length && can("finance.read") ? (
             <p className="mt-4 text-[15px]">
-              {bills.length} unpaid {bills.length === 1 ? "bill" : "bills"} — see Money → Bills to pay.
+              {bills.length} unpaid {bills.length === 1 ? "bill" : "bills"} — see Money → Bills & costs.
             </p>
           ) : null}
 

@@ -1,11 +1,30 @@
 "use client";
 
 /**
- * A small dropdown menu (e.g. "+ Add"). Closes on outside tap, Esc or after a
- * choice. Arrow keys move between items.
+ * A small dropdown menu (e.g. "+ Add", a project's "More"). Closes on outside
+ * tap, Esc or after a choice. Arrow keys move between items.
+ *
+ * On phones it opens as a bottom action sheet instead: rendered in a portal
+ * (so no card can clip it), above the floating bottom nav, with 48px rows, a
+ * Cancel button, tap-outside to dismiss, safe-area padding and background
+ * scrolling locked while open.
  */
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
+
+/** Phones (below Tailwind's sm breakpoint) get the action sheet. */
+function useIsPhone() {
+  const [phone, setPhone] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const on = () => setPhone(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
 
 export interface MenuItem {
   label: string;
@@ -32,12 +51,13 @@ export function Menu({
   triggerClassName?: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  const phone = useIsPhone();
   const root = React.useRef<HTMLDivElement>(null);
   const list = React.useRef<HTMLDivElement>(null);
   const id = React.useId();
 
   React.useEffect(() => {
-    if (!open) return;
+    if (!open || phone) return;
     const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -58,7 +78,7 @@ export function Menu({
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", key);
     };
-  }, [open]);
+  }, [open, phone]);
 
   const itemCls =
     "flex min-h-12 w-full cursor-pointer items-center gap-3 px-4 text-left text-[15.5px] font-medium text-foreground outline-none transition hover:bg-raised-hover focus-visible:bg-raised-hover";
@@ -77,7 +97,52 @@ export function Menu({
       >
         {trigger}
       </button>
-      {open ? (
+      {phone ? (
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetContent side="bottom" title={label} className="max-h-[85dvh] gap-0 p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="px-5 pb-1 pt-4 text-[13px] font-semibold uppercase tracking-[0.06em] text-subtle">{label}</div>
+            <div role="menu" aria-label={label} className="flex-1 overflow-y-auto px-2">
+              {items.map((it) => {
+                const Icon = it.icon;
+                const rowCls = "flex min-h-[52px] w-full cursor-pointer items-center gap-3.5 rounded-xl px-3 text-left text-[16px] font-medium text-foreground active:bg-surface-2";
+                const content = (
+                  <>
+                    {Icon ? <Icon className="size-5 shrink-0 text-accent-icon" /> : null}
+                    <span className="min-w-0">
+                      <span className="block">{it.label}</span>
+                      {it.hint ? <span className="block text-[14px] font-normal text-muted-foreground">{it.hint}</span> : null}
+                    </span>
+                  </>
+                );
+                return it.htmlFor ? (
+                  <label key={it.label} role="menuitem" htmlFor={it.htmlFor} className={rowCls} onClick={() => setTimeout(() => setOpen(false), 0)}>
+                    {content}
+                  </label>
+                ) : (
+                  <button
+                    key={it.label}
+                    type="button"
+                    role="menuitem"
+                    className={rowCls}
+                    onClick={() => {
+                      setOpen(false);
+                      // Let the sheet close first so anything this opens (a form, another sheet) isn't covered.
+                      setTimeout(() => it.onSelect?.(), 120);
+                    }}
+                  >
+                    {content}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="px-4 pt-2">
+              <button type="button" onClick={() => setOpen(false)} className="flex h-12 w-full items-center justify-center rounded-xl bg-surface-2 text-[16px] font-semibold text-foreground">
+                Cancel
+              </button>
+            </div>
+          </SheetContent>
+        </Sheet>
+      ) : open ? (
         <div
           ref={list}
           id={id}
