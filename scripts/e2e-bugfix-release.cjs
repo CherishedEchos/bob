@@ -178,8 +178,8 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   await p.goto(`${BASE}/tasks`); await p.getByRole('tab', { name: /^Upcoming/ }).or(p.getByRole('button', { name: /^Upcoming/ })).first().click({ timeout: 60000 });
   await p.waitForTimeout(500);
   await p.getByText('Acceptance: order worktops (fictional)').first().click();
-  check('9 "Schedule in diary" on a task', await p.getByRole('button', { name: /Schedule in diary/ }).first().isVisible());
-  await p.getByRole('button', { name: /Schedule in diary/ }).first().click();
+  check('9 "Schedule in calendar" on a task', await p.getByRole('button', { name: /Schedule in calendar/ }).first().isVisible());
+  await p.getByRole('button', { name: /Schedule in calendar/ }).first().click();
   const tf = p.getByRole('dialog'); await tf.waitFor();
   await tf.getByLabel('Day').fill(plus(7));
   check('9 Untimed by default (does not block the day)', !(await tf.getByLabel('Start time').isVisible().catch(() => false)));
@@ -195,8 +195,8 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   await p.goto(`${BASE}/week?d=${plus(8)}`); await p.waitForTimeout(2000);
   check('9 Diary marks it as a task and shows it done', (await p.locator('[data-task="done"]').count()) >= 1);
   await shot(p, 'rel-9-diary-task-desktop');
-  await p.getByRole('button', { name: /Add to diary/ }).first().click();
-  check('9 "+ Add to diary" has a Task option', await p.getByRole('menuitem', { name: /Task/ }).or(p.getByRole('button', { name: /^Task/ })).first().isVisible());
+  await p.getByRole('button', { name: /Add to calendar/ }).first().click();
+  check('9 "+ Add to calendar" has a Task option', await p.getByRole('menuitem', { name: /Task/ }).or(p.getByRole('button', { name: /^Task/ })).first().isVisible());
   await shot(p, 'rel-9-add-menu-desktop');
   await p.keyboard.press('Escape');
   await op(p, 'deleteBooking', { id: slots()[0].id });

@@ -16,6 +16,7 @@ import type { ActionView } from "@/lib/bob/types";
 import type { FieldErrors } from "@/lib/validation";
 import { setWorkspaceTimeZone } from "@/lib/utils";
 import { can as roleCan, type Permission } from "@/lib/auth/permissions";
+import { assignJobTones } from "@/components/common/people";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; errors: FieldErrors; code?: string; current?: unknown; clashes?: { kind?: "booking" | "absence"; personId: string; personName: string; jobTitle: string; when: string }[] };
 
@@ -96,6 +97,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const apply = React.useCallback((s: Snapshot) => {
     setWorkspaceTimeZone(s.org.timeZone);
+    assignJobTones(s.jobs);
     dataRef.current = s;
     setData(s);
   }, []);

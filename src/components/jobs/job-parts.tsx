@@ -241,7 +241,7 @@ export function JobSchedule({ job: j }: { job: Job }) {
       {upcoming.length ? <ul className="mt-1 divide-y divide-line">{upcoming.map((b) => <Row key={b.id} b={b} />)}</ul> : <p className="mt-2 text-[15px] text-muted-foreground">No one allocated yet.</p>}
       {linkedEntries.length ? (
         <>
-          <h3 className="mt-6 text-[15px] font-semibold tracking-[-0.01em] text-heading">Diary entries for this project</h3>
+          <h3 className="mt-6 text-[15px] font-semibold tracking-[-0.01em] text-heading">Calendar entries for this project</h3>
           <ul className="mt-1 divide-y divide-line">
             {linkedEntries.map((b) => (
               <li key={b.id}>

@@ -5,26 +5,59 @@ import { initials } from "@/lib/schedule";
 import type { Person } from "@/lib/types";
 
 /**
- * Soft, calendar-style colours. Each job keeps the same colour everywhere
- * (diary, job cards, team schedule) so people learn to recognise it.
+ * Project colours: a muted, professional palette. Each project keeps the same
+ * colour everywhere (Calendar team, projects and combined views, Overview) so
+ * people learn to recognise it. Text colours are dark enough to read on their
+ * tint (WCAG AA or better); the name is always written too — colour is a
+ * second cue, never the only one.
  */
 export const JOB_TONES = [
-  { card: "bg-[#fdf1e6] ring-[#f6d9bf] hover:ring-[#eab98d]", bar: "bg-[#f38735]", text: "text-[#8a4a12]", dot: "bg-[#f38735]" },
-  { card: "bg-[#eaf2fd] ring-[#cfe0f8] hover:ring-[#a9c6ef]", bar: "bg-[#4f86d9]", text: "text-[#2a4f8a]", dot: "bg-[#4f86d9]" },
-  { card: "bg-[#e8f5ee] ring-[#c9e7d6] hover:ring-[#9fd2b5]", bar: "bg-[#3a9b6b]", text: "text-[#1f6345]", dot: "bg-[#3a9b6b]" },
-  { card: "bg-[#f1edfb] ring-[#ddd4f4] hover:ring-[#c0b1ea]", bar: "bg-[#7b5fd0]", text: "text-[#4b3690]", dot: "bg-[#7b5fd0]" },
-  { card: "bg-[#fcebee] ring-[#f5d0d7] hover:ring-[#ebaab6]", bar: "bg-[#d4596f]", text: "text-[#8c2f40]", dot: "bg-[#d4596f]" },
-  { card: "bg-[#e7f4f5] ring-[#c6e5e8] hover:ring-[#99d0d5]", bar: "bg-[#2f949c]", text: "text-[#1c5f65]", dot: "bg-[#2f949c]" },
-  { card: "bg-[#fbf4df] ring-[#efe0b0] hover:ring-[#e2c97a]", bar: "bg-[#c99a1d]", text: "text-[#7a5c0c]", dot: "bg-[#c99a1d]" },
+  { card: "bg-[#ecf0f8] ring-[#d3dcee] hover:ring-[#a9badd]", bar: "bg-[#4f6fa8]", text: "text-[#223a66]", dot: "bg-[#4f6fa8]" }, // slate blue
+  { card: "bg-[#ecf4ee] ring-[#cfe3d5] hover:ring-[#a3c9ae]", bar: "bg-[#4f8a62]", text: "text-[#1f4a2c]", dot: "bg-[#4f8a62]" }, // sage
+  { card: "bg-[#f8eee6] ring-[#ecd5c3] hover:ring-[#ddb394]", bar: "bg-[#bf6c38]", text: "text-[#6b3410]", dot: "bg-[#bf6c38]" }, // clay
+  { card: "bg-[#f4edf4] ring-[#e3d1e3] hover:ring-[#cbabcb]", bar: "bg-[#8a5a8c]", text: "text-[#4c2850]", dot: "bg-[#8a5a8c]" }, // plum
+  { card: "bg-[#e8f3f3] ring-[#c9e2e3] hover:ring-[#9ccbcd]", bar: "bg-[#3a878b]", text: "text-[#174a4d]", dot: "bg-[#3a878b]" }, // teal
+  { card: "bg-[#f7f1e1] ring-[#e8dab3] hover:ring-[#d5bd7c]", bar: "bg-[#b0872a]", text: "text-[#5a420d]", dot: "bg-[#b0872a]" }, // ochre
+  { card: "bg-[#f8ecee] ring-[#ebd0d5] hover:ring-[#d9a8b1]", bar: "bg-[#b5586a]", text: "text-[#6a2432]", dot: "bg-[#b5586a]" }, // rose
+  { card: "bg-[#eeeef8] ring-[#d7d8ee] hover:ring-[#b2b4de]", bar: "bg-[#6064a8]", text: "text-[#2d2f6e]", dot: "bg-[#6064a8]" }, // indigo
+  { card: "bg-[#f1f3e5] ring-[#dde1bf] hover:ring-[#bfc78a]", bar: "bg-[#7b8735]", text: "text-[#404812]", dot: "bg-[#7b8735]" }, // olive
+  { card: "bg-[#ecf0f2] ring-[#d2dce1] hover:ring-[#aabcc6]", bar: "bg-[#5a7484]", text: "text-[#283b46]", dot: "bg-[#5a7484]" }, // steel
 ] as const;
 
 export type JobTone = (typeof JOB_TONES)[number];
 
+const hashId = (id: string) => {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return h;
+};
+
+/** Project → palette slot, so projects running at the same time don't share a colour (set from the loaded data). */
+let toneSlots = new Map<string, number>();
+
+/**
+ * Give every open project its own colour while there are enough to go round:
+ * oldest first, each takes its usual colour unless an older open project
+ * already has it, then the next free one. Finished or lost projects keep their
+ * usual colour. Pure presentation — nothing is stored.
+ */
+export function assignJobTones(jobs: { id: string; createdAt?: string; status?: string }[]) {
+  const n = JOB_TONES.length;
+  const open = jobs.filter((j) => j.status !== "completed" && j.status !== "lost").sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id.localeCompare(b.id));
+  const used = new Set<number>();
+  const next = new Map<string, number>();
+  for (const j of open) {
+    let slot = hashId(j.id) % n;
+    for (let k = 0; k < n && used.has(slot) && used.size < n; k++) slot = (slot + 1) % n;
+    used.add(slot);
+    next.set(j.id, slot);
+  }
+  toneSlots = next;
+}
+
 export function jobTone(jobId: string | undefined): JobTone {
   if (!jobId) return JOB_TONES[0];
-  let h = 0;
-  for (let i = 0; i < jobId.length; i++) h = (h * 31 + jobId.charCodeAt(i)) >>> 0;
-  return JOB_TONES[h % JOB_TONES.length];
+  return JOB_TONES[toneSlots.get(jobId) ?? hashId(jobId) % JOB_TONES.length];
 }
 
 const AVATAR_TONES = ["bg-[#e9e4dc] text-[#5b4a36]", "bg-[#dfe7ef] text-[#34506b]", "bg-[#e1ece4] text-[#2f5a3f]", "bg-[#ece2ea] text-[#6a3d5f]", "bg-[#efe6d8] text-[#6b5223]", "bg-[#e0e8ea] text-[#2f5560]"];

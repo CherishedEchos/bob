@@ -116,7 +116,7 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
       return f.setErrors(res.errors);
     }
     const job = data.jobs.find((j) => j.id === values.jobId);
-    toast(entry ? `${existing ? "Entry updated" : "Added to the diary"}: ${values.title.trim()}` : `${existing ? "Allocation updated" : "Resource allocated"}: ${job?.title ?? "project"}${who.length ? "" : " — nobody assigned yet"}`);
+    toast(entry ? `${existing ? "Entry updated" : "Added to the calendar"}: ${values.title.trim()}` : `${existing ? "Allocation updated" : "Resource allocated"}: ${job?.title ?? "project"}${who.length ? "" : " — nobody assigned yet"}`);
     ui.closeForm();
   };
 
@@ -290,7 +290,7 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
       <p className="text-[14px] text-muted-foreground">Nobody is notified automatically. People with access see the change next time they open My work.</p>
       {existing && confirmDelete ? (
         <div className="rounded-xl bg-red-500/[0.06] p-3 ring-1 ring-red-500/25">
-          <p className="text-[15px]">{entry ? "Delete this diary entry?" : "Remove this allocation? The project stays; only this slot goes, and it disappears from people's My work and calendar feeds."}</p>
+          <p className="text-[15px]">{entry ? "Delete this calendar entry?" : "Remove this allocation? The project stays; only this slot goes, and it disappears from people's My work and calendar feeds."}</p>
           <div className="mt-2 flex gap-2">
             <Button type="button" size="sm" variant="secondary" onClick={() => setConfirmDelete(false)}>
               Keep booking

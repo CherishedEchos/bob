@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Pieces shared by the diary views: the booking block, leave block, the
+ * Pieces shared by the Calendar views: the booking block, leave block, the
  * move/reassign flow (with the clash check before anything is saved), the
  * date picker and the view switch.
  */
@@ -26,11 +26,16 @@ import { toast } from "@/components/ui/toaster";
 export const firstName = (n?: string) => (n ?? "").split(" ")[0] || "Someone";
 export const dow = (d: string, style: "short" | "narrow" | "long" = "short") => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { weekday: style });
 export const dayNum = (d: string) => Number(d.slice(8));
-/** Width of the fixed name column (people or projects) on the desktop diary. */
-export const LABEL_W = 216;
+/** Width of the fixed name column (people or projects) on the desktop Calendar. */
+export const LABEL_W = 232;
+const isWeekendDay = (d: string) => [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
+/** Column shading shared by every row: today first, then weekends. */
+export const dayShade = (d: string, today: string) => (d === today ? "bg-copper-500/[0.05]" : isWeekendDay(d) ? "bg-surface-2" : "");
+/** Every day column the same width (weekends are shaded, not squeezed). */
+export const dayCols = (days: string[], month: boolean) => `repeat(${days.length}, minmax(${month ? 80 : 124}px, 1fr))`;
 
 /**
- * How a project is named on the diary: where it is first (so two "Bathrooms"
+ * How a project is named on the Calendar: where it is first (so two "Bathrooms"
  * jobs can be told apart at a glance), then what it is. Falls back to the
  * project name when no town or address is known.
  */
@@ -43,7 +48,7 @@ export function projectHeading(job?: Pick<Job, "title" | "location" | "siteAddre
 
 /* --------------------------------- Blocks --------------------------------- */
 
-/** Standalone diary entries (no project): a calm neutral, so project colours stay meaningful. */
+/** Standalone calendar entries (no project): a calm neutral, so project colours stay meaningful. */
 const ENTRY_TONE = { card: "bg-[#f3f1ee] ring-[#e2ddd5] hover:ring-[#cfc7bb]", bar: "bg-[#8a8178]", text: "text-[#4a443e]", dot: "bg-[#8a8178]" } as const;
 
 export function BookingBlock({
@@ -51,6 +56,7 @@ export function BookingBlock({
   job,
   people,
   compact,
+  dense,
   conflict,
   continuesBefore,
   continuesAfter,
@@ -66,6 +72,8 @@ export function BookingBlock({
   people: Map<string, Person>;
   /** Team view: one person per row, so no avatars. */
   compact?: boolean;
+  /** Month columns are narrower: one or two lines instead of three. */
+  dense?: boolean;
   conflict?: string;
   continuesBefore?: boolean;
   continuesAfter?: boolean;
@@ -80,7 +88,7 @@ export function BookingBlock({
   const task = b.taskId ? data.tasks.find((t) => t.id === b.taskId) : undefined;
   const taskDone = !!task?.done;
   const who = b.personIds.map((id) => people.get(id)).filter(Boolean) as Person[];
-  // Diary entries keep their linked project's colour, or a neutral one when standalone; the title is written on the block.
+  // Calendar entries keep their linked project's colour, or a neutral one when standalone; the title is written on the block.
   const entry = !!b.title;
   const tone = entry && !job ? ENTRY_TONE : jobTone(b.jobId);
   const town = jobTown(job);
@@ -99,7 +107,7 @@ export function BookingBlock({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       data-task={b.taskId ? (taskDone ? "done" : "open") : undefined}
-      aria-label={`${b.taskId ? `Task${taskDone ? " (done)" : ""}: ${label}${job ? `, ${job.title}` : ""}` : entry ? `Diary entry: ${label}${job ? `, ${job.title}` : ""}` : `${job?.title ?? "Job"}, ${job?.customerName ?? ""}, ${town}`}, ${time}${days.length > 1 ? `, ${formatDayShort(days[0])} to ${formatDayShort(days.at(-1)!)}` : ""}, ${unassigned ? "nobody assigned" : who.length ? who.map((p) => p.name).join(", ") : "everyone"}${conflict ? `. Clash: ${conflict}` : ""}`}
+      aria-label={`${b.taskId ? `Task${taskDone ? " (done)" : ""}: ${label}${job ? `, ${job.title}` : ""}` : entry ? `Calendar entry: ${label}${job ? `, ${job.title}` : ""}` : `${job?.title ?? "Job"}, ${job?.customerName ?? ""}, ${town}`}, ${time}${days.length > 1 ? `, ${formatDayShort(days[0])} to ${formatDayShort(days.at(-1)!)}` : ""}, ${unassigned ? "nobody assigned" : who.length ? who.map((p) => p.name).join(", ") : "everyone"}${conflict ? `. Clash: ${conflict}` : ""}`}
       onMouseEnter={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         const above = r.bottom + 170 > window.innerHeight;
@@ -108,31 +116,38 @@ export function BookingBlock({
       onMouseLeave={() => setTip(null)}
       onFocus={() => setTip(null)}
       className={cn(
-        "@container group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-md text-left ring-1 transition-[box-shadow,opacity] duration-100 hover:shadow-[var(--shadow-md)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-copper-500",
-        unassigned ? "bg-[#fffbf2] ring-warning/50 [background-image:repeating-linear-gradient(135deg,transparent_0_7px,rgb(209_138_28/0.06)_7px_14px)]" : tone.card,
+        "@container group relative flex h-full w-full min-w-0 flex-col justify-center overflow-hidden rounded-[5px] text-left ring-1 ring-inset transition-[box-shadow,opacity] duration-100 hover:shadow-[0_1px_2px_rgb(17_17_17/0.06),0_2px_6px_-2px_rgb(17_17_17/0.08)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-copper-500",
+        unassigned ? "bg-[#fffaf0] ring-[#ecd29c] [background-image:repeating-linear-gradient(135deg,transparent_0_7px,rgb(209_138_28/0.07)_7px_14px)]" : tone.card,
         conflict && "ring-2 ring-destructive/70",
         continuesBefore && "rounded-l-none",
         continuesAfter && "rounded-r-none",
-        compact ? "px-2.5 py-1.5 @max-[72px]:px-1.5" : "px-3 py-2.5",
+        compact ? (dense ? "py-[5px] pl-2.5 pr-1.5 @max-[60px]:pl-2" : "py-[6px] pl-3 pr-2 @max-[72px]:pl-2") : "px-3 py-2.5",
         draggable && "cursor-grab active:cursor-grabbing",
         dimmed && "opacity-40",
         className,
       )}
     >
-      {continuesBefore ? null : <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", unassigned ? "bg-warning" : tone.bar)} />}
-      <span className="flex min-w-0 items-start gap-1.5">
+      {continuesBefore ? null : <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", unassigned ? "bg-[#d18a1c]" : tone.bar)} />}
+      <span className="flex min-w-0 items-center gap-1">
         {b.taskId ? (
-          taskDone ? <SquareCheck aria-hidden className="mt-px size-3.5 shrink-0 text-good-fg" /> : <Square aria-hidden className={cn("mt-px size-3.5 shrink-0", tone.text)} />
+          taskDone ? <SquareCheck aria-hidden className="size-3 shrink-0 text-good-fg" /> : <Square aria-hidden className={cn("size-3 shrink-0", tone.text)} />
         ) : entry ? (
-          <CalendarClock aria-hidden className={cn("mt-px size-3.5 shrink-0", tone.text)} />
+          <CalendarClock aria-hidden className={cn("size-3 shrink-0", tone.text)} />
         ) : null}
-        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-tight", compact ? "text-[13.5px]" : "text-[14.5px]", unassigned ? "text-[#7a5410]" : tone.text, taskDone && "font-normal line-through opacity-70")}>{heading.primary}</span>
+        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-[1.25] tracking-[-0.005em]", compact ? "text-[12.5px]" : "text-[14px]", unassigned ? "text-[#6e4a0c]" : tone.text, taskDone && "font-normal line-through opacity-70")}>{heading.primary}</span>
         {b.taskId && !compact ? <span className="shrink-0 rounded bg-white/70 px-1 text-[11px] font-semibold uppercase tracking-wide text-foreground/60 @max-[110px]:hidden">Task</span> : null}
-        {conflict ? <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-destructive" /> : null}
+        {conflict ? <AlertTriangle aria-hidden className="size-3 shrink-0 text-destructive" /> : null}
       </span>
-      {heading.secondary ? <span className={cn("mt-0.5 truncate leading-tight text-foreground/80 @max-[56px]:hidden", compact ? "text-[12.5px]" : "text-[13px]")}>{heading.secondary}</span> : null}
+      {heading.secondary && !dense ? <span className={cn("truncate leading-[1.3] @max-[56px]:hidden", compact ? "text-[12px]" : "text-[13px]", unassigned ? "text-[#6e4a0c]/80" : cn(tone.text, "opacity-80"))}>{heading.secondary}</span> : null}
       {compact ? (
-        b.startTime ? <span className="tabular mt-0.5 truncate text-[12px] leading-tight text-foreground/60 @max-[88px]:hidden">{time}</span> : null
+        b.startTime ? (
+          <span className={cn("tabular truncate text-[11.5px] leading-[1.3] @max-[64px]:hidden", unassigned ? "text-[#6e4a0c]/75" : cn(tone.text, "opacity-70"), dense && "@max-[96px]:hidden")}>
+            {unassigned && !dense ? "Needs someone · " : ""}
+            {time}
+          </span>
+        ) : unassigned && !dense ? (
+          <span className="truncate text-[11.5px] font-medium leading-[1.3] text-[#6e4a0c]/80">Needs someone</span>
+        ) : null
       ) : (
         <span className="mt-1.5 flex min-w-0 items-center gap-1.5">
           {unassigned ? (
@@ -177,8 +192,8 @@ export function LeaveBlock({ absence: a, people, withName = true, className, con
     <div
       title={`${people.get(a.personId)?.name ?? "Someone"}: ${absenceText(a, people, false)}`}
       className={cn(
-        "flex h-full min-w-0 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium",
-        pending ? "border border-dashed border-violet-300 bg-white text-violet-700" : "bg-violet-50 text-violet-800 ring-1 ring-violet-200 [background-image:repeating-linear-gradient(135deg,transparent_0_6px,rgb(124_58_237/0.06)_6px_12px)]",
+        "flex h-full min-h-7 min-w-0 items-center gap-1.5 rounded-[5px] px-2 text-[12.5px] font-medium",
+        pending ? "border border-dashed border-violet-300 bg-card text-violet-700" : "bg-[#f3f0fa] text-[#4f3a8c] ring-1 ring-inset ring-[#e0d9f3] [background-image:repeating-linear-gradient(135deg,transparent_0_6px,rgb(110_86_190/0.06)_6px_12px)]",
         continuesBefore && "rounded-l-none",
         continuesAfter && "rounded-r-none",
         className,
@@ -292,10 +307,10 @@ export const shiftBetween = (from: string, to: string) => daysBetween(from, to);
 
 /* -------------------------------- View switch -------------------------------- */
 
-/** A compact segmented control (Diary period and display). */
+/** A compact segmented control (Calendar period and display). */
 export function Segmented<T extends string>({ label, value, options, onChange, className }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("flex h-10 items-center rounded-lg bg-[#f1ede7] p-1", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("flex h-11 items-center rounded-lg bg-surface-3 p-[3px] lg:h-9", className)}>
       {options.map((v) => (
         <button
           key={v.value}
@@ -304,8 +319,8 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
           aria-checked={value === v.value}
           onClick={() => onChange(v.value)}
           className={cn(
-            "h-8 flex-1 rounded-md px-3 text-[14.5px] font-medium transition-colors xl:px-3.5",
-            value === v.value ? "bg-card text-heading shadow-[0_1px_2px_rgb(17_17_17/0.08),0_0_0_1px_rgb(17_17_17/0.04)]" : "text-muted-foreground hover:text-heading",
+            "h-full flex-1 rounded-[6px] px-3 text-[14.5px] font-medium transition-colors lg:text-[13.5px]",
+            value === v.value ? "bg-card text-heading shadow-[0_1px_2px_rgb(17_17_17/0.08),0_0_0_1px_rgb(17_17_17/0.05)]" : "text-muted-foreground hover:text-heading",
           )}
         >
           {v.label}
@@ -319,7 +334,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
 
 const monthTitle = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
-/** A proper month-grid date picker in a popover; picks a day (the diary shows its week or month). */
+/** A proper month-grid date picker in a popover; picks a day (the Calendar shows its week or month). */
 export function DatePicker({ value, today, label, mode, onPick }: { value: string; today: string; label: string; mode: DiaryView; onPick: (d: string) => void }) {
   const [open, setOpen] = React.useState(false);
   const [cursor, setCursor] = React.useState(value);
@@ -350,10 +365,10 @@ export function DatePicker({ value, today, label, mode, onPick }: { value: strin
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="flex h-11 items-center gap-1.5 rounded-lg px-2 text-[15.5px] font-semibold tracking-[-0.01em] text-heading transition-colors hover:bg-surface-3 sm:gap-2 sm:px-3 sm:text-[17px]"
+        className="flex h-11 min-w-0 items-center gap-1.5 rounded-lg px-2 text-[16px] font-semibold tracking-[-0.012em] text-heading transition-colors hover:bg-surface-3 lg:h-9 lg:px-2.5 lg:text-[15.5px] max-sm:text-[15.5px]"
       >
-        <CalendarDays aria-hidden className="size-[18px] text-subtle" />
-        <span className="tabular" aria-live="polite">
+        <CalendarDays aria-hidden className="hidden size-4 shrink-0 text-subtle sm:block" />
+        <span className="tabular whitespace-nowrap" aria-live="polite">
           {label}
         </span>
       </button>
@@ -428,7 +443,7 @@ export function useJobsAndPeople() {
 
 export { PeopleStack };
 
-/* ------------------------------ Ask Bob from the diary ------------------------------ */
+/* ------------------------------ Ask Bob from the Calendar ------------------------------ */
 
 const DIARY_PROMPTS = ["Who's free next Wednesday?", "Have I double-booked anyone this week?", "Where is everyone working tomorrow?"];
 
@@ -438,7 +453,7 @@ const DIARY_PROMPTS = ["Who's free next Wednesday?", "Have I double-booked anyon
  * Bob there and then; the mic opens Bob to talk. Changes still come back as
  * previews to approve, with the usual clash checks.
  */
-export function AskBobDiaryBar({ compact }: { compact?: boolean }) {
+export function AskBobDiaryBar({ compact, inline }: { compact?: boolean; /** Desktop: sits in the Calendar header, same height as the controls. */ inline?: boolean }) {
   const ui = useUI();
   const bob = useBob();
   const router = useRouter();
@@ -456,28 +471,31 @@ export function AskBobDiaryBar({ compact }: { compact?: boolean }) {
     else ui.setAssistantOpen(true);
   };
   return (
-    <section aria-label="Ask Bob about the diary" className="relative">
+    <section aria-label="Ask Bob about the calendar" className="relative">
       <form
         onSubmit={(e) => {
           e.preventDefault();
           ask(text);
         }}
-        className="flex h-11 items-center gap-1 rounded-full bg-card pl-1 pr-1.5 ring-1 ring-line transition-shadow focus-within:ring-copper-500/50 focus-within:shadow-[0_0_0_3px_rgb(243_135_53/0.12)]"
+        className={cn(
+          "flex items-center gap-1 bg-card ring-1 transition-shadow focus-within:ring-copper-500/50 focus-within:shadow-[0_0_0_3px_rgb(243_135_53/0.12)]",
+          inline ? "h-9 rounded-lg pl-[3px] pr-1 ring-line-strong" : "h-11 rounded-full pl-1 pr-1.5 ring-line",
+        )}
       >
-        <button type="button" onClick={talk} aria-label="Talk to Bob" className="grid size-9 shrink-0 place-items-center rounded-full bg-copper-500 text-white transition hover:bg-copper-600">
-          <Mic className="size-[18px]" strokeWidth={2.2} aria-hidden />
+        <button type="button" onClick={talk} aria-label="Talk to Bob" className={cn("grid shrink-0 place-items-center bg-copper-500 text-white transition hover:bg-copper-600", inline ? "size-[30px] rounded-[6px]" : "size-9 rounded-full")}>
+          <Mic className={inline ? "size-4" : "size-[18px]"} strokeWidth={2.2} aria-hidden />
         </button>
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setTimeout(() => setFocused(false), 150)}
-          placeholder="Ask Bob about your diary…"
-          aria-label="Ask Bob about your diary"
-          className="h-full min-w-0 flex-1 bg-transparent px-2 text-[15px] text-foreground outline-none placeholder:text-subtle"
+          placeholder="Ask Bob about your calendar…"
+          aria-label="Ask Bob about your calendar"
+          className={cn("h-full min-w-0 flex-1 bg-transparent px-2 text-foreground outline-none placeholder:text-subtle", inline ? "text-[14px]" : "text-[15px]")}
         />
         {text.trim() ? (
-          <button type="submit" className="h-8 shrink-0 rounded-full bg-heading px-3 text-[13.5px] font-semibold text-background">
+          <button type="submit" className={cn("shrink-0 bg-heading px-3 text-[13.5px] font-semibold text-background", inline ? "h-7 rounded-md" : "h-8 rounded-full")}>
             Ask
           </button>
         ) : null}

@@ -163,7 +163,7 @@ function SettingsInner() {
             </div>
           </div>
         </Section>
-        <Section icon={CalendarDays} title="Calendar" subtitle="Show Bob's diary in Google, Apple or Outlook calendar (read-only).">
+        <Section icon={CalendarDays} title="Calendar" subtitle="Show Bob's calendar in Google, Apple or Outlook (read-only).">
           <CalendarSettings />
         </Section>
         <WebsiteFormSection slug={org.slug} />
@@ -184,7 +184,7 @@ function SettingsInner() {
           </ul>
           <dl className="mt-3 space-y-1 text-[14.5px] text-subtle">
             <div><dt className="inline font-medium text-foreground">Admin</dt> <dd className="inline">— everything, including money, settings and the team.</dd></div>
-            <div><dt className="inline font-medium text-foreground">Staff</dt> <dd className="inline">— diary, projects, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings.</dd></div>
+            <div><dt className="inline font-medium text-foreground">Staff</dt> <dd className="inline">— calendar, projects, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings.</dd></div>
           </dl>
           <p className="mt-3 text-[14.5px] text-subtle">Invite someone, or change their access, from Team.</p>
         </Section>
@@ -588,7 +588,7 @@ function CalendarSettings() {
         Bob is where work is created and changed. These links let a calendar app show it. Feeds include the job, town or site address, times and who&apos;s on it — never customer phone numbers, emails, site access notes, entry codes or private notes. A moved booking updates the same event; a cancelled one disappears.
       </p>
       {can("schedule.read") ? (
-        <CalendarLink scope="company" title="Company diary" body="Every booking, for owners and the office." feed={feed("company")} create={create("company")} revoke={revoke} />
+        <CalendarLink scope="company" title="Company calendar" body="Every booking, for owners and the office." feed={feed("company")} create={create("company")} revoke={revoke} />
       ) : null}
       <CalendarLink
         scope="person"
@@ -938,7 +938,7 @@ function RecentlyDeletedSection() {
           </ul>
         </>
       ) : null}
-      <p className="mt-3 text-[13.5px] text-subtle">Restoring puts back any future allocations that don&apos;t clash with what&apos;s now in the diary.</p>
+      <p className="mt-3 text-[13.5px] text-subtle">Restoring puts back any future allocations that don&apos;t clash with what&apos;s now in the calendar.</p>
     </Section>
   );
 }

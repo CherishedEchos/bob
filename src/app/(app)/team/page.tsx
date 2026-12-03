@@ -458,7 +458,7 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
                 {a.state === "accepted" && (admin === "owner" || admin === "office")
                   ? "Admin: everything, including money, settings and the team."
                   : a.state === "accepted"
-                    ? "Staff: the diary, projects, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings."
+                    ? "Staff: the calendar, projects, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings."
                     : a.state === "pending"
                       ? `${ACCESS_NAME[a.role ?? "staff"]} invite sent. They get that access when they accept.`
                       : "Invite them so they can sign in to Bob. They can be booked without it."}

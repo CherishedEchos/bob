@@ -158,7 +158,7 @@ interface BookingArgs { jobId: string; date: string; endDate?: string; startTime
 const createBooking: ActionTool<BookingArgs, BookingArgs & { personIds: string[]; allDay: boolean }> = {
   kind: "action",
   name: "create_booking",
-  description: "Book work in the diary for a project: date (and end date for several days), optional start/end times (omit for all day) and the people (names). Clashes with other bookings or leave are shown before approval.",
+  description: "Book work in the calendar for a project: date (and end date for several days), optional start/end times (omit for all day) and the people (names). Clashes with other bookings or leave are shown before approval.",
   category: "internal",
   permission: "schedule.manage",
   confirmation: "always",
@@ -177,7 +177,7 @@ const createBooking: ActionTool<BookingArgs, BookingArgs & { personIds: string[]
     const personIds = ppl.people.map((p) => p.id);
     const draft = { date: a.date, endDate: a.endDate, startTime: a.startTime, endTime: a.endTime, personIds };
     const same = Team.listBookings(ctx).find((b) => b.jobId === j.id && b.date === a.date && (b.endDate ?? b.date) === (a.endDate ?? a.date) && (b.startTime ?? "") === (a.startTime ?? "") && b.personIds.slice().sort().join() === personIds.slice().sort().join());
-    if (same) return blocked(`That's already in the diary — ${j.title} ${days(a.date, a.endDate)}.`);
+    if (same) return blocked(`That's already in the calendar — ${j.title} ${days(a.date, a.endDate)}.`);
     return ready({
       payload: { ...a, personIds, allDay: !a.startTime },
       title: "Book work",
@@ -193,7 +193,7 @@ const createBooking: ActionTool<BookingArgs, BookingArgs & { personIds: string[]
   execute(ctx, a) {
     const r = Team.saveBooking(ctx, { jobId: a.jobId, date: a.date, endDate: a.endDate ?? "", allDay: a.allDay, startTime: a.startTime ?? "", endTime: a.endTime ?? "", personIds: a.personIds, notes: a.notes ?? "", confirmOverlap: true });
     if (!r.ok) return { ok: false, error: r.error };
-    return { ok: true, message: `Booked ${days(a.date, a.endDate)}.`, undo: { bookingId: r.value.id }, links: [{ label: "Open diary", kind: "page", id: `/week?w=${a.date}` }, { label: "Open project", kind: "job", id: a.jobId }] };
+    return { ok: true, message: `Booked ${days(a.date, a.endDate)}.`, undo: { bookingId: r.value.id }, links: [{ label: "Open calendar", kind: "page", id: `/week?w=${a.date}` }, { label: "Open project", kind: "job", id: a.jobId }] };
   },
   undo(ctx, u) {
     const r = Team.deleteBooking(ctx, (u as { bookingId: string }).bookingId);
@@ -263,7 +263,7 @@ updateBooking.execute = (ctx, p) => {
   const { next, previous } = p;
   const r = Team.saveBooking(ctx, { id: next.id, jobId: next.jobId, date: next.date, endDate: next.endDate ?? "", allDay: !next.startTime, startTime: next.startTime ?? "", endTime: next.endTime ?? "", personIds: next.personIds, notes: next.notes ?? "", confirmOverlap: true });
   if (!r.ok) return { ok: false, error: r.error };
-  return { ok: true, message: "Booking updated.", undo: { previous }, links: [{ label: "Open diary", kind: "page", id: `/week?w=${next.date}` }, { label: "Open project", kind: "job", id: next.jobId }] };
+  return { ok: true, message: "Booking updated.", undo: { previous }, links: [{ label: "Open calendar", kind: "page", id: `/week?w=${next.date}` }, { label: "Open project", kind: "job", id: next.jobId }] };
 };
 updateBooking.undo = (ctx, u) => {
   const b = (u as { previous: Booking }).previous;
@@ -274,7 +274,7 @@ updateBooking.undo = (ctx, u) => {
 const cancelBooking: ActionTool<{ bookingId: string }, { booking: Booking }> = {
   kind: "action",
   name: "cancel_booking",
-  description: "Remove a booking from the diary (a cancellation — needs approval). Find bookingId with get_schedule.",
+  description: "Remove a booking from the calendar (a cancellation — needs approval). Find bookingId with get_schedule.",
   category: "internal",
   permission: "schedule.manage",
   confirmation: "always",
@@ -292,14 +292,14 @@ const cancelBooking: ActionTool<{ bookingId: string }, { booking: Booking }> = {
         { label: "When", value: `${days(b.date, b.endDate)}, ${formatTimeRange(b.startTime, b.endTime)}` },
         { label: "Who", value: b.personIds.map((i) => names.get(i) ?? "someone").join(", ") || "Nobody" },
       ],
-      notices: [{ tone: "warning", text: "This takes it out of the diary for everyone booked." }],
+      notices: [{ tone: "warning", text: "This takes it out of the calendar for everyone booked." }],
       approveLabel: "Cancel booking",
     });
   },
   execute(ctx, { booking }) {
     const r = Team.deleteBooking(ctx, booking.id);
     if (!r.ok) return { ok: false, error: r.error };
-    return { ok: true, message: "Booking cancelled.", undo: { booking }, links: [{ label: "Open diary", kind: "page", id: `/week?w=${booking.date}` }] };
+    return { ok: true, message: "Booking cancelled.", undo: { booking }, links: [{ label: "Open calendar", kind: "page", id: `/week?w=${booking.date}` }] };
   },
   undo(ctx, u) {
     const b = (u as { booking: Booking }).booking;

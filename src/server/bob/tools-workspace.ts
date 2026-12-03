@@ -121,7 +121,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
     kind: "read",
     name: "get_schedule",
     description:
-      "Diary bookings for a day or date range: who is working where, on which project, at what time, and any booking with nobody assigned. Use for 'where is everyone tomorrow', 'what's booked next week', 'where is Liam on Friday', 'who is on the Patels' project'. Dates are YYYY-MM-DD (today's calendar is in the system prompt).",
+      "Calendar bookings (the scheduling calendar, sometimes called the diary) for a day or date range: who is working where, on which project, at what time, and any booking with nobody assigned. Use for 'where is everyone tomorrow', 'what's booked next week', 'where is Liam on Friday', 'who is on the Patels' project'. Dates are YYYY-MM-DD (today's calendar is in the system prompt).",
     permission: "schedule.read",
     schema: z.object({ from: dateKey, to: dateKey.optional(), person: z.string().max(80).optional().describe("A person's name to filter to"), job_id: id.optional() }),
     run(ctx, a: { from: string; to?: string; person?: string; job_id?: string }) {
@@ -140,7 +140,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
     kind: "read",
     name: "find_double_bookings",
     description:
-      "Clashes in the diary for a date range: anyone booked on two overlapping projects, or booked while on approved holiday/unavailable. Use for 'have I double-booked anyone this week?', 'any clashes next week?'. Default range: this week (Monday–Sunday).",
+      "Clashes in the calendar for a date range: anyone booked on two overlapping projects, or booked while on approved holiday/unavailable. Use for 'have I double-booked anyone this week?', 'any clashes next week?'. Default range: this week (Monday–Sunday).",
     permission: "schedule.read",
     schema: z.object({ from: dateKey.optional(), to: dateKey.optional() }),
     run(ctx, a: { from?: string; to?: string }) {
@@ -477,7 +477,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
   {
     kind: "read",
     name: "get_morning_briefing",
-    description: "A short morning briefing built from the records (replies waiting, money due, follow-ups, today's tasks, projects on site) plus today's diary. Use for 'give me a quick briefing', 'what's my day'.",
+    description: "A short morning briefing built from the records (replies waiting, money due, follow-ups, today's tasks, projects on site) plus today's calendar. Use for 'give me a quick briefing', 'what's my day'.",
     permission: "records.read",
     schema: z.object({}),
     run(ctx) {

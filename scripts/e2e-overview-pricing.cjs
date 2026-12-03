@@ -46,7 +46,7 @@ async function signInForm(p, email, password = 'bob-demo') {
     const heading = await p.getByRole('heading', { level: 1 }).first().innerText();
     check(`${who} signs in and lands on Overview`, new URL(p.url()).pathname === '/home' && /^Good (morning|afternoon|evening), (Luke|Ryan)/.test(heading), heading);
     const navLinks = await p.getByRole('navigation', { name: 'Main' }).first().getByRole('link').allInnerTexts();
-    check(`${who}: Overview is first in the sidebar, Diary straight below`, /^Overview/.test(navLinks[0]) && /^Diary/.test(navLinks[1]), navLinks.slice(0, 2).join(', '));
+    check(`${who}: Overview is first in the sidebar, Calendar straight below`, /^Overview/.test(navLinks[0]) && /^Calendar/.test(navLinks[1]), navLinks.slice(0, 2).join(', '));
     check(`${who}: Overview is the highlighted item`, (await p.getByRole('navigation', { name: 'Main' }).first().getByRole('link', { name: /^Overview/ }).getAttribute('aria-current')) === 'page');
     if (who === 'Luke') {
       await p.waitForLoadState('networkidle').catch(() => {});
@@ -54,9 +54,9 @@ async function signInForm(p, email, password = 'bob-demo') {
       check('Luke: the Ninety3 logo is shown in the sidebar', await p.locator('aside img[alt]').first().evaluate((i) => i.complete && i.naturalWidth > 0).catch(() => false));
       await p.screenshot({ path: path.join(OUT, 'o1-overview-landing-1440.png') });
     }
-    await p.getByRole('link', { name: /View diary/ }).click();
+    await p.getByRole('link', { name: /View calendar/ }).click();
     await p.waitForURL('**/week**');
-    check(`${who}: "View diary" opens the team calendar in one tap`, await p.getByRole('region', { name: 'Team schedule' }).waitFor({ timeout: 30000 }).then(() => true, () => false));
+    check(`${who}: "View calendar" opens the team calendar in one tap`, await p.getByRole('region', { name: 'Team schedule' }).waitFor({ timeout: 30000 }).then(() => true, () => false));
     // The logo goes back to Overview.
     await p.locator('aside').getByRole('link', { name: /Overview$/ }).first().click();
     await p.waitForURL('**/home');
@@ -75,11 +75,11 @@ async function signInForm(p, email, password = 'bob-demo') {
     await p.screenshot({ path: path.join(OUT, 'o2-overview-landing-375.png') });
     const bar = p.getByRole('navigation', { name: 'Main' }).last();
     const labels = await bar.getByRole('link').allInnerTexts();
-    check('Phone: bottom bar starts Home, Diary', /Home/.test(labels[0]) && /Diary/.test(labels[1]), labels.join(', ').replace(/\n/g, ' '));
+    check('Phone: bottom bar starts Home, Calendar', /Home/.test(labels[0]) && /Calendar/.test(labels[1]), labels.join(', ').replace(/\n/g, ' '));
     check('Phone: Home is highlighted on Overview', (await bar.getByRole('link', { name: /Home/ }).getAttribute('aria-current')) === 'page');
-    await bar.getByRole('link', { name: /Diary/ }).tap();
+    await bar.getByRole('link', { name: /Calendar/ }).tap();
     await p.waitForURL('**/week**');
-    check("Phone: Diary opens on Who's where (the team view)", await p.getByRole('region', { name: "Who's where" }).waitFor({ timeout: 30000 }).then(() => true, () => false));
+    check("Phone: Calendar opens on Who's where (the team view)", await p.getByRole('region', { name: "Who's where" }).waitFor({ timeout: 30000 }).then(() => true, () => false));
     await bar.getByRole('link', { name: /Home/ }).tap();
     await p.waitForURL('**/home');
     check('Phone: Home goes back to Overview', true);

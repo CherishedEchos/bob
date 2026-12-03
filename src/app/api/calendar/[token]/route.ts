@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, route: { params: Promise<{ token: st
   return new Response(feed.ics, {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": `inline; filename="bob-diary.ics"`,
+      "Content-Disposition": `inline; filename="bob-calendar.ics"`,
       "Cache-Control": "no-cache, private",
       "X-Robots-Tag": "noindex",
     },

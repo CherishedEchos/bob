@@ -110,7 +110,7 @@ export function TaskSlotForm({ prefill }: { prefill: Extract<FormPrefill, { form
     const r = await actions.run("deleteBooking", { id: slot.id });
     setBusy(false);
     if (!r.ok) return setErrors(r.errors as Record<string, string>);
-    toast("Taken out of the diary — the task is kept");
+    toast("Taken out of the calendar — the task is kept");
     ui.closeForm();
   };
 
@@ -156,7 +156,7 @@ export function TaskSlotForm({ prefill }: { prefill: Extract<FormPrefill, { form
               {open.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.title}
-                  {data.bookings.some((b) => b.taskId === t.id) ? " (in the diary — will move)" : ""}
+                  {data.bookings.some((b) => b.taskId === t.id) ? " (in the calendar — will move)" : ""}
                 </option>
               ))}
             </NativeSelect>
@@ -179,7 +179,7 @@ export function TaskSlotForm({ prefill }: { prefill: Extract<FormPrefill, { form
           </Field>
         </>
       )}
-      {slot ? <p className="text-[14.5px] text-muted-foreground">In the diary on {formatDayShort(slot.date)}. Saving moves it — a task only has one slot.</p> : null}
+      {slot ? <p className="text-[14.5px] text-muted-foreground">In the calendar on {formatDayShort(slot.date)}. Saving moves it — a task only has one slot.</p> : null}
       <Field label="Day" htmlFor="ts-date" error={errors.date}>
         <Input id="ts-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-[200px]" />
       </Field>
@@ -237,7 +237,7 @@ export function TaskSlotForm({ prefill }: { prefill: Extract<FormPrefill, { form
       <div className="sticky bottom-0 -mx-5 mt-6 flex flex-wrap gap-2 border-t border-line bg-card px-5 pb-1 pt-3 sm:-mx-6 sm:px-6">
         {slot ? (
           <Button type="button" variant="ghost" className="w-full sm:w-auto" disabled={busy} onClick={() => void unschedule()}>
-            <Trash2 /> Take out of diary
+            <Trash2 /> Take out of calendar
           </Button>
         ) : null}
         <Button type="button" variant="secondary" className="flex-1" onClick={ui.closeForm}>Cancel</Button>
