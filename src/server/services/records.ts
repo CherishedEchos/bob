@@ -422,7 +422,8 @@ export function setJobStatus(ctx: Ctx, id: string, status: JobStatus): Result<Jo
  * Idempotent — a project that has already moved on is returned unchanged, nothing is copied.
  */
 export function decideQuotedProject(ctx: Ctx, id: string, outcome: "won" | "lost"): Result<Job> {
-  const no = denied(ctx, "jobs.write");
+  // Admins only (quotes.write). Staff keep their usual project status changes via setJobStatus.
+  const no = denied(ctx, "jobs.write") ?? denied(ctx, "quotes.write");
   if (no) return no;
   const j = getJob(ctx, id);
   if (!j) return fail("not_found", "Project not found");

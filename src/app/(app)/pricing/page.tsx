@@ -55,7 +55,7 @@ function Tenders() {
     ...projects.filter((x) => inTab(x.status, tab)).map((x) => ({ kind: "project" as const, at: x.j.createdAt, ...x })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   const count = (t: TenderTab) => list.filter((x) => inTab(x.status, t)).length + projects.filter((x) => inTab(x.status, t)).length;
-  const write = can("jobs.write");
+  const write = can("jobs.write") && can("quotes.write"); // Mark as won / lost: Admins only
   const [busy, setBusy] = React.useState<string | null>(null);
   const decide = async (j: Job, outcome: "won" | "lost") => {
     setBusy(j.id);

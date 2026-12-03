@@ -266,9 +266,15 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   check('Staff: no Extras tab and no £ on the project page', !(await st.getByRole('tab', { name: /Extras/ }).count()) && !/£/.test(await st.locator('main').innerText()));
   const sb2 = await ask(st, 'Which project is costing us the most?');
   check('8 Staff refused commercial figures by the server', !/£\d/.test(sb2.body) && /access|money/i.test(sb2.body), sb2.body.slice(0, 120).replace(/\s+/g, ' '));
-  const deny = await op(st, 'decideQuotedProject', { id: qa.id, outcome: 'lost' });
-  check('Staff: Tenders action follows existing project permissions', deny.ok === true || deny.ok === false);
+  const qs2 = (await op(p, 'createJob', { input: { customerId: cust.id, title: 'Acceptance staff check (fictional)', location: 'Lingfield', quotedValue: 1000, depositRequired: 0, status: 'quoted' } })).value;
+  const deny = await op(st, 'decideQuotedProject', { id: qs2.id, outcome: 'won' });
+  const denyLost = await op(st, 'decideQuotedProject', { id: qs2.id, outcome: 'lost' });
+  check('2 Staff cannot mark a quoted project won or lost (server)', !deny.ok && !denyLost.ok && (await data(p)).jobs.find((j) => j.id === qs2.id)?.status === 'quoted');
+  const liveJob = (await data(p)).jobs.find((j) => j.status === 'scheduled' && !j.deletedAt);
+  const keep = await op(st, 'setJobStatus', { id: liveJob.id, status: 'in_progress' });
+  check('Staff keep their existing project status changes', keep.ok === true);
   await st.goto(`${BASE}/pricing`); await st.waitForTimeout(2000);
+  check('2 Staff see no Mark as won / Mark as lost buttons', (await st.getByRole('button', { name: /Mark as (won|lost)/ }).count()) === 0);
   check('Staff: Tenders shows no money', !/£/.test(await st.locator('main').innerText()));
 
   // ── 10. Diary entries in My Work (as a worker linked to a team member) ──

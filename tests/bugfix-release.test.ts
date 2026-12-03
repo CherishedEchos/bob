@@ -104,6 +104,14 @@ describe("live data", () => {
     expect(snap.jobs.length).toBe(before + 1); // only the new "lost" one added; nothing duplicated
     expect(snap.activity.filter((x) => x.entityId === a.id && x.action === "job.quote_won")).toHaveLength(1);
     expect(R.decideQuotedProject(ryan, "no_such_project", "won")).toMatchObject({ ok: false, code: "not_found" });
+    // Won/lost is Admin-only; Staff keep their existing project status changes.
+    const staff = ctxFor(N93_STAFF);
+    const q = mk("Fictional loft hatch", 0);
+    expect(R.decideQuotedProject(staff, q.id, "won")).toMatchObject({ ok: false });
+    expect(R.decideQuotedProject(staff, q.id, "lost")).toMatchObject({ ok: false });
+    expect(R.getJob(ryan, q.id)?.status).toBe("quoted");
+    const live = R.listJobs(ryan).find((x) => x.status === "scheduled")!;
+    expect(R.setJobStatus(staff, live.id, "in_progress")).toMatchObject({ ok: true, value: { status: "in_progress" } });
   });
 
   it("project diary: the date is stored, validated and used for ordering; existing entries keep their date", () => {
