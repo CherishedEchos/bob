@@ -638,6 +638,9 @@ export interface Variation {
   decidedAt?: string;
   approvalVia?: ApprovalVia;
   decisionNote?: string;
+  /** Removed (soft delete, restorable): who and when. */
+  deletedAt?: string;
+  deletedBy?: string;
 }
 
 /** How a customer's yes/no reached the business. Bob records it; it never claims the customer approved in Bob. */
