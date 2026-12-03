@@ -4,26 +4,27 @@
  * Diary — the business's operational planner: what projects are running, who
  * is working on them, who is free, and where more resources are needed.
  *
- * Two independent controls, remembered per person:
+ * Two independent controls. The Diary always opens on Team · Week · this week
+ * (Admins see everyone; Staff see their own diary first):
  *   Period:  Week · Month
- *   Display: Projects (planned project dates) · Team (people and their
- *            allocations) · Combined (both, stacked on one aligned timeline)
+ *   Display: Team (people and their allocations) · Projects (planned project
+ *            dates) · Combined (both, stacked on one aligned timeline)
  * Project dates and allocations stay separate records: a project appearing in
  * the diary never books anyone. Phones get their own layout (MobilePlanner).
  * Old links (?view=week|month|team) still work.
  */
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
-import { CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
+import { CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, NotebookPen, Plus, Settings2, Users } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import { addDays, formatWeekRange, isDateKey, weekStart } from "@/lib/dates";
 import { DIARY_DISPLAYS, DIARY_PERIODS, diarySummary, findConflicts, fromLegacyView, isDiaryDisplay, isDiaryPeriod, isDiaryView, monthDays, monthWeeks, summaryParts, weekDays, type DiaryDisplay, type DiaryPeriod } from "@/lib/diary";
+import { Menu } from "@/components/ui/menu";
 import { bookingEndDate } from "@/lib/schedule";
 import type { Booking } from "@/lib/types";
 import { cn, todayKey } from "@/lib/utils";
-import { PageHeader, pageActionClass, pageSecondaryClass } from "@/components/common/bits";
+import { PageHeader, pageActionClass } from "@/components/common/bits";
 import { NativeSelect } from "@/components/ui/input";
 import { Onboarding } from "@/components/common/onboarding";
 import { AskBobDiaryBar, DatePicker, Segmented, useBookingMover, useJobsAndPeople } from "@/components/diary/shared";
@@ -72,31 +73,19 @@ function Diary() {
   const { move, dialog } = useBookingMover();
   const manage = can("schedule.manage");
 
-  // Period and display are remembered per person. The first time, Admins get Combined (projects and team together); others the team.
-  const [savedPeriod, savePeriod] = usePref<DiaryPeriod>(`bob.diary.period.${user.id}`, "week", isDiaryPeriod);
-  const [savedDisplay, saveDisplay] = usePref<DiaryDisplay>(`bob.diary.display.${user.id}`, can("team.manage") ? "combined" : "team", isDiaryDisplay);
-  // Carry over the choice saved before the two controls existed (Week/Month/Team), once.
-  React.useEffect(() => {
-    try {
-      if (localStorage.getItem(`bob.diary.period.${user.id}`)) return;
-      const old = localStorage.getItem(`bob.diary.view.${user.id}`);
-      if (!isDiaryView(old)) return;
-      const m = fromLegacyView(old);
-      savePeriod(m.period);
-      if (m.display) saveDisplay(m.display);
-    } catch {
-      /* private mode */
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user.id]);
+  // Opens on Team · Week · this week every time; Week/Month and Team/Projects/Combined switch from there (kept in the address, so links work).
   const [weekendsPref, saveWeekends] = usePref<"show" | "hide">(`bob.diary.weekends.${user.id}`, "show", (v) => v === "show" || v === "hide");
   const urlView = params.get("view");
   const fromUrl = isDiaryView(urlView) ? fromLegacyView(urlView) : undefined;
-  const period: DiaryPeriod = isDiaryPeriod(params.get("period")) ? (params.get("period") as DiaryPeriod) : fromUrl?.period ?? savedPeriod;
-  const display: DiaryDisplay = isDiaryDisplay(params.get("display")) ? (params.get("display") as DiaryDisplay) : fromUrl?.display ?? savedDisplay;
+  const period: DiaryPeriod = isDiaryPeriod(params.get("period")) ? (params.get("period") as DiaryPeriod) : fromUrl?.period ?? "week";
+  const display: DiaryDisplay = isDiaryDisplay(params.get("display")) ? (params.get("display") as DiaryDisplay) : fromUrl?.display ?? "team";
   const anchorParam = params.get("d") ?? params.get("w");
   const anchor = isDateKey(anchorParam) ? anchorParam! : today;
-  const personFilter = params.get("person") ?? "";
+  // Admins start with everyone; Staff start with their own diary (they can still choose Everyone).
+  const me = data.people.find((p) => p.userId === user.id && !p.archivedAt);
+  const personParam = params.get("person");
+  const personFilter = personParam === "all" ? "" : personParam ?? (!can("team.manage") && me ? me.id : "");
+  const choosePerson = (v: string) => setParams({ person: v || (!can("team.manage") && me ? "all" : null) });
 
   const setParams = (patch: Record<string, string | null>) => {
     const q = new URLSearchParams(params.toString());
@@ -109,23 +98,8 @@ function Diary() {
     router.replace(`/week${q.toString() ? `?${q}` : ""}`, { scroll: false });
   };
   // Switching keeps the selected date and filters; only the control that changed moves.
-  const choosePeriod = (v: DiaryPeriod) => {
-    savePeriod(v);
-    setParams({ period: null });
-  };
-  const chooseDisplay = (v: DiaryDisplay) => {
-    saveDisplay(v);
-    setParams({ display: null });
-  };
-  // A choice in the URL (a shared link) becomes this person's choice too.
-  React.useEffect(() => {
-    const p = params.get("period"), d = params.get("display");
-    if (isDiaryPeriod(p) && p !== savedPeriod) savePeriod(p);
-    else if (fromUrl && fromUrl.period !== savedPeriod) savePeriod(fromUrl.period);
-    if (isDiaryDisplay(d) && d !== savedDisplay) saveDisplay(d);
-    else if (fromUrl?.display && fromUrl.display !== savedDisplay) saveDisplay(fromUrl.display);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params]);
+  const choosePeriod = (v: DiaryPeriod) => setParams({ period: v === "week" ? null : v, display: display === "team" ? null : display });
+  const chooseDisplay = (v: DiaryDisplay) => setParams({ display: v === "team" ? null : v, period: period === "week" ? null : period });
 
   const goTo = (d: string | null) => setParams({ d: d && d !== today ? d : null });
   const step = (n: number) => {
@@ -173,6 +147,12 @@ function Diary() {
   const addEntry = (day?: string, personId?: string) => ui.openForm({ form: "entry", date: day ?? defaultDay, personIds: forPerson(personId) });
 
   const pending = data.absences.filter((a) => a.status === "pending").length;
+  // One button, three choices — each opens the same form (and validation) as before.
+  const addItems = [
+    ...(manage ? [{ label: "Add entry", icon: NotebookPen, hint: "Anything else on the calendar", onSelect: () => addEntry() }] : []),
+    ...(manage ? [{ label: "Allocate resource", icon: CalendarPlus, hint: "People on a live project", onSelect: () => add() }] : []),
+    ...(can("schedule.read") ? [{ label: "Time off", icon: CalendarOff, hint: pending ? `${pending} waiting for approval` : "Holiday or unavailable", onSelect: () => router.push("/team?view=holidays&add=1") }] : []),
+  ];
   const filterOptions = (
     <>
       <option value="">Everyone</option>
@@ -211,26 +191,18 @@ function Diary() {
           </span>
         }
         actions={
-          <>
-            {can("schedule.read") ? (
-              <Link href="/team?view=holidays" className={cn(pageSecondaryClass, "px-3")}>
-                <CalendarOff className="size-4 text-subtle" aria-hidden /> <span className="hidden sm:inline">Time off</span>
-                {pending ? <span className="tabular text-[13.5px] font-semibold text-warn-fg">{pending}</span> : null}
-              </Link>
-            ) : null}
-            {manage ? (
-              <button type="button" className={cn(pageSecondaryClass, "px-3")} onClick={() => addEntry()}>
-                <Plus className="size-4 text-subtle" aria-hidden /> <span className="sm:hidden">Entry</span>
-                <span className="hidden sm:inline">Add entry</span>
-              </button>
-            ) : null}
-            {manage ? (
-              <button type="button" className={pageActionClass} onClick={() => add()}>
-                <CalendarPlus className="size-[17px]" aria-hidden /> <span className="sm:hidden">Allocate</span>
-                <span className="hidden sm:inline">Allocate Resource</span>
-              </button>
-            ) : null}
-          </>
+          addItems.length ? (
+            <Menu
+              label="Add to diary"
+              items={addItems}
+              triggerClassName={pageActionClass}
+              trigger={
+                <>
+                  <Plus className="size-[18px]" aria-hidden /> Add to diary
+                </>
+              }
+            />
+          ) : null
         }
       />
 
@@ -239,7 +211,7 @@ function Diary() {
       {/* Controls: date navigation, then the two independent choices (period and display). */}
       <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center" role="toolbar" aria-label="Diary controls">
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <div className="flex h-11 items-center rounded-lg bg-card ring-1 ring-line-strong">
+          <div className="flex h-10 items-center rounded-lg bg-card ring-1 ring-line">
             <button type="button" aria-label={period === "month" ? "Previous month" : "Previous week"} onClick={() => step(-1)} className="grid h-full w-10 place-items-center rounded-l-lg text-muted-foreground hover:bg-surface-2 hover:text-foreground sm:w-11">
               <ChevronLeft className="size-5" aria-hidden />
             </button>
@@ -253,30 +225,34 @@ function Diary() {
           <DatePicker value={anchor} today={today} label={label} mode={period === "month" ? "month" : "week"} onPick={(d) => goTo(d)} />
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:ml-auto">
+        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
           {display !== "projects" ? (
-            <label className="hidden w-[190px] items-center xl:flex">
+            <label className="hidden w-[200px] items-center lg:flex">
               <span className="sr-only">Show work for</span>
               <span className="relative w-full">
                 <Users className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-subtle" aria-hidden />
-                <NativeSelect value={personFilter} onChange={(e) => setParams({ person: e.target.value || null })} className="h-9 pl-8 text-[14.5px] lg:h-9">
+                <NativeSelect value={personFilter} onChange={(e) => choosePerson(e.target.value)} className="h-10 pl-8 text-[14.5px] lg:h-10">
                   {filterOptions}
                 </NativeSelect>
               </span>
             </label>
           ) : null}
-          <label className="hidden h-9 cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 text-[14.5px] font-medium text-muted-foreground hover:bg-surface-3 lg:flex">
-            <input type="checkbox" checked={weekendsPref === "show"} onChange={(e) => saveWeekends(e.target.checked ? "show" : "hide")} className="size-4 accent-[#1a1a1a]" />
-            Weekends
-          </label>
-          <Segmented label="Calendar period" value={period} options={DIARY_PERIODS} onChange={choosePeriod} className="w-full sm:w-auto" />
+          <Segmented label="Calendar period" value={period} options={DIARY_PERIODS} onChange={choosePeriod} className="flex-1 sm:flex-none" />
           <Segmented label="Calendar display" value={display} options={DIARY_DISPLAYS} onChange={chooseDisplay} className="w-full sm:w-auto" />
+          <div className="hidden lg:block">
+            <Menu
+              label="View settings"
+              triggerClassName="grid size-10 place-items-center rounded-lg text-subtle transition-colors hover:bg-surface-3 hover:text-foreground"
+              trigger={<Settings2 className="size-[18px]" aria-hidden />}
+              items={[{ label: weekendsPref === "show" ? "Hide weekends" : "Show weekends", hint: weekendsPref === "show" ? "Weekends are shown" : "Weekends are hidden", onSelect: () => saveWeekends(weekendsPref === "show" ? "hide" : "show") }]}
+            />
+          </div>
         </div>
       </div>
 
       {/* Desktop and tablet: one aligned planning timeline. */}
       <div className="hidden lg:block">
-        <div className="mb-4">
+        <div className="mb-3 max-w-[560px]">
           <AskBobDiaryBar />
         </div>
         <PlanningTimeline
@@ -308,7 +284,7 @@ function Diary() {
             <span className="sr-only">Show work for</span>
             <span className="relative block">
               <Users className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-[18px] -translate-y-1/2 text-subtle" aria-hidden />
-              <NativeSelect value={personFilter} onChange={(e) => setParams({ person: e.target.value || null })} className="h-11 pl-11 text-[15.5px] font-medium">
+              <NativeSelect value={personFilter} onChange={(e) => choosePerson(e.target.value)} className="h-11 pl-11 text-[15.5px] font-medium">
                 {filterOptions}
               </NativeSelect>
             </span>

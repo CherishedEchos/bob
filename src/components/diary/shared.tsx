@@ -6,6 +6,7 @@
  * date picker and the view switch.
  */
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, CalendarClock, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Mic } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUI } from "@/lib/store/ui";
@@ -25,6 +26,19 @@ import { toast } from "@/components/ui/toaster";
 export const firstName = (n?: string) => (n ?? "").split(" ")[0] || "Someone";
 export const dow = (d: string, style: "short" | "narrow" | "long" = "short") => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { weekday: style });
 export const dayNum = (d: string) => Number(d.slice(8));
+/** Width of the fixed name column (people or projects) on the desktop diary. */
+export const LABEL_W = 216;
+
+/**
+ * How a project is named on the diary: where it is first (so two "Bathrooms"
+ * jobs can be told apart at a glance), then what it is. Falls back to the
+ * project name when no town or address is known.
+ */
+export function projectHeading(job?: Pick<Job, "title" | "location" | "siteAddress">): { primary: string; secondary?: string } {
+  if (!job) return { primary: "Project" };
+  const town = jobTown(job);
+  return town && town.toLowerCase() !== job.title.toLowerCase() && town !== "Not set" ? { primary: town, secondary: job.title } : { primary: job.title };
+}
 
 /* --------------------------------- Blocks --------------------------------- */
 
@@ -69,6 +83,8 @@ export function BookingBlock({
   const days = bookingDays(b);
   const time = formatTimeRange(b.startTime, b.endTime);
   const label = bookingLabel(b, job);
+  const heading = entry ? { primary: label, secondary: job ? projectHeading(job).primary : undefined } : projectHeading(job);
+  const [tip, setTip] = React.useState<{ x: number; y: number; above: boolean } | null>(null);
   // "Needs someone" is a project allocation with nobody on it; an entry with nobody is for everyone.
   const unassigned = !who.length && !entry;
   return (
@@ -79,7 +95,13 @@ export function BookingBlock({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       aria-label={`${entry ? `Diary entry: ${label}${job ? `, ${job.title}` : ""}` : `${job?.title ?? "Job"}, ${job?.customerName ?? ""}, ${town}`}, ${time}${days.length > 1 ? `, ${formatDayShort(days[0])} to ${formatDayShort(days.at(-1)!)}` : ""}, ${unassigned ? "nobody assigned" : who.length ? who.map((p) => p.name).join(", ") : "everyone"}${conflict ? `. Clash: ${conflict}` : ""}`}
-      title={conflict ? `Clash: ${conflict}` : `${label}${entry && job ? ` · ${job.title}` : job?.customerName && !entry ? ` · ${job.customerName}` : ""} · ${time}`}
+      onMouseEnter={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const above = r.bottom + 170 > window.innerHeight;
+        setTip({ x: Math.max(8, Math.min(r.left, window.innerWidth - 300)), y: above ? r.top - 6 : r.bottom + 6, above });
+      }}
+      onMouseLeave={() => setTip(null)}
+      onFocus={() => setTip(null)}
       className={cn(
         "@container group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-md text-left ring-1 transition-[box-shadow,opacity] duration-100 hover:shadow-[var(--shadow-md)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-copper-500",
         unassigned ? "bg-[#fffbf2] ring-warning/50 [background-image:repeating-linear-gradient(135deg,transparent_0_7px,rgb(209_138_28/0.06)_7px_14px)]" : tone.card,
@@ -95,25 +117,13 @@ export function BookingBlock({
       {continuesBefore ? null : <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", unassigned ? "bg-warning" : tone.bar)} />}
       <span className="flex min-w-0 items-start gap-1.5">
         {entry ? <CalendarClock aria-hidden className={cn("mt-px size-3.5 shrink-0", tone.text)} /> : null}
-        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-tight", compact ? "text-[13.5px]" : "text-[14.5px]", unassigned ? "text-[#7a5410]" : tone.text)}>{label}</span>
+        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-tight", compact ? "text-[13.5px]" : "text-[14.5px]", unassigned ? "text-[#7a5410]" : tone.text)}>{heading.primary}</span>
         {conflict ? <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-destructive" /> : null}
       </span>
-      <span className={cn("mt-0.5 truncate leading-tight text-foreground/75 @max-[72px]:hidden", compact ? "text-[12.5px]" : "text-[13px]")}>
-        {compact ? (
-          <>
-            <span className="tabular">{time}</span>
-            {entry ? (job ? ` · ${job.title}` : "") : town ? ` · ${town}` : ""}
-          </>
-        ) : entry ? (
-          <>{job ? job.title : "Diary entry"}</>
-        ) : (
-          <>
-            {job?.customerName ?? ""}
-            {town ? ` · ${town}` : ""}
-          </>
-        )}
-      </span>
-      {compact ? null : (
+      {heading.secondary ? <span className={cn("mt-0.5 truncate leading-tight text-foreground/80 @max-[56px]:hidden", compact ? "text-[12.5px]" : "text-[13px]")}>{heading.secondary}</span> : null}
+      {compact ? (
+        b.startTime ? <span className="tabular mt-0.5 truncate text-[12px] leading-tight text-foreground/60 @max-[88px]:hidden">{time}</span> : null
+      ) : (
         <span className="mt-1.5 flex min-w-0 items-center gap-1.5">
           {unassigned ? (
             <span className="min-w-0 truncate text-[12.5px] font-semibold text-[#8a5c0a]">Needs someone</span>
@@ -126,6 +136,20 @@ export function BookingBlock({
           <span className="tabular ml-auto shrink-0 pl-1 text-[12.5px] font-semibold text-foreground/70 @max-[130px]:hidden">{time}</span>
         </span>
       )}
+      {tip && typeof document !== "undefined" ? createPortal(
+        <span role="tooltip" className="pointer-events-none fixed z-[60] w-[288px] rounded-lg bg-popover px-3 py-2.5 text-left text-[13.5px] leading-snug text-foreground shadow-[var(--shadow-lg)] ring-1 ring-line-strong" style={{ left: tip.x, top: tip.y, transform: tip.above ? "translateY(-100%)" : undefined }}>
+          <span className="block font-semibold text-heading">{entry ? label : job?.title ?? "Project"}</span>
+          {job ? <span className="block text-muted-foreground">{[job.customerName, job.siteAddress || town].filter(Boolean).join(" · ")}</span> : null}
+          <span className="mt-1 block tabular">
+            {days.length > 1 ? `${formatDayShort(days[0])} – ${formatDayShort(days.at(-1)!)} · ` : `${formatDayShort(b.date)} · `}
+            {time}
+          </span>
+          <span className="block">{unassigned ? "Needs someone" : who.length ? who.map((p) => p.name).join(", ") : "Everyone"}</span>
+          {conflict ? <span className="mt-1 block font-semibold text-danger-fg">Clash: {conflict}</span> : null}
+          {b.notes ? <span className="mt-1 block text-muted-foreground">{b.notes}</span> : null}
+        </span>,
+        document.body,
+      ) : null}
     </button>
   );
 }
@@ -261,7 +285,7 @@ export const shiftBetween = (from: string, to: string) => daysBetween(from, to);
 /** A compact segmented control (Diary period and display). */
 export function Segmented<T extends string>({ label, value, options, onChange, className }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("flex h-11 items-center rounded-lg bg-[#efeae2] p-1", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("flex h-10 items-center rounded-lg bg-[#f1ede7] p-1", className)}>
       {options.map((v) => (
         <button
           key={v.value}
@@ -270,7 +294,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
           aria-checked={value === v.value}
           onClick={() => onChange(v.value)}
           className={cn(
-            "h-9 flex-1 rounded-md px-3 text-[15px] font-medium transition-colors xl:px-4",
+            "h-8 flex-1 rounded-md px-3 text-[14.5px] font-medium transition-colors xl:px-3.5",
             value === v.value ? "bg-card text-heading shadow-[0_1px_2px_rgb(17_17_17/0.08),0_0_0_1px_rgb(17_17_17/0.04)]" : "text-muted-foreground hover:text-heading",
           )}
         >
@@ -399,46 +423,64 @@ export { PeopleStack };
 const DIARY_PROMPTS = ["Who's free next Wednesday?", "Have I double-booked anyone this week?", "Where is everyone working tomorrow?"];
 
 /**
- * The diary can be run by talking to Bob: a dark strip with Bob's microphone and
- * a few things to try. A tap asks Bob there and then; changes still come back as
+ * A slim assistant bar: Bob's microphone, a box to type in, and a few ideas
+ * shown only once you start (not permanently). Typing and pressing Enter asks
+ * Bob there and then; the mic opens Bob to talk. Changes still come back as
  * previews to approve, with the usual clash checks.
  */
 export function AskBobDiaryBar({ compact }: { compact?: boolean }) {
   const ui = useUI();
   const bob = useBob();
   const router = useRouter();
-  const { data } = useStore();
-  // Examples in this business's own words: a real team member and a real job.
-  const person = data.people.find((p) => !p.archivedAt && p.kind === "employee" && !p.userId) ?? data.people.find((p) => !p.archivedAt);
-  const job = data.jobs.find((j) => j.status === "in_progress") ?? data.jobs.find((j) => !["completed", "lost", "quoted"].includes(j.status));
-  const who = firstName(person?.name) || "Sam";
-  const moveExample = `“Move ${who} onto the ${job ? job.title.toLowerCase() : "kitchen job"} tomorrow”`;
-  const ask = (text: string) => {
+  const [text, setText] = React.useState("");
+  const [focused, setFocused] = React.useState(false);
+  const ask = (t: string) => {
+    const q = t.trim();
+    if (!q) return;
     ui.setAssistantOpen(true);
-    void bob.send(text, "text");
+    void bob.send(q, "text");
+    setText("");
   };
   const talk = () => {
     if (compact) router.push("/assistant?listen=1");
     else ui.setAssistantOpen(true);
   };
   return (
-    <section aria-label="Ask Bob about the diary" className={cn("flex items-center gap-3 rounded-xl bg-[#1d1b19] text-white", compact ? "px-3 py-2.5" : "px-4 py-3")}>
-      <button type="button" onClick={talk} aria-label="Ask Bob — tap to talk" className="grid size-10 shrink-0 place-items-center rounded-full bg-copper-500 shadow-[0_0_0_4px_rgb(243_135_53/0.18)] transition hover:bg-copper-600">
-        <Mic className="size-5" strokeWidth={2.2} aria-hidden />
-      </button>
-      <div className="min-w-0 flex-1 xl:min-w-[300px]">
-        <p className="text-[15.5px] font-semibold leading-tight">{compact ? "Ask Bob about the diary" : "Talk to Bob about the diary"}</p>
-        <p className="truncate text-[13.5px] text-white/60">{compact ? moveExample : `${moveExample} · “Book ${who} in for a site visit on Friday”`}</p>
-      </div>
-      {compact ? null : (
-        <div className="hidden shrink-0 flex-wrap justify-end gap-2 xl:flex">
-          {DIARY_PROMPTS.map((t, i) => (
-            <button key={t} type="button" onClick={() => ask(t)} className={cn("h-9 rounded-full bg-white/[0.08] px-3.5 text-[14px] font-medium text-white/90 ring-1 ring-white/10 transition hover:bg-white/[0.14]", i === 2 && "hidden 2xl:block")}>
+    <section aria-label="Ask Bob about the diary" className="relative">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          ask(text);
+        }}
+        className="flex h-11 items-center gap-1 rounded-full bg-card pl-1 pr-1.5 ring-1 ring-line transition-shadow focus-within:ring-copper-500/50 focus-within:shadow-[0_0_0_3px_rgb(243_135_53/0.12)]"
+      >
+        <button type="button" onClick={talk} aria-label="Talk to Bob" className="grid size-9 shrink-0 place-items-center rounded-full bg-copper-500 text-white transition hover:bg-copper-600">
+          <Mic className="size-[18px]" strokeWidth={2.2} aria-hidden />
+        </button>
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setTimeout(() => setFocused(false), 150)}
+          placeholder="Ask Bob about your diary…"
+          aria-label="Ask Bob about your diary"
+          className="h-full min-w-0 flex-1 bg-transparent px-2 text-[15px] text-foreground outline-none placeholder:text-subtle"
+        />
+        {text.trim() ? (
+          <button type="submit" className="h-8 shrink-0 rounded-full bg-heading px-3 text-[13.5px] font-semibold text-background">
+            Ask
+          </button>
+        ) : null}
+      </form>
+      {focused && !text ? (
+        <div className="absolute left-0 right-0 top-full z-30 mt-1.5 flex flex-wrap gap-1.5 rounded-xl bg-popover p-2 shadow-[var(--shadow-lg)] ring-1 ring-line">
+          {DIARY_PROMPTS.map((t) => (
+            <button key={t} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ask(t)} className="h-8 rounded-full bg-surface-2 px-3 text-[13.5px] font-medium text-foreground hover:bg-surface-3">
               {t}
             </button>
           ))}
         </div>
-      )}
+      ) : null}
     </section>
   );
 }

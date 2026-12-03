@@ -10,6 +10,7 @@ import * as React from "react";
 import { AlertTriangle, Plus, UsersRound } from "lucide-react";
 import { formatDayLong } from "@/lib/dates";
 import { availability, byStartTime, layoutSegments, liveAbsence, personLabel, type Conflict } from "@/lib/diary";
+import { LABEL_W } from "./shared";
 import { bookingEndDate } from "@/lib/schedule";
 import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -100,9 +101,6 @@ export function TeamView({
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-4 py-2 text-[13px] text-subtle">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-success" /> Free
-        </span>
-        <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-4 rounded-sm bg-violet-50 ring-1 ring-violet-200" /> Holiday or unavailable
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -126,16 +124,20 @@ const order = (x: Item, y: Item) => (x.kind === "leave" ? -1 : y.kind === "leave
 const isWeekend = (d: string) => [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
 
 function GroupLabel({ children }: { children: React.ReactNode }) {
-  return <div className="border-b border-line bg-[#faf7f2] px-4 py-1.5 text-[12.5px] font-semibold uppercase tracking-[0.05em] text-subtle">{children}</div>;
+  return (
+    <div className="border-b border-grid">
+      <div className="sticky left-0 w-max bg-card px-4 pb-1 pt-3 text-[12px] font-semibold uppercase tracking-[0.06em] text-subtle">{children}</div>
+    </div>
+  );
 }
 
 function PersonLabel({ person: p }: { person: Person }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <PersonAvatar person={p} size={34} />
+      <PersonAvatar person={p} size={30} />
       <span className="min-w-0">
-        <span className="block truncate text-[15px] font-semibold text-heading">{p.name}</span>
-        <span className="block truncate text-[13px] text-subtle">{personLabel(p)}</span>
+        <span className="block truncate text-[14.5px] font-semibold text-heading">{p.name}</span>
+        <span className="block truncate text-[12.5px] text-subtle">{personLabel(p)}</span>
       </span>
     </span>
   );
@@ -226,9 +228,9 @@ function Row({
     return c[0].kind === "absence" ? `${firstName(person?.name)} is off` : `${firstName(person?.name)} is double-booked`;
   };
   return (
-    <div className={cn("grid border-b border-line last:border-b-0", tone === "unassigned" && "bg-[#fffdf8]")} style={{ gridTemplateColumns: `224px ${cols}` }}>
-      <div className="flex items-center px-4 py-2.5">{label}</div>
-      <div className="relative grid" style={{ gridColumn: `2 / span ${days.length}`, gridTemplateColumns: cols, gridTemplateRows: `repeat(${Math.max(lanes, 1)}, minmax(58px, auto))` }}>
+    <div className={cn("grid border-b border-grid last:border-b-0", tone === "unassigned" && "bg-[#fffdf8]")} style={{ gridTemplateColumns: `${LABEL_W}px ${cols}` }}>
+      <div className={cn("sticky left-0 z-20 flex items-center px-4 py-2", tone === "unassigned" ? "bg-[#fffdf8]" : "bg-card")}>{label}</div>
+      <div className="relative grid" style={{ gridColumn: `2 / span ${days.length}`, gridTemplateColumns: cols, gridTemplateRows: `repeat(${Math.max(lanes, 1)}, minmax(52px, auto))` }}>
         {days.map((d, i) => {
           const key = `${rowId}|${d}`;
           const state = person ? availability(person.id, d, bookings, absences) : null;
@@ -236,7 +238,7 @@ function Row({
             <div
               key={d}
               style={{ gridColumn: i + 1, gridRow: "1 / -1" }}
-              className={cn("@container/cell group/cell relative border-l border-line", isWeekend(d) && d !== today && "bg-[#fbfaf8]", d === today && "bg-copper-50/40", over === key && "bg-copper-500/[0.08]")}
+              className={cn("@container/cell group/cell relative border-l border-grid", isWeekend(d) && d !== today && "bg-[#fcfbf9]", d === today && "bg-copper-50/50", over === key && "bg-copper-500/[0.08]")}
               onDragOver={
                 manage
                   ? (e) => {
@@ -258,12 +260,6 @@ function Row({
                   : undefined
               }
             >
-              {state && state !== "busy" && state !== "off" && d >= today ? (
-                <span className="pointer-events-none absolute bottom-1.5 left-2 inline-flex items-center gap-1 text-[12.5px] font-semibold text-good-fg @max-[64px]/cell:left-1 @max-[64px]/cell:text-[0px]" title={state === "free" ? "Free" : state === "free_am" ? "Free AM" : "Free PM"}>
-                  <span className="size-1.5 shrink-0 rounded-full bg-success" />
-                  {state === "free" ? "Free" : state === "free_am" ? "Free AM" : "Free PM"}
-                </span>
-              ) : null}
               {manage && person && state !== "off" ? (
                 <button
                   type="button"

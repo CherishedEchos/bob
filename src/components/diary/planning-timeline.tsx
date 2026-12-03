@@ -16,7 +16,7 @@
  * scroll container, so dates always line up.
  */
 import * as React from "react";
-import { AlertTriangle, CalendarRange } from "lucide-react";
+import { AlertTriangle, CalendarRange, ChevronDown } from "lucide-react";
 import { addDays, formatDayLong, formatDayShort } from "@/lib/dates";
 import { calendarDays } from "@/lib/extensions";
 import { allocatedIn, layoutSegments, plannedProjects, undatedLiveProjects, type Conflict, type DiaryDisplay, type DiaryPeriod, type PlannedProject } from "@/lib/diary";
@@ -24,9 +24,8 @@ import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { jobTone } from "@/components/common/people";
 import { TeamView } from "./team-view";
-import { dayNum, dow } from "./shared";
+import { LABEL_W, dayNum, dow, projectHeading } from "./shared";
 
-const LABEL_W = 224;
 const isWeekend = (d: string) => [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
 const isMonday = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay() === 1;
 const jobTown = (j: Job) => (j.siteAddress ? j.siteAddress.split(",").map((x) => x.trim()).filter((x) => !/^[A-Z]{1,2}\d/.test(x)).at(-1) : "") || j.location;
@@ -73,29 +72,31 @@ export function PlanningTimeline({
   onDay: (day: string) => void;
 }) {
   const month = period === "month";
-  const colMin = month ? 38 : 0;
-  const cols = days.map((d) => (isWeekend(d) ? `minmax(${month ? 28 : 0}px,0.72fr)` : `minmax(${colMin}px,1fr)`)).join(" ");
-  const minWidth = month ? LABEL_W + days.reduce((n, d) => n + (isWeekend(d) ? 28 : 38), 0) : 920;
+  // Readable columns: a month never squeezes into the screen — it scrolls sideways with the names fixed.
+  const W = month ? { day: 96, weekend: 56 } : { day: 132, weekend: 84 };
+  const cols = days.map((d) => (isWeekend(d) ? `minmax(${W.weekend}px,0.6fr)` : `minmax(${W.day}px,1fr)`)).join(" ");
+  const minWidth = LABEL_W + days.reduce((n, d) => n + (isWeekend(d) ? W.weekend : W.day), 0);
+  const [open, setOpen] = React.useState({ projects: true, team: true });
   const showProjects = display !== "team";
   const showTeam = display !== "projects";
   const projects = plannedProjects(jobs.values(), days[0], days[days.length - 1]);
   const undated = showProjects ? undatedLiveProjects(jobs.values()) : [];
 
   return (
-    <section aria-label="Diary" className="panel overflow-x-auto">
+    <section aria-label="Diary" className="panel max-h-[calc(100dvh-210px)] min-h-[360px] overflow-auto overscroll-contain">
       <div style={{ minWidth }}>
         <Header days={days} today={today} cols={cols} month={month} onDay={onDay} label={display === "projects" ? `${projects.length} ${projects.length === 1 ? "project" : "projects"}` : `${team.length} people`} />
 
         {showProjects ? (
           <>
-            {display === "combined" ? <SectionLabel icon={CalendarRange} title="Project schedule" hint="Planned dates from each project — not a booking" /> : null}
-            {projects.length ? (
+            {display === "combined" ? <SectionLabel icon={CalendarRange} title="Project schedule" hint="Planned dates — not a booking" open={open.projects} count={projects.length} onToggle={() => setOpen((o) => ({ ...o, projects: !o.projects }))} /> : null}
+            {display === "combined" && !open.projects ? null : projects.length ? (
               projects.map((p) => <ProjectRow key={p.job.id} p={p} days={days} today={today} cols={cols} month={month} allocated={allocatedIn(p.job.id, allBookings, days[0], days[days.length - 1])} onOpen={() => onOpenProject(p.job.id)} />)
             ) : (
-              <p className="border-b border-line px-4 py-4 text-[14.5px] text-muted-foreground">No live projects planned {month ? "this month" : "this week"}. Projects appear here from their start and finish dates.</p>
+              <p className="sticky left-0 border-b border-grid px-4 py-4 text-[14.5px] text-muted-foreground">No live projects planned {month ? "this month" : "this week"}. Projects appear here from their start and finish dates.</p>
             )}
-            {undated.length ? (
-              <p className="border-b border-line bg-[#fcfaf6] px-4 py-2 text-[13.5px] text-subtle">
+            {undated.length && !(display === "combined" && !open.projects) ? (
+              <p className="sticky left-0 border-b border-grid px-4 py-2 text-[13.5px] text-subtle">
                 {undated.length} live {undated.length === 1 ? "project has" : "projects have"} no planned dates yet:{" "}
                 {undated.slice(0, 4).map((j, i) => (
                   <React.Fragment key={j.id}>
@@ -113,8 +114,8 @@ export function PlanningTimeline({
 
         {showTeam ? (
           <>
-            {display === "combined" ? <SectionLabel title="Team allocation" hint="Who is working where" /> : null}
-            <TeamView
+            {display === "combined" ? <SectionLabel title="Team allocation" hint="Who is working where" open={open.team} count={team.length} onToggle={() => setOpen((o) => ({ ...o, team: !o.team }))} /> : null}
+            {display === "combined" && !open.team ? null : <TeamView
               embedded
               cols={cols}
               days={days}
@@ -130,7 +131,7 @@ export function PlanningTimeline({
               onOpen={onOpen}
               onAdd={onAdd}
               onMove={onMove}
-            />
+            />}
           </>
         ) : null}
       </div>
@@ -141,20 +142,20 @@ export function PlanningTimeline({
 
 function Header({ days, today, cols, month, label, onDay }: { days: string[]; today: string; cols: string; month: boolean; label: string; onDay: (d: string) => void }) {
   return (
-    <div className="sticky top-0 z-20 grid border-b border-line bg-card" style={{ gridTemplateColumns: `${LABEL_W}px ${cols}` }}>
-      <div className="px-4 py-2.5 text-[13px] font-medium text-subtle">{label}</div>
+    <div className="sticky top-0 z-30 grid border-b border-line bg-card" style={{ gridTemplateColumns: `${LABEL_W}px ${cols}` }}>
+      <div className="sticky left-0 z-10 bg-card px-4 py-2.5 text-[13px] font-medium text-subtle">{label}</div>
       {days.map((d) => {
         const isToday = d === today;
         return (
-          <h2 key={d} title={formatDayLong(d)} className={cn("border-l border-line", month && isMonday(d) && "border-l-line-strong", isWeekend(d) && !isToday && "bg-[#fbfaf8]", isToday && "bg-copper-50/70")}>
+          <h2 key={d} title={formatDayLong(d)} className={cn("border-l border-grid", month && isMonday(d) && "border-l-line", isWeekend(d) && !isToday && "bg-[#fcfbf9]", isToday && "bg-copper-50/70")}>
             <button
               type="button"
               onClick={() => onDay(d)}
               aria-label={month ? `Open the week of ${formatDayLong(d)}` : formatDayLong(d)}
-              className={cn("flex w-full items-baseline gap-1.5 hover:bg-surface-2", month ? "flex-col items-center gap-0 px-0.5 py-1.5" : "px-3 py-2.5")}
+              className={cn("flex w-full items-baseline gap-1.5 hover:bg-surface-2", month ? "flex-col items-center gap-0 px-0.5 py-1.5" : "px-3 py-2")}
             >
-              <span className={cn("font-semibold uppercase tracking-[0.04em]", month ? "text-[11px]" : "text-[13px]", isToday ? "text-copper-600" : "text-subtle")}>{month ? dow(d).slice(0, 1) : dow(d)}</span>
-              <span className={cn("tabular grid place-items-center rounded-full font-bold", month ? "size-6 text-[13.5px]" : "h-7 min-w-7 px-1 text-[17px]", isToday ? "bg-copper-500 text-white" : "text-heading")}>{dayNum(d)}</span>
+              <span className={cn("font-semibold uppercase tracking-[0.04em]", month ? "text-[11px]" : "text-[12.5px]", isToday ? "text-copper-600" : "text-subtle")}>{month ? dow(d).slice(0, 2) : dow(d)}</span>
+              <span className={cn("tabular grid place-items-center rounded-full font-semibold", month ? "size-6 text-[13.5px]" : "h-7 min-w-7 px-1 text-[16px]", isToday ? "bg-copper-500 text-white" : "text-heading")}>{dayNum(d)}</span>
               {isToday ? <span className="sr-only">(today)</span> : null}
             </button>
           </h2>
@@ -164,12 +165,16 @@ function Header({ days, today, cols, month, label, onDay }: { days: string[]; to
   );
 }
 
-function SectionLabel({ title, hint, icon: Icon }: { title: string; hint: string; icon?: React.ComponentType<{ className?: string }> }) {
+function SectionLabel({ title, hint, icon: Icon, open, count, onToggle }: { title: string; hint: string; icon?: React.ComponentType<{ className?: string }>; open: boolean; count: number; onToggle: () => void }) {
   return (
-    <div className="sticky left-0 flex items-baseline gap-2 border-b border-line bg-[#f6f2ec] px-4 py-1.5">
-      {Icon ? <Icon className="size-3.5 self-center text-subtle" /> : null}
-      <span className="text-[12.5px] font-semibold uppercase tracking-[0.05em] text-heading">{title}</span>
-      <span className="text-[12.5px] text-subtle">{hint}</span>
+    <div className="border-b border-grid bg-card">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="sticky left-0 flex items-center gap-2 px-4 py-2 text-left hover:text-heading">
+        <ChevronDown className={cn("size-4 text-subtle transition-transform", !open && "-rotate-90")} aria-hidden />
+        {Icon ? <Icon className="size-3.5 text-subtle" /> : null}
+        <span className="text-[13px] font-semibold uppercase tracking-[0.05em] text-heading">{title}</span>
+        <span className="tabular text-[13px] text-subtle">{count}</span>
+        <span className="text-[13px] text-subtle">· {hint}</span>
+      </button>
     </div>
   );
 }
@@ -184,22 +189,20 @@ function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: Pla
   const extDays = p.originalEnd ? calendarDays(p.originalEnd, p.end) : 0;
   const dates = p.start === p.end ? formatDayShort(p.start) : `${formatDayShort(p.start)} – ${formatDayShort(p.end)}`;
   const town = jobTown(p.job);
-  const label = `${p.job.title}, ${p.job.customerName}${town ? `, ${town}` : ""}. Planned ${dates}${p.originalEnd ? ` (extended from ${formatDayShort(p.originalEnd)})` : ""}.${allocated ? "" : " No one allocated in this period."}`;
+  const head = projectHeading(p.job);
+  const label = `${town ? `${town}: ` : ""}${p.job.title}, ${p.job.customerName}. Planned ${dates}${p.originalEnd ? ` (extended from ${formatDayShort(p.originalEnd)})` : ""}.${allocated ? "" : " No one allocated in this period."}`;
   return (
-    <div className="grid border-b border-line" style={{ gridTemplateColumns: `${LABEL_W}px ${cols}` }}>
-      <button type="button" onClick={onOpen} className="flex min-w-0 items-center gap-2.5 px-4 py-2 text-left hover:bg-surface-2" aria-label={`Open ${p.job.title}`}>
+    <div className="grid border-b border-grid" style={{ gridTemplateColumns: `${LABEL_W}px ${cols}` }}>
+      <button type="button" onClick={onOpen} className="sticky left-0 z-20 flex min-w-0 items-center gap-2.5 bg-card px-4 py-2 text-left hover:bg-surface-2" aria-label={`Open ${p.job.title}`}>
         <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", tone.dot)} />
         <span className="min-w-0">
-          <span className="block truncate text-[14.5px] font-semibold text-heading">{p.job.title}</span>
-          <span className="block truncate text-[12.5px] text-subtle">
-            {p.job.customerName}
-            {town ? ` · ${town}` : ""}
-          </span>
+          <span className="block truncate text-[14.5px] font-semibold text-heading">{head.primary}</span>
+          <span className="block truncate text-[12.5px] text-subtle">{head.secondary ? `${head.secondary} · ${p.job.customerName}` : p.job.customerName}</span>
         </span>
       </button>
       <div className="relative grid" style={{ gridColumn: `2 / span ${days.length}`, gridTemplateColumns: cols, gridTemplateRows: "minmax(46px, auto)" }}>
         {days.map((d, i) => (
-          <div key={d} style={{ gridColumn: i + 1, gridRow: 1 }} className={cn("border-l border-line", month && isMonday(d) && "border-l-line-strong", isWeekend(d) && d !== today && "bg-[#fbfaf8]", d === today && "bg-copper-50/40")} />
+          <div key={d} style={{ gridColumn: i + 1, gridRow: 1 }} className={cn("border-l border-grid", month && isMonday(d) && "border-l-line", isWeekend(d) && d !== today && "bg-[#fcfbf9]", d === today && "bg-copper-50/50")} />
         ))}
         {seg.map((s) =>
           s.item.kind === "ext" ? (
@@ -231,7 +234,10 @@ function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: Pla
               style={{ borderColor: "rgb(0 0 0 / 0.18)" }}
             >
               {s.continuesBefore ? null : <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", tone.bar)} />}
-              <span className={cn("min-w-0 flex-1 truncate font-semibold leading-tight", month ? "text-[12.5px]" : "text-[13.5px]", tone.text)}>{p.job.title}</span>
+              <span className={cn("min-w-0 flex-1 truncate leading-tight", month ? "text-[12.5px]" : "text-[13.5px]", tone.text)}>
+                <span className="font-semibold">{head.primary}</span>
+                {head.secondary ? <span className="font-normal opacity-80"> · {head.secondary}</span> : null}
+              </span>
               {allocated ? null : (
                 <span className="inline-flex shrink-0 items-center gap-1 rounded bg-white/80 px-1.5 py-0.5 text-[11.5px] font-semibold text-warn-fg ring-1 ring-warning/40 @max-[150px]:px-1">
                   <AlertTriangle className="size-3" aria-hidden />
@@ -249,7 +255,7 @@ function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: Pla
 
 function Key({ display }: { display: DiaryDisplay }) {
   return (
-    <div className="sticky left-0 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-4 py-2 text-[13px] text-subtle">
+    <div className="sticky bottom-0 left-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-card px-4 py-2 text-[12.5px] text-subtle">
       {display !== "team" ? (
         <>
           <span className="inline-flex items-center gap-1.5">
@@ -264,9 +270,6 @@ function Key({ display }: { display: DiaryDisplay }) {
         <>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-4 rounded-sm bg-[#fdf1e6] ring-1 ring-[#f6d9bf]" /> Allocation (same colour as its project)
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-1.5 rounded-full bg-success" /> Free
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-4 rounded-sm bg-violet-50 ring-1 ring-violet-200" /> Holiday or unavailable
