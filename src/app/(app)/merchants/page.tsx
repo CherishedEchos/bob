@@ -2,13 +2,14 @@
 
 /**
  * Merchants — the suppliers Ninety3 buys from. Contact details for the team;
- * trade account references and login access links for owners/office only
- * (the server removes those fields for everyone else). Bob never stores
- * passwords — only a link to the company's password manager.
+ * Account access for Admins only: an optional password (encrypted on the server,
+ * masked, revealed or copied on request — never in support sessions) and any
+ * account details recorded before Dec 2026. The server removes these for everyone else.
  */
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { Archive, ChevronRight, ExternalLink, KeyRound, Mail, Pencil, Phone, Plus, Search, Store } from "lucide-react";
+import { Archive, ChevronRight, Copy, ExternalLink, Eye, EyeOff, KeyRound, Mail, Pencil, Phone, Plus, Search, Store } from "lucide-react";
+import type { Merchant } from "@/lib/types";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import { relativeDayInline } from "@/lib/dates";
@@ -204,13 +205,13 @@ function MerchantSheet({ id, onClose }: { id: string | null; onClose: () => void
                 </a>
               </Button>
             ) : null}
-            {m.email ? (
-              <Button asChild size="sm" variant="secondary">
-                <a href={`mailto:${m.email}`}>
-                  <Mail /> Email
+            {(m.emails?.length ? m.emails : m.email ? [m.email] : []).map((addr, i, all) => (
+              <Button key={addr} asChild size="sm" variant="secondary">
+                <a href={`mailto:${addr}`}>
+                  <Mail /> {all.length > 1 ? addr : "Email"}
                 </a>
               </Button>
-            ) : null}
+            ))}
             {m.website ? (
               <Button asChild size="sm" variant="secondary">
                 <a href={m.website} target="_blank" rel="noreferrer">
@@ -221,30 +222,7 @@ function MerchantSheet({ id, onClose }: { id: string | null; onClose: () => void
           </div>
           {m.notes ? <p className="mt-4 whitespace-pre-wrap rounded-xl bg-message px-3.5 py-3 text-[15px] leading-relaxed">{m.notes}</p> : null}
 
-          {manage ? (
-            <section className="mt-5 rounded-2xl p-4 ring-1 ring-line">
-              <h3 className="flex items-center gap-1.5 text-[15px] font-semibold">
-                <KeyRound className="size-4 text-subtle" aria-hidden /> Account & access <span className="text-[14px] font-normal text-muted-foreground">· owner and office only</span>
-              </h3>
-              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[15px]">
-                <dt className="text-muted-foreground">Trade account</dt>
-                <dd>{m.accountRef ?? "Not set"}</dd>
-                <dt className="text-muted-foreground">Login managed by</dt>
-                <dd>{m.accessManagedBy ?? "Not set"}</dd>
-                <dt className="text-muted-foreground">Password manager</dt>
-                <dd>
-                  {m.passwordManagerUrl ? (
-                    <a href={m.passwordManagerUrl} target="_blank" rel="noreferrer" className="font-semibold text-accent-fg">
-                      Open in password manager
-                    </a>
-                  ) : (
-                    "No link"
-                  )}
-                </dd>
-              </dl>
-              <p className="mt-2 text-[14px] text-muted-foreground">Passwords stay in your password manager. Bob only keeps the link.</p>
-            </section>
-          ) : null}
+          {manage ? <AccountAccess merchant={m} /> : null}
 
           <section className="mt-6">
             <h3 className="t-eyebrow">Open orders · {orders.length}</h3>
@@ -308,5 +286,120 @@ function MerchantSheet({ id, onClose }: { id: string | null; onClose: () => void
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/**
+ * Admins: the saved password (masked; Reveal shows it for 30 seconds, Copy never shows it) and any
+ * account details recorded before Dec 2026, read-only until cleared. Not in support sessions.
+ */
+function AccountAccess({ merchant: m }: { merchant: Merchant }) {
+  const { data, actions } = useStore();
+  const ui = useUI();
+  const [shown, setShown] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => {
+    setShown(null);
+  }, [m.id, m.hasPassword]);
+  React.useEffect(() => {
+    if (!shown) return;
+    const t = setTimeout(() => setShown(null), 30_000);
+    return () => clearTimeout(t);
+  }, [shown]);
+  const fetchPassword = async (purpose: "view" | "copy") => {
+    setBusy(true);
+    try {
+      const r = await fetch(`/api/merchants/${encodeURIComponent(m.id)}/password`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ purpose }) });
+      const j = (await r.json().catch(() => ({}))) as { password?: string; error?: string };
+      if (!r.ok || typeof j.password !== "string") {
+        toast(j.error ?? "Couldn't get the password.");
+        return null;
+      }
+      return j.password;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const reveal = async () => {
+    if (shown) return setShown(null);
+    const pw = await fetchPassword("view");
+    if (pw !== null) setShown(pw);
+  };
+  const copy = async () => {
+    const pw = await fetchPassword("copy");
+    if (pw === null) return;
+    try {
+      await navigator.clipboard.writeText(pw);
+      toast("Password copied");
+    } catch {
+      toast("Couldn't copy — use Reveal instead.");
+    }
+  };
+  const previous = [
+    m.accountRef ? { label: "Trade account", value: m.accountRef } : null,
+    m.accessManagedBy ? { label: "Login managed by", value: m.accessManagedBy } : null,
+    m.passwordManagerUrl ? { label: "Password manager", value: m.passwordManagerUrl, href: m.passwordManagerUrl } : null,
+  ].filter(Boolean) as { label: string; value: string; href?: string }[];
+  const clearPrevious = async () => {
+    if (!window.confirm("Clear the previously recorded account details for this merchant? This can't be undone.")) return;
+    const r = await actions.run("saveMerchant", {
+      id: m.id,
+      input: { name: m.name, branch: m.branch ?? "", phone: m.phone ?? "", website: m.website ?? "", notes: m.notes ?? "", emails: m.emails ?? (m.email ? [m.email] : []), clearPrevious: true },
+    });
+    toast(r.ok ? "Previously recorded details cleared" : (r.errors._ ?? "Couldn't clear them."));
+  };
+  return (
+    <section className="mt-5 rounded-2xl p-4 ring-1 ring-line" aria-label="Account access" data-testid="account-access">
+      <h3 className="flex items-center gap-1.5 text-[15px] font-semibold">
+        <KeyRound className="size-4 text-subtle" aria-hidden /> Account access <span className="text-[14px] font-normal text-muted-foreground">· Admins only</span>
+      </h3>
+      {data.mode.support ? (
+        <p className="mt-2 text-[15px] text-muted-foreground">Passwords aren&apos;t available in Cresaro support sessions.</p>
+      ) : m.hasPassword ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="min-w-0 flex-1 break-all text-[15px]" data-testid="merchant-password">
+            <span className="text-muted-foreground">Password </span>
+            {shown !== null ? <span className="font-mono font-semibold">{shown}</span> : <span className="tracking-widest" aria-label="hidden">••••••••</span>}
+          </span>
+          <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void reveal()} aria-pressed={shown !== null}>
+            {shown !== null ? <EyeOff /> : <Eye />} {shown !== null ? "Hide" : "Reveal"}
+          </Button>
+          <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void copy()}>
+            <Copy /> Copy
+          </Button>
+        </div>
+      ) : (
+        <p className="mt-2 text-[15px] text-muted-foreground">
+          No password saved.{" "}
+          <button type="button" className="font-semibold text-accent-fg" onClick={() => ui.openForm({ form: "merchant", merchantId: m.id })}>
+            Add one
+          </button>
+        </p>
+      )}
+      {previous.length ? (
+        <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2.5" data-testid="previously-recorded">
+          <p className="text-[14px] font-medium text-muted-foreground">Previously recorded</p>
+          <dl className="mt-1 grid grid-cols-1 gap-x-4 gap-y-0.5 text-[15px] sm:grid-cols-[auto_1fr]">
+            {previous.map((x) => (
+              <React.Fragment key={x.label}>
+                <dt className="text-muted-foreground">{x.label}</dt>
+                <dd className="min-w-0 break-words">
+                  {x.href ? (
+                    <a href={x.href} target="_blank" rel="noreferrer" className="font-semibold text-accent-fg">Open link</a>
+                  ) : (
+                    x.value
+                  )}
+                </dd>
+              </React.Fragment>
+            ))}
+          </dl>
+          {!data.mode.support ? (
+            <button type="button" onClick={() => void clearPrevious()} className="mt-1.5 text-[14px] font-semibold text-accent-fg">
+              Clear these
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }

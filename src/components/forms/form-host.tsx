@@ -40,7 +40,7 @@ const TITLES: Record<FormPrefill["form"], [string, string]> = {
   "task-slot": ["Schedule a task", "Put a task in the diary. Without a set time it won't block anyone's day."],
   person: ["Add person", "Add them now and book them straight away. Invite them to Bob whenever you're ready."],
   material: ["Add to order list", "What the project needs, and where it's coming from."],
-  merchant: ["Merchant", "A supplier you order from. Never put passwords here — link your password manager instead."],
+  merchant: ["Merchant", "A supplier you order from."],
   bill: ["Add a bill to pay", "A supplier or subcontractor bill. Bob never pays it — mark it paid once you have."],
 };
 

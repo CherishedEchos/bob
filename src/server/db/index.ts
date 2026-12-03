@@ -100,6 +100,9 @@ export const TABLES = {
   merchants: {
     name: "text", branch: "text", phone: "text", email: "text", website: "text", notes: "text", accountRef: "text",
     passwordManagerUrl: "text", accessManagedBy: "text", archivedAt: "text", createdAt: "text",
+    // Added Dec 2026 (additive, nullable): all email addresses, and the account password encrypted
+    // with BOB_ENCRYPTION_KEY (AES-256-GCM). The password is never returned by list/snapshot reads.
+    emails: "json", passwordEnc: "text",
   },
   job_files: {
     jobId: "text", enquiryId: "text", category: "text", title: "text", filename: "text", mimeType: "text", bytes: "real",

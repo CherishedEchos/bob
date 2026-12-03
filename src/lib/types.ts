@@ -475,10 +475,18 @@ export interface Merchant {
   name: string;
   branch?: string;
   phone?: string;
+  /** First email address (kept for older code and links); `emails` holds them all. */
   email?: string;
+  /** Every email address for this merchant, first one first. */
+  emails?: string[];
   website?: string;
   notes?: string;
-  /** Restricted: trade account number/reference. */
+  /**
+   * Admins only, never in support sessions: whether a password is saved. The password itself is
+   * encrypted at rest and only leaves the server through the Admin-only reveal endpoint.
+   */
+  hasPassword?: boolean;
+  /** Restricted, no longer editable (kept as "Previously recorded"): trade account number/reference. */
   accountRef?: string;
   /** Restricted: link to the company's password manager entry (never the password itself). */
   passwordManagerUrl?: string;

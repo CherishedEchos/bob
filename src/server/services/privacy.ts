@@ -19,6 +19,8 @@ export function exportOrgData(ctx: Ctx): Result<Record<string, unknown>> {
   const db = scoped(ctx);
   const out: Record<string, unknown> = { exportedAt: new Date().toISOString(), organisation: ctx.org };
   for (const t of Object.keys(TABLES) as TableName[]) out[t] = db.list(t);
+  // Merchant passwords stay out of exports, even encrypted.
+  out.merchants = (out.merchants as { passwordEnc?: unknown }[]).map(({ passwordEnc: _p, ...m }) => (void _p, m));
   out.conversations = getDb()
     .prepare("SELECT c.id, c.user_id, c.created_at, m.role, m.payload, m.created_at AS message_at FROM conversations c JOIN conversation_messages m ON m.conversation_id = c.id WHERE c.org_id = ? ORDER BY m.created_at")
     .all(ctx.orgId);

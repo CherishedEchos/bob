@@ -264,12 +264,20 @@ export const merchantInputSchema = z.object({
   name: z.string().trim().min(2, "Merchant name").max(120),
   branch: optStr(120),
   phone: optStr(30),
+  /** Older callers send one address; the form sends `emails`. */
   email: optEmail,
+  emails: z
+    .array(z.string().trim().max(160).email("Enter a valid email"))
+    .max(10, "Up to 10 email addresses")
+    .optional()
+    .transform((list) => (list ? list.filter((e, i) => e && list.findIndex((x) => x.toLowerCase() === e.toLowerCase()) === i) : undefined)),
   website: optUrl,
-  notes: z.string().trim().max(1000).optional().or(z.literal("")).transform((v) => v || undefined).refine((v) => !v || !SECRET_PATTERN.test(v), "Don't store passwords in Bob — keep them in your password manager and add its link instead."),
-  accountRef: optStr(80).refine((v) => !v || !SECRET_PATTERN.test(v), "That looks like a password — store the account number only."),
-  passwordManagerUrl: optUrl,
-  accessManagedBy: optStr(80),
+  notes: z.string().trim().max(1000).optional().or(z.literal("")).transform((v) => v || undefined).refine((v) => !v || !SECRET_PATTERN.test(v), "Put the password in the Password field — it's encrypted there. Notes aren't."),
+  /** A new password (Admins only). Blank keeps the saved one. Stored encrypted, never returned. */
+  password: z.string().max(200, "That password is too long").optional().transform((v) => (v ? v : undefined)),
+  removePassword: z.boolean().optional(),
+  /** Clear the trade account reference, login manager and password manager link recorded before Dec 2026. */
+  clearPrevious: z.boolean().optional(),
 });
 
 export const billInputSchema = z.object({
