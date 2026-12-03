@@ -18,6 +18,7 @@ import { EmptyState, PageHeader, Tabs, pageActionClass } from "@/components/comm
 import { Button } from "@/components/ui/button";
 import { Field, Input, NativeSelect, Textarea } from "@/components/ui/input";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { LocationPicker, type SiteChoice } from "@/components/locations/locations";
 import { inTab, isLostTender, onPricingStage, tenderStatusOf, TENDER_LABEL, TENDER_TONE, type TenderTab } from "@/components/pricing/stage";
 
 const TABS: TenderTab[] = ["all", "to_price", "priced", "lost"];
@@ -115,6 +116,14 @@ function AddPricing({ open, onClose, onCreated }: { open: boolean; onClose: () =
   const [v, setV] = React.useState({ customerId: "", customerName: "", phone: "", email: "", title: "", siteAddress: "", how: "phone", note: "" });
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
+  // An existing customer's saved location (or a new one) fills the site; their contact address is never assumed to be the site.
+  const [site, setSite] = React.useState<SiteChoice>(null);
+  React.useEffect(() => setSite(null), [v.customerId]);
+  const chooseSite = (c: SiteChoice) => {
+    setSite(c);
+    const l = c && "locationId" in c ? (data.locations ?? []).find((x) => x.id === c.locationId) : undefined;
+    if (l) setV((x) => ({ ...x, siteAddress: l.address }));
+  };
   React.useEffect(() => {
     if (open) {
       setV({ customerId: "", customerName: "", phone: "", email: "", title: "", siteAddress: "", how: "phone", note: "" });
@@ -127,7 +136,14 @@ function AddPricing({ open, onClose, onCreated }: { open: boolean; onClose: () =
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setV((x) => ({ ...x, [k]: e.target.value }));
   const save = async () => {
     setBusy(true);
-    const r = await actions.run<Enquiry>("createPricing", { input: { ...v, customerId: v.customerId || undefined } });
+    const r = await actions.run<Enquiry>("createPricing", {
+      input: {
+        ...v,
+        customerId: v.customerId || undefined,
+        ...(site && "locationId" in site ? { locationId: site.locationId } : {}),
+        ...(site && "newLocation" in site ? { newLocation: site.newLocation, siteAddress: "" } : {}),
+      },
+    });
     setBusy(false);
     if (!r.ok) return setErrors(r.errors);
     onClose();
@@ -146,8 +162,7 @@ function AddPricing({ open, onClose, onCreated }: { open: boolean; onClose: () =
           <h2 className="pr-12 text-[22px] font-bold tracking-tight">Add tender</h2>
           {chosen ? (
             <p className="rounded-xl bg-selected px-3 py-2 text-[15px]">
-              For <strong>{chosen.name}</strong>
-              {chosen.address ? ` · ${chosen.address}` : ""}.{" "}
+              For <strong>{chosen.name}</strong>.{" "}
               <button type="button" className="font-semibold text-accent-fg" onClick={() => setV((x) => ({ ...x, customerId: "" }))}>
                 Change
               </button>
@@ -160,7 +175,7 @@ function AddPricing({ open, onClose, onCreated }: { open: boolean; onClose: () =
               {matches.length ? (
                 <div className="-mt-2 flex flex-col gap-1.5" role="group" aria-label="Existing customers">
                   {matches.map((c) => (
-                    <button key={c.id} type="button" onClick={() => setV((x) => ({ ...x, customerId: c.id, siteAddress: x.siteAddress || c.address || "" }))} className="rounded-lg bg-surface-2 px-3 py-2 text-left text-[15px] hover:bg-surface-3">
+                    <button key={c.id} type="button" onClick={() => setV((x) => ({ ...x, customerId: c.id }))} className="rounded-lg bg-surface-2 px-3 py-2 text-left text-[15px] hover:bg-surface-3">
                       Use existing customer: <strong>{c.name}</strong>
                       {c.town ? ` · ${c.town}` : ""}
                     </button>
@@ -180,9 +195,13 @@ function AddPricing({ open, onClose, onCreated }: { open: boolean; onClose: () =
           <Field label="Tender name" htmlFor="pr-title" error={errors.title} hint="A short name, e.g. Alcove units or Fitted wardrobes">
             <Input id="pr-title" value={v.title} onChange={set("title")} />
           </Field>
-          <Field label="Site address" htmlFor="pr-site" error={errors.siteAddress}>
-            <Input id="pr-site" value={v.siteAddress} onChange={set("siteAddress")} placeholder="House, street, town, postcode" />
-          </Field>
+          {chosen ? <LocationPicker customerId={chosen.id} value={site} onChange={chooseSite} /> : null}
+          {errors.locationId ? <p className="-mt-2 text-[14px] text-danger-fg">{errors.locationId}</p> : null}
+          {!(site && "newLocation" in site) ? (
+            <Field label="Site address" htmlFor="pr-site" error={errors.siteAddress}>
+              <Input id="pr-site" value={v.siteAddress} onChange={set("siteAddress")} placeholder="House, street, town, postcode" />
+            </Field>
+          ) : null}
           <Field label="How it came in" htmlFor="pr-how">
             <NativeSelect id="pr-how" value={v.how} onChange={set("how")}>
               <option value="phone">Phone call</option>

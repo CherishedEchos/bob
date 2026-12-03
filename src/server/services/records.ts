@@ -1,5 +1,6 @@
 import "server-only";
 import { carryEnquiryFiles } from "./files";
+import { resolveSite } from "./locations";
 import type {
   ActivityEntry, Customer, Enquiry, EnquiryStatus, Expense, Job, JobStatus, Note, Quote, Task,
 } from "@/lib/types";
@@ -293,6 +294,12 @@ export function createJob(ctx: Ctx, input: unknown): Result<Job> {
   const already = (fromEnquiry?.jobId && getJob(ctx, fromEnquiry.jobId)) || (fromQuote?.jobId && getJob(ctx, fromQuote.jobId));
   if (already) return ok(already);
 
+  class SiteAbort extends Error {
+    constructor(public result: Result<never>) {
+      super("site");
+    }
+  }
+  try {
   return tx(() => {
     let customerId = v.customerId;
     if (!customerId) {
@@ -305,6 +312,10 @@ export function createJob(ctx: Ctx, input: unknown): Result<Job> {
       if (!created.ok) throw new Error(created.error);
       customerId = created.value.id;
     }
+    // A saved location (or a new one added here) fills the site details, copied onto the project.
+    const raw = (input ?? {}) as { locationId?: unknown; newLocation?: unknown };
+    const site = resolveSite(ctx, customerId, { ...raw, siteAddress: v.siteAddress, what3words: v.what3words });
+    if (!site.ok) throw new SiteAbort(site);
     const job: Job = {
       id: uid("job"),
       customerId,
@@ -323,10 +334,12 @@ export function createJob(ctx: Ctx, input: unknown): Result<Job> {
       notes: [],
       enquiryId: v.enquiryId ?? fromQuote?.enquiryId,
       createdAt: now(),
-      siteAddress: v.siteAddress,
-      what3words: v.what3words,
+      // An explicitly given site address (e.g. carried from a tender) wins; otherwise the location's.
+      siteAddress: v.siteAddress || site.value?.siteAddress,
+      what3words: v.what3words || site.value?.what3words,
       sharedNotes: v.sharedNotes,
-      accessNote: v.accessNote,
+      accessNote: v.accessNote || site.value?.accessNote,
+      locationId: site.value?.locationId,
     };
     const { customerName: _n, customerPhone: _p, customerEmail: _e, ...row } = job;
     void _n; void _p; void _e;
@@ -338,6 +351,10 @@ export function createJob(ctx: Ctx, input: unknown): Result<Job> {
     audit(ctx, "job.created", `Project added: ${full.title} for ${full.customerName}, ${full.location} (${gbp(full.quotedValue)})`, "job", job.id);
     return ok(full);
   });
+  } catch (err) {
+    if (err instanceof SiteAbort) return err.result;
+    throw err;
+  }
 }
 
 export function updateJob(ctx: Ctx, id: string, patch: unknown): Result<Job> {
@@ -646,6 +663,8 @@ export function convertToJob(ctx: Ctx, args: { enquiryId?: unknown; quoteId?: un
     enquiryId: e?.id,
     quoteId: acceptedQuote?.id,
     siteAddress: site,
+    // The tender's saved location comes with it (its address was already copied onto the tender).
+    locationId: e?.locationId,
     startDate: typeof args.startDate === "string" ? args.startDate : undefined,
     nextAction: "Schedule the work",
   });

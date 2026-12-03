@@ -14,6 +14,8 @@ import { EnquiryStatusBadge, JobStatusBadge } from "@/components/common/status";
 import { NotesPanel } from "@/components/common/notes";
 import { Section } from "@/components/jobs/job-sheet";
 import { QuotesList } from "@/components/common/quotes-list";
+import { AddLocationButton, LocationCard } from "@/components/locations/locations";
+import { cn } from "@/lib/utils";
 
 export function CustomerSheet() {
   const ui = useUI();
@@ -39,6 +41,13 @@ function CustomerDetail({ id }: { id: string }) {
   const invoices = data.invoices.filter((i) => i.customerId === id);
   const owed = invoices.filter((i) => i.status === "sent").reduce((s, i) => s + invoiceBalance(i), 0);
   const [confirmErase, setConfirmErase] = React.useState(false);
+  const locations = (data.locations ?? []).filter((l) => l.customerId === id);
+  const [tab, setTab] = React.useState<"details" | "locations" | "projects">("details");
+  const TABS = [
+    { key: "details", label: "Details" },
+    { key: "locations", label: `Locations (${locations.length})` },
+    { key: "projects", label: `Projects (${jobs.length})` },
+  ] as const;
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -89,32 +98,70 @@ function CustomerDetail({ id }: { id: string }) {
             </Button>
           ) : null}
         </div>
-        <dl className="mt-4 space-y-1 text-[15px] text-muted-foreground">
-          {c.phone ? <div>Phone: <span className="text-foreground/90">{c.phone}</span></div> : null}
-          {c.email ? <div>Email: <span className="text-foreground/90">{c.email}</span></div> : null}
-          {can("finance.read") && owed ? <div>Owes on invoices: <span className="font-semibold text-warn-fg">{gbp(owed)}</span></div> : null}
-        </dl>
-        {c.kind === "commercial" && c.contacts?.length ? (
-          <div className="mt-4">
-            <h3 className="mb-2 text-[15px] font-semibold text-heading">Other contacts</h3>
-            <ul className="divide-y divide-line rounded-lg ring-1 ring-line">
-              {c.contacts.map((x, i) => (
-                <li key={i} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-[15px]">
-                  <span className="min-w-0">
-                    <span className="font-semibold text-heading">{x.name}</span>
-                    {x.role ? <span className="text-subtle"> · {x.role}</span> : null}
-                  </span>
-                  <span className="flex gap-3 text-[14.5px]">
-                    {x.phone ? <a href={`tel:${x.phone.replace(/\s/g, "")}`} className="font-medium text-accent-fg">{x.phone}</a> : null}
-                    {x.email ? <a href={`mailto:${x.email}`} className="font-medium text-accent-fg">Email</a> : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
       </div>
 
+      {/* Details / Locations / Projects */}
+      <div role="tablist" aria-label="Customer" className="sticky top-0 z-10 flex gap-1 border-b border-line bg-card px-5 sm:px-6">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className={cn("-mb-px h-11 border-b-2 px-3 text-[15px] font-semibold transition-colors", tab === t.key ? "border-copper-500 text-heading" : "border-transparent text-subtle hover:text-foreground")}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "locations" ? (
+        <Section title="Locations">
+          <p className="-mt-1 mb-3 text-[14.5px] text-muted-foreground">Where the work happens. The contact address above is never assumed to be a site.</p>
+          <AddLocationButton customerId={c.id} />
+          {locations.length ? (
+            <div className="mt-3 flex flex-col gap-3">
+              {locations.map((l) => (
+                <LocationCard key={l.id} location={l} onEdit={can("customers.write") ? () => ui.openForm({ form: "location", customerId: c.id, locationId: l.id }) : undefined} />
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 text-[15px] text-muted-foreground">No saved locations yet.</p>
+          )}
+        </Section>
+      ) : null}
+
+      {tab === "details" ? (
+        <div className="px-5 sm:px-6">
+        <dl className="mt-4 space-y-1 text-[15px] text-muted-foreground">
+            {c.phone ? <div>Phone: <span className="text-foreground/90">{c.phone}</span></div> : null}
+            {c.email ? <div>Email: <span className="text-foreground/90">{c.email}</span></div> : null}
+            {can("finance.read") && owed ? <div>Owes on invoices: <span className="font-semibold text-warn-fg">{gbp(owed)}</span></div> : null}
+          </dl>
+          {c.kind === "commercial" && c.contacts?.length ? (
+            <div className="mt-4">
+              <h3 className="mb-2 text-[15px] font-semibold text-heading">Other contacts</h3>
+              <ul className="divide-y divide-line rounded-lg ring-1 ring-line">
+                {c.contacts.map((x, i) => (
+                  <li key={i} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-[15px]">
+                    <span className="min-w-0">
+                      <span className="font-semibold text-heading">{x.name}</span>
+                      {x.role ? <span className="text-subtle"> · {x.role}</span> : null}
+                    </span>
+                    <span className="flex gap-3 text-[14.5px]">
+                      {x.phone ? <a href={`tel:${x.phone.replace(/\s/g, "")}`} className="font-medium text-accent-fg">{x.phone}</a> : null}
+                      {x.email ? <a href={`mailto:${x.email}`} className="font-medium text-accent-fg">Email</a> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {tab === "projects" ? (
       <Section title={`Projects (${jobs.length})`}>
         {jobs.length ? (
           <ul className="divide-y divide-line">
@@ -140,6 +187,10 @@ function CustomerDetail({ id }: { id: string }) {
           <p className="text-[15px] text-muted-foreground">No projects yet.</p>
         )}
       </Section>
+      ) : null}
+
+      {tab === "details" ? (
+      <>
 
       <Section title={`Enquiries (${enquiries.length})`}>
         {enquiries.length ? (
@@ -188,6 +239,8 @@ function CustomerDetail({ id }: { id: string }) {
       <Section title="Notes">
         <NotesPanel notes={c.notes} onAdd={(t) => actions.addCustomerNote(c.id, t)} />
       </Section>
+      </>
+      ) : null}
 
       {can("data.delete") ? (
         <Section title="Privacy" className="pb-10">

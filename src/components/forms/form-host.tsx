@@ -22,6 +22,7 @@ import { W3W_HELP, normaliseW3w } from "@/lib/validation";
 import { MoneyRow } from "@/components/common/bits";
 import { toast } from "@/components/ui/toaster";
 import { BillForm, BookingForm, MaterialForm, MerchantForm, PersonForm } from "./team-forms";
+import { LocationForm, LocationPicker, type SiteChoice } from "@/components/locations/locations";
 
 const TITLES: Record<FormPrefill["form"], [string, string]> = {
   job: ["New project", "Add the basics now — you can fill in the rest later."],
@@ -33,6 +34,7 @@ const TITLES: Record<FormPrefill["form"], [string, string]> = {
   expense: ["Add a cost", "Record materials, labour or hire against a project."],
   quote: ["Record a quote", "Log a quote you've sent so Bob can chase it."],
   booking: ["Allocate resource", "Pick the project, the days and times, and who's on it."],
+  location: ["Location", "Where the work happens. A customer can have several."],
   entry: ["Diary entry", "Type what's happening. Link a project only if it's relevant."],
   person: ["Add person", "Add them now and book them straight away. Invite them to Bob whenever you're ready."],
   material: ["Add to order list", "What the project needs, and where it's coming from."],
@@ -56,6 +58,7 @@ export function FormHost() {
           {form.form === "expense" ? <ExpenseForm prefill={form} /> : null}
           {form.form === "quote" ? <QuoteForm prefill={form} /> : null}
           {form.form === "booking" ? <BookingForm prefill={form} /> : null}
+          {form.form === "location" ? <LocationForm customerId={form.customerId} locationId={form.locationId} /> : null}
           {form.form === "entry" ? <BookingForm prefill={{ ...form, form: "booking" }} entry startTime={form.startTime} /> : null}
           {form.form === "person" ? <PersonForm prefill={form} /> : null}
           {form.form === "material" ? <MaterialForm prefill={form} /> : null}
@@ -100,6 +103,13 @@ function useFormState<T extends Record<string, string>>(initial: T) {
 
 /* ---------------------------------- Job ---------------------------------- */
 
+/** The town from an address like "7 High Street, Lingfield, RH7 6AA" (the part before a postcode). */
+const townOf = (address: string) => {
+  const parts = address.split(",").map((x) => x.trim()).filter(Boolean);
+  const noPostcode = parts.filter((x) => !/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(x));
+  return noPostcode.length > 1 ? noPostcode[noPostcode.length - 1] : "";
+};
+
 function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }) {
   const { actions, data } = useStore();
   const ui = useUI();
@@ -124,6 +134,15 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
   });
   const { values, errors, set } = f;
   const quote = parseFloat(values.quotedValue || "0");
+  // A saved location of this customer's (or a new one) fills the site details; they stay editable as this project's own copy.
+  const [site, setSite] = React.useState<SiteChoice>(null);
+  const addingSite = !!site && "newLocation" in site;
+  const chooseSite = (c: SiteChoice) => {
+    setSite(c);
+    const l = c && "locationId" in c ? (data.locations ?? []).find((x) => x.id === c.locationId) : undefined;
+    if (l) f.setValues((s) => ({ ...s, siteAddress: l.address, what3words: l.what3words ?? "", accessNote: l.accessNotes ?? s.accessNote, location: s.location || townOf(l.address) }));
+  };
+  React.useEffect(() => setSite(null), [values.customerId]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,6 +152,8 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
       customerId: values.customerId || undefined,
       depositRequired: values.depositRequired || "0",
       enquiryId: prefill.enquiryId,
+      ...(site && "locationId" in site ? { locationId: site.locationId } : {}),
+      ...(site && "newLocation" in site ? { newLocation: site.newLocation, siteAddress: "", what3words: "" } : {}),
     });
     f.setBusy(false);
     if (!res.ok) return f.setErrors(res.errors);
@@ -175,9 +196,18 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
         <Field label="Town" htmlFor="jf-loc" error={errors.location}>
           <Input id="jf-loc" value={values.location} onChange={set("location")} placeholder="e.g. Crawley" aria-invalid={!!errors.location} />
         </Field>
-        <Field label="Site address (optional)" htmlFor="jf-site" error={errors.siteAddress} hint="Where the work is, if it's not the customer's home." className="sm:col-span-2">
+        {values.customerId ? (
+          <div className="sm:col-span-2">
+            <LocationPicker customerId={values.customerId} value={site} onChange={chooseSite} />
+            {errors.locationId ? <p className="mt-1 text-[14px] text-danger-fg">{errors.locationId}</p> : null}
+          </div>
+        ) : null}
+        {!addingSite ? (
+        <Field label="Site address (optional)" htmlFor="jf-site" error={errors.siteAddress} hint="Where the work is. A customer's contact address is never assumed to be the site." className="sm:col-span-2">
           <Input id="jf-site" value={values.siteAddress} onChange={set("siteAddress")} placeholder="e.g. 7 High Street, Lingfield, RH7 6AA" autoComplete="street-address" />
         </Field>
+        ) : null}
+        {!addingSite ? (
         <Field
           label="what3words (optional)"
           htmlFor="jf-w3w"
@@ -186,6 +216,7 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
         >
           <Input id="jf-w3w" value={values.what3words} onChange={set("what3words")} placeholder="///filled.count.soap" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={!!errors.what3words} />
         </Field>
+        ) : null}
         <Field label="Site access note (optional)" htmlFor="jf-access" error={errors.accessNote} hint="Side gate, where to park, which entrance.">
           <Input id="jf-access" value={values.accessNote} onChange={set("accessNote")} placeholder="e.g. Park on the road, use the side gate" />
         </Field>

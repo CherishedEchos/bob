@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   AlertTriangle, ClipboardList,
   AudioLines, BookOpen, Building2, CalendarDays, House, LayoutGrid, Check, CheckSquare, ChevronLeft, ChevronsUpDown, FlaskConical, Package, Store, UsersRound, HardHat, History, Inbox, LogOut,
-  Gauge, ChevronRight, Mic, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Users,
+  Gauge, ChevronRight, MapPin, Mic, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Users,
 } from "lucide-react";
 import { StoreProvider, api, useStore } from "@/lib/store/store";
 import { UIProvider, useUI } from "@/lib/store/ui";
@@ -192,6 +192,7 @@ const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
     label: "Database",
     items: [
       { href: "/customers", label: "Customers", icon: Users },
+      { href: "/locations", label: "Locations", icon: MapPin },
       { href: "/team", label: "Team", icon: UsersRound, perm: "schedule.read" },
       { href: "/merchants", label: "Merchants", icon: Store },
     ],
@@ -545,7 +546,7 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
     { label: "Live projects", items: [{ href: "/jobs", label: "Projects", icon: HardHat, count: 0 }, { href: "/tasks", label: "Tasks", icon: CheckSquare, count: 0 }, { href: "/materials", label: "Materials", icon: Package, count: 0 }] },
     {
       label: "Database",
-      items: [{ href: "/customers", label: "Customers", icon: Users, count: 0 }, ...(can("schedule.read") ? [{ href: "/team", label: "Team", icon: UsersRound, count: 0 }] : []), { href: "/merchants", label: "Merchants", icon: Store, count: 0 }],
+      items: [{ href: "/customers", label: "Customers", icon: Users, count: 0 }, { href: "/locations", label: "Locations", icon: MapPin, count: 0 }, ...(can("schedule.read") ? [{ href: "/team", label: "Team", icon: UsersRound, count: 0 }] : []), { href: "/merchants", label: "Merchants", icon: Store, count: 0 }],
     },
     {
       label: can("finance.read") ? "Finance & more" : "More",

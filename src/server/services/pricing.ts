@@ -23,7 +23,8 @@ import type { Enquiry, Job, Measurement, Quote } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { scoped, tx } from "@/server/db";
 import { denied, fail, ok, type Ctx, type Result } from "@/server/context";
-import { addJobNote, audit, convertToJob, createEnquiry, createQuote, ensureCustomerForEnquiry, getCustomer, getEnquiry, listQuotes, setQuoteStatus, updateCustomer } from "./records";
+import { resolveSite } from "./locations";
+import { addJobNote, audit, convertToJob, createEnquiry, createQuote, ensureCustomerForEnquiry, getCustomer, getEnquiry, listQuotes, setQuoteStatus } from "./records";
 
 export type PricingStage = "to_visit" | "to_price" | "quote_sent";
 export const PRICING_STAGE_LABEL: Record<PricingStage, string> = { to_visit: "Site visit", to_price: "To price", quote_sent: "Priced" };
@@ -97,8 +98,12 @@ export function createPricing(ctx: Ctx, raw: unknown): Result<Enquiry> {
   if (v.customerId && !customer) return fail("not_found", "Customer not found");
   const customerName = customer?.name ?? v.customerName ?? "";
   if (customerName.trim().length < 2) return fail("invalid", "Who's it for?", { customerName: "Enter the customer's name" });
+  // A saved location of this customer's (or a new one) fills the site. The customer's contact address is never assumed to be the site.
+  const site = customer ? resolveSite(ctx, customer.id, { ...((raw ?? {}) as { locationId?: unknown; newLocation?: unknown }), siteAddress: v.siteAddress }) : ok(null);
+  if (!site.ok) return site;
+  const siteAddress = v.siteAddress || site.value?.siteAddress || undefined;
   // The town for lists: the part of the address before the postcode, else the customer's town.
-  const parts = (v.siteAddress ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const parts = (siteAddress ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const town = (parts.length > 1 ? parts.filter((x) => !/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(x)).at(-1) : parts[0]) ?? customer?.town ?? "Not set";
   const how = { phone: "Phone call", referral: "Referral", site: "Seen on site", other: "Other" }[v.how];
   const r = createEnquiry(
@@ -114,7 +119,7 @@ export function createPricing(ctx: Ctx, raw: unknown): Result<Enquiry> {
       location: town.length >= 2 ? town : "Not set",
       priority: "medium",
     },
-    { pricingAt: now(), status: "site_visit", siteAddress: v.siteAddress || customer?.address || undefined },
+    { pricingAt: now(), status: "site_visit", siteAddress, locationId: site.value?.locationId },
   );
   if (!r.ok) {
     // No contact details: the same message the enquiry form uses, on the phone field.
@@ -212,9 +217,7 @@ export function acceptPricing(ctx: Ctx, id: string, args: { quoteId?: string; st
     const job = r.value;
     const en = e!;
     scoped(ctx).update<Enquiry>("enquiries", en.id, { jobId: job.id, status: "won" });
-    // The address typed at the visit becomes the customer's address if they didn't have one.
-    const c = job.customerId ? getCustomer(ctx, job.customerId) : undefined;
-    if (c && !c.address && en.siteAddress) updateCustomer(ctx, c.id, { ...c, address: en.siteAddress });
+    // The site address stays with the tender, the project and its saved location — never copied onto the customer's contact address.
     if (en.measurements?.length) addJobNote(ctx, job.id, `Measurements from the site visit:\n${en.measurements.map((m) => `• ${m.label}: ${m.value}`).join("\n")}`);
     for (const n of en.notes ?? []) addJobNote(ctx, job.id, `From pricing (${n.author}): ${n.text}`);
     audit(ctx, "pricing.accepted", `Tender won: ${e!.customerName} — ${e!.title} is now a live project`, "job", job.id);
