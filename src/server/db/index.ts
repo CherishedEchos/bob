@@ -33,6 +33,8 @@ export const TABLES = {
     draftReply: "text", suggestedReply: "text", siteAddress: "text", measurements: "json", estimate: "json", pricingAt: "text",
     // Soft delete (added Dec 2026, additive): hidden everywhere, restorable from Settings → Recently deleted.
     deletedAt: "text", deletedBy: "text",
+    // Saved site location (added Dec 2026, additive). The site address stays on the record as its own copy.
+    locationId: "text",
   },
   jobs: {
     customerId: "text", title: "text", description: "text", location: "text", kind: "text",
@@ -45,6 +47,9 @@ export const TABLES = {
     // Soft delete / archive (added Dec 2026, additive). releasedBookings keeps the future allocations taken off the
     // diary when a project is deleted, so a restore can put them back (after a clash check).
     deletedAt: "text", deletedBy: "text", archivedAt: "text", archivedBy: "text", releasedBookings: "json",
+    // Saved site location (added Dec 2026, additive). siteAddress/what3words/accessNote stay as this project's own
+    // copy, so editing a saved location never silently rewrites a project's history.
+    locationId: "text",
   },
   quotes: {
     customerId: "text", jobId: "text", enquiryId: "text", description: "text", amount: "real", status: "text",
@@ -130,6 +135,11 @@ export const TABLES = {
   absences: {
     personId: "text", kind: "text", startDate: "text", endDate: "text", part: "text", status: "text", reason: "text",
     requestedBy: "text", requestedByUserId: "text", decidedBy: "text", decidedAt: "text", createdAt: "text", updatedAt: "text",
+  },
+  // Where work happens, for a customer (added Dec 2026, additive). A customer can have many; each can have many projects.
+  locations: {
+    customerId: "text", name: "text", address: "text", what3words: "text", contactName: "text", contactPhone: "text",
+    accessNotes: "text", createdAt: "text", createdBy: "text", archivedAt: "text",
   },
   activity: {
     at: "text", actor: "text", via: "text", action: "text", summary: "text", entityType: "text", entityId: "text",
@@ -418,6 +428,7 @@ export function initDb(db: DatabaseSync) {
   addNinety3Wordmark(db);
   applyDemoAccounts(db);
   normaliseRoles(db);
+  backfillLocations(db);
   // First-login welcome (additive, last so it covers every login that exists now):
   // people who already use Bob count as welcomed, so only new logins see it.
   if (!(db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "welcomed_at")) {
@@ -664,4 +675,54 @@ export function insertRaw(db: DatabaseSync, table: TableName, orgId: string, obj
     orgId,
     ...(Object.values(row) as SqlParam[]),
   );
+}
+
+/**
+ * One-off, per business (option A, approved Dec 2026): turn the site addresses
+ * already used on each customer's projects and tenders into saved locations —
+ * one per distinct address (case/spacing/punctuation ignored) — and link those
+ * records to them. Customer contact addresses are never used, no address on a
+ * project or tender is changed, and it never runs twice for a business.
+ */
+export function backfillLocations(db: DatabaseSync) {
+  const norm = (a: string) => a.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const orgs = db.prepare("SELECT id FROM orgs").all() as { id: string }[];
+  for (const { id: orgId } of orgs) {
+    const done = db.prepare("SELECT 1 FROM counters WHERE org_id = ? AND name = 'locations_backfilled'").get(orgId);
+    if (done) continue;
+    const rows = [
+      ...(db.prepare("SELECT 'jobs' AS t, id, customer_id AS customerId, site_address AS address, what3words AS w3w FROM jobs WHERE org_id = ? AND site_address IS NOT NULL AND TRIM(site_address) <> '' AND location_id IS NULL").all(orgId) as Row[]),
+      ...(db.prepare("SELECT 'enquiries' AS t, id, customer_id AS customerId, site_address AS address, NULL AS w3w FROM enquiries WHERE org_id = ? AND customer_id IS NOT NULL AND site_address IS NOT NULL AND TRIM(site_address) <> '' AND location_id IS NULL").all(orgId) as Row[]),
+    ] as { t: "jobs" | "enquiries"; id: string; customerId: string | null; address: string; w3w: string | null }[];
+    const made = new Map<string, string>();
+    const w3wFor = new Map<string, Set<string>>();
+    for (const r of rows) if (r.customerId && r.w3w) {
+      const k = `${r.customerId}|${norm(r.address)}`;
+      if (!w3wFor.has(k)) w3wFor.set(k, new Set());
+      w3wFor.get(k)!.add(r.w3w);
+    }
+    const now = new Date().toISOString();
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const r of rows) {
+        if (!r.customerId) continue;
+        const k = `${r.customerId}|${norm(r.address)}`;
+        let locId = made.get(k);
+        if (!locId) {
+          locId = `loc_${Math.random().toString(36).slice(2, 10)}`;
+          const w3ws = w3wFor.get(k);
+          const name = r.address.split(",")[0].trim();
+          insertRaw(db, "locations", orgId, { id: locId, customerId: r.customerId, name, address: r.address.trim(), what3words: w3ws && w3ws.size === 1 ? [...w3ws][0] : undefined, createdAt: now, createdBy: "Bob (from existing projects)" } as { id: string });
+          made.set(k, locId);
+        }
+        db.prepare(`UPDATE ${r.t} SET location_id = ? WHERE org_id = ? AND id = ?`).run(locId, orgId, r.id);
+      }
+      db.prepare("INSERT INTO counters (org_id, name, value) VALUES (?, 'locations_backfilled', 1) ON CONFLICT(org_id, name) DO NOTHING").run(orgId);
+      db.exec("COMMIT");
+      if (made.size) console.log(`[bob] Locations: grouped existing site addresses into ${made.size} saved location${made.size === 1 ? "" : "s"} for ${orgId}.`);
+    } catch (e) {
+      db.exec("ROLLBACK");
+      console.error("[bob] Locations backfill skipped:", e);
+    }
+  }
 }

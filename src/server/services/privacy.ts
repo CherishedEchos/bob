@@ -8,7 +8,7 @@ import { eraseFilesFor } from "@/server/services/files";
  */
 import type { Customer, Enquiry, Task } from "@/lib/types";
 import { can } from "@/lib/auth/permissions";
-import { getDb, insertRaw, scoped, tx, TABLES, type TableName } from "@/server/db";
+import { getDb, insertRaw, scoped, tx, TABLES, type TableName, backfillLocations } from "@/server/db";
 import { seedOrgData } from "@/server/db/seed";
 import { denied, fail, ok, type Ctx, type Result } from "@/server/context";
 import { audit } from "./records";
@@ -71,7 +71,10 @@ export function resetSampleData(ctx: Ctx): Result<true> {
     raw.prepare("DELETE FROM sessions WHERE org_id = ? AND user_id IN (SELECT user_id FROM memberships WHERE org_id = ? AND role = 'worker')").run(ctx.orgId, ctx.orgId);
     raw.prepare("DELETE FROM memberships WHERE org_id = ? AND role = 'worker'").run(ctx.orgId);
     seedOrgData(raw, insertRaw, ctx.orgId);
+    raw.prepare("DELETE FROM counters WHERE org_id = ? AND name = 'locations_backfilled'").run(ctx.orgId);
   });
+  // The fresh sample's site addresses become saved locations again, exactly as on first start.
+  backfillLocations(raw);
   audit(ctx, "demo.reset", "Sample data reset");
   if (!process.env.VITEST) void import("@/server/db/demo-report").then((m) => m.ensureDemoHandoverReport(raw)).catch(() => {});
   return ok(true);

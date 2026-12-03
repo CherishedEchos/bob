@@ -179,6 +179,8 @@ export interface Enquiry {
   /** Soft-deleted tender/enquiry (restorable by an Admin). */
   deletedAt?: string;
   deletedBy?: string;
+  /** Saved site location (its address is also copied onto siteAddress). */
+  locationId?: string;
 }
 
 export interface Measurement {
@@ -256,6 +258,8 @@ export interface Job {
   plannedEndDate?: string;
   /** Actual completion date (YYYY-MM-DD), kept separate from the planned finish so overruns can be measured. */
   completedOn?: string;
+  /** Saved site location; siteAddress / what3words / accessNote are this project's own copy of it. */
+  locationId?: string;
   /** Soft-deleted (hidden everywhere; restorable by an Admin) or archived (kept for its money records, off live lists). */
   deletedAt?: string;
   deletedBy?: string;
@@ -823,6 +827,7 @@ export interface Snapshot {
   absences: Absence[];
   updates: JobUpdate[];
   variations: Variation[];
+  locations: Location[];
   projectExtensions: ProjectExtension[];
   /** Admins only (empty otherwise): deleted projects/tenders and archived projects, for Settings → Recently deleted. */
   recentlyDeleted?: {
@@ -901,4 +906,20 @@ export interface ProjectExtension {
   createdBy: string;
   createdByUserId?: string;
   createdAt: string;
+}
+
+/** Where work happens, for a customer. A customer can have many; each can have many projects. */
+export interface Location {
+  id: ID;
+  customerId: ID;
+  /** e.g. "Oak Road" or "Head office" (defaults to the first line of the address). */
+  name: string;
+  address: string;
+  what3words?: string;
+  contactName?: string;
+  contactPhone?: string;
+  accessNotes?: string;
+  createdAt: string;
+  createdBy: string;
+  archivedAt?: string;
 }

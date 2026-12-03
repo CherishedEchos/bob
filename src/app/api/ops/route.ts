@@ -17,6 +17,7 @@ import * as Inv from "@/server/services/invites";
 import * as Pr from "@/server/services/pricing";
 import * as Est from "@/server/services/estimates";
 import * as W from "@/server/services/welcome";
+import * as Loc from "@/server/services/locations";
 import * as Ext from "@/server/services/extensions";
 import * as Del from "@/server/services/deletion";
 
@@ -32,6 +33,8 @@ const s = (v: unknown) => (typeof v === "string" ? v : "");
 const OPS: Record<string, (ctx: Ctx, a: Record<string, any>) => Result<unknown> | Promise<Result<unknown>>> = {
   completeWelcome: (c) => W.completeWelcome(c),
   createEnquiry: (c, a) => R.createEnquiry(c, a.input),
+  saveLocation: (c, a) => Loc.saveLocation(c, a.input),
+  archiveLocation: (c, a) => Loc.archiveLocation(c, s(a.id)),
   extendProject: (c, a) => Ext.extendProject(c, s(a.jobId), a.input),
   projectDeletionImpact: (c, a) => Del.projectDeletionImpact(c, s(a.id)),
   deleteProject: (c, a) => Del.deleteProject(c, s(a.id)),

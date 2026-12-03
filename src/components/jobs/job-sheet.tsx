@@ -198,6 +198,11 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
                 <span className="flex min-w-0 items-start gap-1.5">
                   <MapPin className="mt-1 size-4 shrink-0 text-subtle" aria-hidden /> <span>{j.siteAddress || j.location}</span>
                 </span>
+                {j.locationId && (data.locations ?? []).some((l) => l.id === j.locationId) ? (
+                  <a href="/locations" className="self-start text-[14.5px] font-medium text-accent-fg hover:underline">
+                    Saved location: {(data.locations ?? []).find((l) => l.id === j.locationId)!.name}
+                  </a>
+                ) : null}
                 {j.what3words ? (
                   <a href={`https://what3words.com/${encodeURIComponent(j.what3words)}`} target="_blank" rel="noopener noreferrer" className="self-start font-semibold text-[#c8161d] hover:underline">
                     {"///"}
