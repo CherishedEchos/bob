@@ -34,7 +34,7 @@ async function drag(p, from, to) {
   await p.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 10 });
   await p.mouse.up();
 }
-const dayCols = (p) => p.getByRole('region', { name: 'Diary', exact: true }).locator('div.sticky.top-0 > :not(:first-child)').count();
+const dayCols = (p) => p.getByRole('region', { name: 'Calendar', exact: true }).locator('div.sticky.top-0 > :not(:first-child)').count();
 
 (async () => {
   const b = await chromium.launch();
@@ -49,7 +49,7 @@ const dayCols = (p) => p.getByRole('region', { name: 'Diary', exact: true }).loc
 
   // 1. Opens on Team · Week, current week, Everyone for an Admin.
   await luke.goto(BASE + '/week');
-  const diary = luke.getByRole('region', { name: 'Diary', exact: true });
+  const diary = luke.getByRole('region', { name: 'Calendar', exact: true });
   await diary.waitFor({ timeout: 60000 });
   await diary.locator('button[draggable]').first().waitFor({ timeout: 30000 });
   check('Opens on Week', (await luke.getByRole('radio', { name: 'Week' }).getAttribute('aria-checked')) === 'true');
@@ -57,18 +57,21 @@ const dayCols = (p) => p.getByRole('region', { name: 'Diary', exact: true }).loc
   check('Display order is Team, Projects, Combined', (await luke.getByRole('radiogroup', { name: 'Calendar display' }).getByRole('radio').allInnerTexts()).join() === 'Team,Projects,Combined');
   check('Admin sees Everyone', (await luke.getByRole('combobox').first().inputValue()) === '');
   check('Today is highlighted', (await diary.getByText('(today)').count()) === 1);
+  check('One scroll area: the page itself does not scroll as well', await luke.evaluate(() => { const m = document.querySelector('main'); return m.scrollHeight - m.clientHeight <= 1; }));
+  const vs = await diary.evaluate((sec) => { const el = sec.querySelector(':scope > div'); const head = el.querySelector('div.sticky.top-0'); const y0 = head.getBoundingClientRect().top; el.scrollTop = 200; const y1 = head.getBoundingClientRect().top; el.scrollTop = 0; return { y0, y1, scrolled: el.scrollHeight > el.clientHeight }; });
+  check('Dates stay pinned when scrolling down', !vs.scrolled || Math.abs(vs.y0 - vs.y1) < 2, JSON.stringify(vs));
   const sub = await luke.locator('header p').first().innerText();
   check('Summary: sites · people scheduled · clash', /\d+ active sites? · \d+ (people|person) scheduled/.test(sub) && /1 clash/.test(sub), sub);
 
-  // 2. One "Add to diary" button with three choices; weekends live in view settings.
-  check('No separate add buttons in the header', (await luke.locator('header').getByRole('button').count()) === 1);
-  await luke.getByRole('button', { name: 'Add to diary' }).click();
+  // 2. One "Add to calendar" button with three choices; weekends live in view settings.
+  check('No separate add buttons in the header (besides Ask Bob)', (await luke.locator('header').getByRole('button').evaluateAll((els) => els.filter((e) => !e.closest('[aria-label="Ask Bob about the calendar"]')).length)) === 1);
+  await luke.getByRole('button', { name: 'Add to calendar' }).click();
   const items = await luke.getByRole('menuitem').allInnerTexts();
-  check('Add to diary: Add entry, Allocate resource, Time off', /Add entry/.test(items.join()) && /Allocate resource/.test(items.join()) && /Time off/.test(items.join()), items.join(' | ').replace(/\n/g, ' '));
+  check('Add to calendar: Add entry, Allocate resource, Time off', /Add entry/.test(items.join()) && /Allocate resource/.test(items.join()) && /Time off/.test(items.join()), items.join(' | ').replace(/\n/g, ' '));
   await luke.getByRole('menuitem', { name: /Add entry/ }).click();
   check('Add entry opens the entry form', await luke.getByRole('dialog').waitFor({ timeout: 10000 }).then(() => true, () => false));
   await luke.keyboard.press('Escape');
-  await luke.getByRole('button', { name: 'Add to diary' }).click();
+  await luke.getByRole('button', { name: 'Add to calendar' }).click();
   await luke.getByRole('menuitem', { name: /Allocate resource/ }).click();
   check('Allocate resource opens the allocation form', await luke.getByRole('dialog').waitFor({ timeout: 10000 }).then(() => true, () => false));
   await luke.keyboard.press('Escape');
@@ -90,7 +93,7 @@ const dayCols = (p) => p.getByRole('region', { name: 'Diary', exact: true }).loc
   check('No "Free" availability indicator', !/\bFree\b/.test(teamText));
   check('Time off still shown', /Holiday|Unavailable|Sick|Away/.test(teamText));
   check('Clash shown on the block', (await diary.getByRole('button', { name: /Clash: / }).count()) > 0);
-  check('Unassigned work has its own row', /Needs someone/.test(teamText));
+  check('Unassigned work has its own row', /Unassigned/.test(teamText));
   check('People as rows, Luke and Ryan included', /Liam Carter/.test(teamText) && /Ryan/.test(teamText));
 
   // 4. Location first, project underneath.
@@ -106,16 +109,33 @@ const dayCols = (p) => p.getByRole('region', { name: 'Diary', exact: true }).loc
   const tip = luke.getByRole('tooltip');
   check('Hover shows booking details', await tip.waitFor({ timeout: 5000 }).then(async () => /Kitchen refit/.test(await tip.innerText()), () => false));
   await luke.mouse.move(5, 5);
+
+  // 5b. Week: weekends a little narrower; every row lines up with the dates.
+  const wk = await diary.evaluate((sec) => {
+    const heads = [...sec.querySelectorAll('div.sticky.top-0 > h2')].map((h) => { const r = h.getBoundingClientRect(); return { l: Math.round(r.left), w: r.width, label: h.title }; });
+    const cells = [...sec.querySelectorAll('button[aria-label^="Book "]')].map((btn) => { const r = btn.parentElement.getBoundingClientRect(); return Math.round(r.left); });
+    const lefts = new Set(heads.map((h) => h.l));
+    return { heads, aligned: cells.length > 0 && cells.every((x) => [...lefts].some((l) => Math.abs(l - x) <= 1)), cells: cells.length };
+  });
+  const wkd = wk.heads.filter((h) => !/^(Saturday|Sunday)/.test(h.label)), wke = wk.heads.filter((h) => /^(Saturday|Sunday)/.test(h.label));
+  check('Week: weekend columns narrower than weekdays', wke.length === 0 || Math.max(...wke.map((h) => h.w)) < Math.min(...wkd.map((h) => h.w)), wk.heads.map((h) => Math.round(h.w)).join('/'));
+  check('Week: people rows line up with the date columns', wk.aligned, `${wk.cells} cells`);
+
+  // 5c. Unassigned row: full details on hover; tap opens the booking.
+  const ua = diary.getByRole('button', { name: /nobody assigned/ }).first();
+  await ua.hover();
+  check('Unassigned booking: hover shows full details', await tip.waitFor({ timeout: 5000 }).then(async () => { const t = await tip.innerText(); return /Unassigned/.test(t) && t.split('\n').length >= 3; }, () => false));
+  await luke.mouse.move(5, 5);
   await luke.screenshot({ path: path.join(OUT, 'diary-team-week.png') });
 
   // 6. Date navigation.
-  const label = () => luke.getByRole('toolbar', { name: 'Diary controls' }).locator('[aria-haspopup="dialog"]').innerText();
+  const label = () => luke.getByRole('toolbar', { name: 'Calendar controls' }).locator('[aria-haspopup="dialog"]').innerText();
   const before = await label();
   await luke.getByRole('button', { name: 'Next week' }).click();
   await luke.waitForTimeout(400);
   const after = await label();
   check('Next week moves the diary', before !== after, `${before} → ${after}`);
-  await luke.getByRole('toolbar', { name: 'Diary controls' }).getByRole('button', { name: 'Today', exact: true }).click();
+  await luke.getByRole('toolbar', { name: 'Calendar controls' }).getByRole('button', { name: 'Today', exact: true }).click();
   await luke.waitForTimeout(400);
   check('Today returns to this week', (await label()) === before);
 
@@ -130,7 +150,8 @@ const dayCols = (p) => p.getByRole('region', { name: 'Diary', exact: true }).loc
   // 8. Month: no squeezing — fixed widths, sideways scroll, sticky dates and names.
   await luke.getByRole('radio', { name: 'Month' }).click();
   await luke.waitForTimeout(600);
-  const m = await diary.evaluate((el) => {
+  const m = await diary.evaluate((sec) => {
+    const el = sec.querySelector('[data-calendar-scroll] > div') || sec;
     const head = el.querySelector('div.sticky.top-0');
     const cell = head?.children[1];
     const name = el.querySelector('.sticky.left-0');
@@ -139,13 +160,34 @@ const dayCols = (p) => p.getByRole('region', { name: 'Diary', exact: true }).loc
   check('Month scrolls sideways instead of squeezing', m.scroll, JSON.stringify(m));
   check('Month day columns keep a readable width', m.cellW >= 50, String(Math.round(m.cellW)));
   check('Month date header and name column stay fixed', m.headSticky && m.nameSticky);
-  await diary.evaluate((el) => { el.scrollLeft = 600; });
+  await diary.evaluate((sec) => { (sec.querySelector(':scope > div') || sec).scrollLeft = 600; });
   await luke.waitForTimeout(200);
   const nameX = await diary.locator('.sticky.left-0').first().evaluate((el) => el.getBoundingClientRect().left);
   const panelX = await diary.evaluate((el) => el.getBoundingClientRect().left);
   check('Names stay in view while scrolling sideways', Math.abs(nameX - panelX) < 4, `${nameX} vs ${panelX}`);
   await luke.screenshot({ path: path.join(OUT, 'diary-team-month.png') });
+
+  // 8b. Optional "Fit month": the whole month on screen, no sideways scroll; scrolling stays the default.
+  await luke.getByRole('button', { name: 'View settings' }).click();
+  await luke.getByRole('menuitem', { name: /Fit month/ }).click();
+  await luke.waitForTimeout(500);
+  const fit = await diary.evaluate((sec) => {
+    const el = sec.querySelector(':scope > div');
+    const heads = [...el.querySelectorAll('div.sticky.top-0 > h2')];
+    const last = heads.at(-1).getBoundingClientRect(), box = el.getBoundingClientRect();
+    return { noScroll: el.scrollWidth <= el.clientWidth + 1, lastVisible: last.right <= box.right + 1, days: heads.length };
+  });
+  check('Fit month: every day visible with no sideways scroll', fit.noScroll && fit.lastVisible && fit.days >= 28, JSON.stringify(fit));
+  await luke.screenshot({ path: path.join(OUT, 'diary-team-month-fit.png') });
+  await luke.getByRole('button', { name: 'View settings' }).click();
+  await luke.getByRole('menuitem', { name: /Scroll month/ }).click();
+  await luke.waitForTimeout(400);
+  check('…and back to the scrollable month', await diary.evaluate((sec) => { const el = sec.querySelector(':scope > div'); return el.scrollWidth > el.clientWidth + 10; }));
   await luke.getByRole('radio', { name: 'Week' }).click();
+  await luke.waitForTimeout(300);
+  await luke.getByRole('button', { name: 'View settings' }).click();
+  check('Fit month is offered in Month view only', (await luke.getByRole('menuitem', { name: /Fit month|Scroll month/ }).count()) === 0);
+  await luke.keyboard.press('Escape');
 
   // 9. Projects and Combined.
   await luke.getByRole('radio', { name: 'Projects' }).click();
@@ -169,12 +211,12 @@ const dayCols = (p) => p.getByRole('region', { name: 'Diary', exact: true }).loc
   check('Chosen display is kept in the address while you work', (await luke.getByRole('radio', { name: 'Combined' }).getAttribute('aria-checked')) === 'true');
   await luke.goto(BASE + '/week');
   await diary.waitFor();
-  check('Opening the Diary again starts on Team · Week', (await luke.getByRole('radio', { name: 'Team' }).getAttribute('aria-checked')) === 'true' && (await luke.getByRole('radio', { name: 'Week' }).getAttribute('aria-checked')) === 'true');
+  check('Opening the Calendar again starts on Team · Week', (await luke.getByRole('radio', { name: 'Team' }).getAttribute('aria-checked')) === 'true' && (await luke.getByRole('radio', { name: 'Week' }).getAttribute('aria-checked')) === 'true');
 
   // 10. Ask Bob bar: quiet until used.
-  const ask = luke.getByRole('textbox', { name: 'Ask Bob about your diary' }).first();
+  const ask = luke.getByRole('textbox', { name: 'Ask Bob about your calendar' }).first();
   check('Ask Bob bar with mic', await ask.isVisible() && await luke.getByRole('button', { name: 'Talk to Bob' }).first().isVisible());
-  const askBox = luke.getByRole('region', { name: 'Ask Bob about the diary' }).first();
+  const askBox = luke.getByRole('region', { name: 'Ask Bob about the calendar' }).first();
   const quiet = (await askBox.getByRole('button').count());
   await ask.focus();
   await luke.waitForTimeout(300);
@@ -214,13 +256,13 @@ const dayCols = (p) => p.getByRole('region', { name: 'Diary', exact: true }).loc
   const site = await signIn(b, process.env.SITE_EMAIL || 'site@ninety3.example', DESK);
   site.on('pageerror', (e) => errors.push('staff: ' + e.message));
   await site.goto(BASE + '/week');
-  await site.getByRole('region', { name: 'Diary', exact: true }).waitFor({ timeout: 60000 });
-  const addBtn = site.getByRole('button', { name: 'Add to diary' });
+  await site.getByRole('region', { name: 'Calendar', exact: true }).waitFor({ timeout: 60000 });
+  const addBtn = site.getByRole('button', { name: 'Add to calendar' });
   let staffItems = [];
   if (await addBtn.count()) { await addBtn.click(); staffItems = await site.getByRole('menuitem').allInnerTexts(); await site.keyboard.press('Escape'); }
   // Staff keep the diary permissions they had before (schedule.manage): the menu changes shape, not who can do what.
   check('Staff keep their diary permissions (add entry, allocate, time off)', /Add entry/.test(staffItems.join()) && /Allocate resource/.test(staffItems.join()) && /Time off/.test(staffItems.join()), staffItems.join(' | ').replace(/\n/g, ' '));
-  check('Staff see no money in the Diary', !/£/.test(await site.getByRole('region', { name: 'Diary', exact: true }).innerText()));
+  check('Staff see no money in the Calendar', !/£/.test(await site.getByRole('region', { name: 'Calendar', exact: true }).innerText()));
   if (process.env.E2E_DB) {
     check('Staff open on their own diary', (await site.getByRole('combobox').first().inputValue()) === 'n93_per_callum');
     await site.getByRole('combobox').first().selectOption({ label: 'Everyone' });
@@ -234,8 +276,8 @@ const dayCols = (p) => p.getByRole('region', { name: 'Diary', exact: true }).loc
   await phone.goto(BASE + '/week');
   const ww = phone.getByRole('region', { name: "Who's where" });
   check("Phone: opens on Who's where (Team · Week)", await ww.waitFor({ timeout: 60000 }).then(() => true, () => false));
-  check('Phone: not a squeezed desktop grid', (await phone.getByRole('region', { name: 'Diary', exact: true }).isVisible().catch(() => false)) === false);
-  check('Phone: Add to diary is available', await phone.getByRole('button', { name: 'Add to diary' }).isVisible());
+  check('Phone: not a squeezed desktop grid', (await phone.getByRole('region', { name: 'Calendar', exact: true }).isVisible().catch(() => false)) === false);
+  check('Phone: Add to calendar is available', await phone.getByRole('button', { name: 'Add to calendar' }).isVisible());
   const wwText = await ww.innerText();
   check('Phone: no "Free" availability indicator', !/\bFree\b/.test(wwText));
   await phone.getByRole('combobox').last().selectOption({ label: 'Callum Price' });

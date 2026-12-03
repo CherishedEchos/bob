@@ -82,7 +82,7 @@ export default function HomePage() {
   };
   const itemLabel = (b: Booking) => {
     const job = b.jobId ? jobs.get(b.jobId) : undefined;
-    return `${job ? "Open project" : "Open diary entry"}: ${bookingLabel(b, job)}`;
+    return `${job ? "Open project" : "Open calendar entry"}: ${bookingLabel(b, job)}`;
   };
   const hearBriefing = () => {
     prime();
@@ -144,7 +144,7 @@ export default function HomePage() {
                 {shownDay === today ? "Today's work" : shownDay ? `Next up: ${dayName(shownDay, today)}` : "Today's work"}
               </h2>
               <Link href="/week" className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
-                View diary <ArrowRight className="size-4" aria-hidden />
+                View calendar <ArrowRight className="size-4" aria-hidden />
               </Link>
             </div>
             {shown.length ? (
@@ -165,7 +165,7 @@ export default function HomePage() {
                             {job?.customerName}
                             {jobTown(job) ? ` · ${jobTown(job)}` : ""}
                           </span>
-                          <span className="mt-0.5 block truncate text-[14px] font-medium text-foreground/80 sm:hidden">{who.length ? who.map((p) => firstName(p.name)).join(", ") : <span className="text-warn-fg">Needs someone</span>}</span>
+                          <span className="mt-0.5 block truncate text-[14px] font-medium text-foreground/80 sm:hidden">{who.length ? who.map((p) => firstName(p.name)).join(", ") : <span className="text-warn-fg">Unassigned</span>}</span>
                         </span>
                         <span className="hidden min-w-0 items-center gap-2 sm:flex">
                           {who.length ? (
@@ -174,7 +174,7 @@ export default function HomePage() {
                               <span className="max-w-[150px] truncate text-[14.5px] text-foreground/80">{who.map((p) => firstName(p.name)).join(", ")}</span>
                             </>
                           ) : (
-                            <span className="rounded-md bg-warning/15 px-2 py-1 text-[13.5px] font-semibold text-warn-fg">Needs someone</span>
+                            <span className="rounded-md bg-warning/15 px-2 py-1 text-[13.5px] font-semibold text-warn-fg">Unassigned</span>
                           )}
                         </span>
                         <ChevronRight className="size-5 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5" aria-hidden />
@@ -188,7 +188,7 @@ export default function HomePage() {
                 <CalendarDays className="size-7 text-subtle" aria-hidden />
                 <p className="text-[16px] font-semibold text-heading">Nothing booked this week</p>
                 <Link href="/week" className="inline-flex h-10 items-center gap-1 rounded-lg px-3 text-[15px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
-                  Open the diary <ArrowRight className="size-4" aria-hidden />
+                  Open the calendar <ArrowRight className="size-4" aria-hidden />
                 </Link>
               </div>
             )}
@@ -226,7 +226,7 @@ export default function HomePage() {
             Coming up
           </h2>
           <Link href="/week" className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
-            Open diary <ArrowRight className="size-4" aria-hidden />
+            Open calendar <ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
         <div className="grid gap-px bg-line md:grid-cols-4 [&>div]:bg-card">

@@ -149,7 +149,7 @@ function AgendaCard({ booking: b, day, job, people, clash, onOpen, onJob }: { bo
         <span className="mt-1 block text-[18px] font-bold leading-snug text-heading">{bookingLabel(b, job)}</span>
         {jobTown(job) ? <span className="mt-0.5 block text-[15.5px] text-muted-foreground">{jobTown(job)}</span> : null}
         <span className="mt-2 block text-[15.5px] font-medium text-foreground">
-          {who.length ? who.map((p) => firstName(p.name)).join(", ") : <span className="font-semibold text-warn-fg">Needs someone</span>}
+          {who.length ? who.map((p) => firstName(p.name)).join(", ") : <span className="font-semibold text-warn-fg">Unassigned</span>}
         </span>
         {clash ? <span className="mt-2 block text-[14.5px] font-medium text-danger-fg">{clash} — tap to sort it</span> : null}
       </button>

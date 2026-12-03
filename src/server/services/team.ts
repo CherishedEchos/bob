@@ -545,7 +545,7 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
     audit(
       ctx,
       task ? (existing ? "schedule.task_moved" : "schedule.task_scheduled") : entry ? (existing ? "schedule.entry_updated" : "schedule.entry_created") : existing ? "schedule.booking_updated" : "schedule.booking_created",
-      task ? `${existing ? "Task rescheduled" : "Task scheduled in the diary"}: ${task.title}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${draft.startTime ? formatTimeRange(draft.startTime, draft.endTime) : "(no set time)"}` : `${entry ? `${existing ? "Diary entry changed" : "Diary entry added"}: ${draft.title}${job ? ` (${job.title})` : ""}` : `${existing ? "Booking changed" : "Work scheduled"}: ${job!.title} for ${job!.customerName}`}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${formatTimeRange(draft.startTime, draft.endTime)} — ${names.length ? names.join(", ") : "nobody assigned yet"}${clashes.length ? " (overlap confirmed)" : ""}`,
+      task ? `${existing ? "Task rescheduled" : "Task scheduled in the calendar"}: ${task.title}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${draft.startTime ? formatTimeRange(draft.startTime, draft.endTime) : "(no set time)"}` : `${entry ? `${existing ? "Diary entry changed" : "Diary entry added"}: ${draft.title}${job ? ` (${job.title})` : ""}` : `${existing ? "Booking changed" : "Work scheduled"}: ${job!.title} for ${job!.customerName}`}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${formatTimeRange(draft.startTime, draft.endTime)} — ${names.length ? names.join(", ") : "nobody assigned yet"}${clashes.length ? " (overlap confirmed)" : ""}`,
       job ? "job" : undefined,
       job?.id,
     );
@@ -561,8 +561,8 @@ export function deleteBooking(ctx: Ctx, id: string): Result<true> {
   const job = getJob(ctx, b.jobId);
   tx(() => {
     scoped(ctx).remove("bookings", id);
-    if (b.taskId) audit(ctx, "schedule.task_unscheduled", `Task taken out of the diary (the task itself is kept): ${b.title ?? "task"} on ${formatDayShort(b.date)}`, job ? "job" : undefined, job?.id);
-    else if (b.title) audit(ctx, "schedule.entry_deleted", `Diary entry removed: ${b.title} on ${formatDayShort(b.date)}`, job ? "job" : undefined, job?.id);
+    if (b.taskId) audit(ctx, "schedule.task_unscheduled", `Task taken out of the calendar (the task itself is kept): ${b.title ?? "task"} on ${formatDayShort(b.date)}`, job ? "job" : undefined, job?.id);
+    else if (b.title) audit(ctx, "schedule.entry_deleted", `Calendar entry removed: ${b.title} on ${formatDayShort(b.date)}`, job ? "job" : undefined, job?.id);
     else audit(ctx, "schedule.booking_deleted", `Booking removed: ${job?.title ?? "job"} on ${formatDayShort(b.date)}`, "job", b.jobId);
   });
   return ok(true);

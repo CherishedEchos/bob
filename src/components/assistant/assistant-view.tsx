@@ -147,7 +147,7 @@ export function AssistantView({ variant = "page", onClose }: { variant?: "page" 
           {atRoot ? (
             <span aria-hidden />
           ) : (
-            <Link href="/week" aria-label="Back to Diary" className="grid size-11 place-items-center rounded-full text-foreground/90 hover:bg-surface-3">
+            <Link href="/week" aria-label="Back to Calendar" className="grid size-11 place-items-center rounded-full text-foreground/90 hover:bg-surface-3">
               <ChevronLeft className="size-7" strokeWidth={1.8} />
             </Link>
           )}

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 export type AccessLevel = "owner" | "staff";
 
 export const ACCESS_OPTIONS: { value: AccessLevel; label: string; hint: string }[] = [
-  { value: "staff", label: "Staff", hint: "Diary, projects, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings." },
+  { value: "staff", label: "Staff", hint: "Calendar, projects, enquiries, customers, tasks, materials, photos and Ask Bob. No money or settings." },
   { value: "owner", label: "Admin", hint: "Everything, including money, settings and the team. Same as you." },
 ];
 

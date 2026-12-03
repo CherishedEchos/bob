@@ -170,7 +170,7 @@ const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
   {
     items: [
       { href: "/home", label: "Overview", icon: Gauge },
-      { href: "/week", label: "Diary", icon: CalendarDays },
+      { href: "/week", label: "Calendar", icon: CalendarDays },
     ],
   },
   {
@@ -651,7 +651,7 @@ function BottomNav() {
     <nav aria-label="Main" className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 pb-[max(8px,env(safe-area-inset-bottom))] lg:hidden">
       <div className="pointer-events-auto relative mx-auto grid h-[58px] max-w-md grid-cols-5 rounded-[22px] bg-sidebar/95 shadow-[0_8px_24px_-8px_rgb(0_0_0/0.4),0_0_0_1px_rgb(255_255_255/0.06)_inset] backdrop-blur-xl">
         {side("/home", "Home", House)}
-        {side("/week", "Diary", CalendarDays)}
+        {side("/week", "Calendar", CalendarDays)}
         <div className="relative flex items-center justify-center">
           <Link
             href="/assistant?listen=1"

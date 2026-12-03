@@ -220,7 +220,7 @@ export function JobSchedule({ job: j }: { job: Job }) {
             {b.endDate ? ` – ${formatDayShort(b.endDate)}` : ""} · {formatTimeRange(b.startTime, b.endTime)}
           </span>
           <span className="block text-[15px] text-muted-foreground">
-            {b.personIds.length ? b.personIds.map((id) => people.get(id)?.name ?? "Someone").join(", ") : <span className="font-semibold text-warn-fg">Needs someone</span>}
+            {b.personIds.length ? b.personIds.map((id) => people.get(id)?.name ?? "Someone").join(", ") : <span className="font-semibold text-warn-fg">Unassigned</span>}
           </span>
           {b.notes ? <span className="mt-0.5 block text-[14.5px] text-muted-foreground">{b.notes}</span> : null}
           {outsidePlan(b) ? <span className="mt-0.5 block text-[14px] font-medium text-warn-fg">Outside the planned project dates — check this is right</span> : null}
@@ -241,7 +241,7 @@ export function JobSchedule({ job: j }: { job: Job }) {
       {upcoming.length ? <ul className="mt-1 divide-y divide-line">{upcoming.map((b) => <Row key={b.id} b={b} />)}</ul> : <p className="mt-2 text-[15px] text-muted-foreground">No one allocated yet.</p>}
       {linkedEntries.length ? (
         <>
-          <h3 className="mt-6 text-[15px] font-semibold tracking-[-0.01em] text-heading">Diary entries for this project</h3>
+          <h3 className="mt-6 text-[15px] font-semibold tracking-[-0.01em] text-heading">Calendar entries for this project</h3>
           <ul className="mt-1 divide-y divide-line">
             {linkedEntries.map((b) => (
               <li key={b.id}>

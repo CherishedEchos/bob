@@ -311,7 +311,7 @@ function EntryCard({ e, today, onToggle }: { e: MyEntry; today: string; onToggle
       <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-accent-fg">
         {relativeDay(e.date, today)}
         {e.endDate ? ` – ${formatDayShort(e.endDate)}` : ""} · {e.startTime ? formatTimeRange(e.startTime, e.endTime) : "No set time"}
-        <span className="rounded-md bg-surface-3 px-1.5 py-0.5 text-[13px] font-semibold text-muted-foreground">{e.task ? "Task" : "Diary"}</span>
+        <span className="rounded-md bg-surface-3 px-1.5 py-0.5 text-[13px] font-semibold text-muted-foreground">{e.task ? "Task" : "Calendar"}</span>
         {e.everyone ? <span className="rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[13px] font-semibold text-info-fg">Everyone</span> : null}
       </p>
       <div className="mt-0.5 flex items-start gap-2">
@@ -491,7 +491,7 @@ function TimeOffForm({ sub, today, onClose, onSaved }: { sub: boolean; today: st
   const single = !v.endDate || v.endDate === v.startDate;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent title={sub ? "Dates you can't work" : "Request time off"} description={sub ? "The office sees these on the diary straight away." : "The office will approve it. The answer shows here."}>
+      <DialogContent title={sub ? "Dates you can't work" : "Request time off"} description={sub ? "The office sees these on the calendar straight away." : "The office will approve it. The answer shows here."}>
         <form
           className="space-y-3"
           noValidate

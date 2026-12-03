@@ -1,16 +1,18 @@
 "use client";
 
 /**
- * Diary — the business's operational planner: what projects are running, who
- * is working on them, who is free, and where more resources are needed.
+ * Calendar — the business's operational planner: what projects are running,
+ * who is working on them, who is free, and where more resources are needed.
+ * (Called the Diary before Dec 2026; the /week address is unchanged so old
+ * links keep working. A project's "Project diary" of site notes is separate.)
  *
- * Two independent controls. The Diary always opens on Team · Week · this week
- * (Admins see everyone; Staff see their own diary first):
+ * Two independent controls. The Calendar always opens on Team · Week · this
+ * week (Admins see everyone; Staff see their own calendar first):
  *   Period:  Week · Month
  *   Display: Team (people and their allocations) · Projects (planned project
  *            dates) · Combined (both, stacked on one aligned timeline)
  * Project dates and allocations stay separate records: a project appearing in
- * the diary never books anyone. Phones get their own layout (MobilePlanner).
+ * the calendar never books anyone. Phones get their own layout (MobilePlanner).
  * Old links (?view=week|month|team) still work.
  */
 import * as React from "react";
@@ -24,14 +26,14 @@ import { Menu } from "@/components/ui/menu";
 import { bookingEndDate } from "@/lib/schedule";
 import type { Booking } from "@/lib/types";
 import { cn, todayKey } from "@/lib/utils";
-import { PageHeader, pageActionClass } from "@/components/common/bits";
+import { pageActionClass } from "@/components/common/bits";
 import { NativeSelect } from "@/components/ui/input";
 import { Onboarding } from "@/components/common/onboarding";
 import { AskBobDiaryBar, DatePicker, Segmented, useBookingMover, useJobsAndPeople } from "@/components/diary/shared";
 import { PlanningTimeline } from "@/components/diary/planning-timeline";
 import { MobilePlanner } from "@/components/diary/mobile-planner";
 
-export default function DiaryPage() {
+export default function CalendarPage() {
   return (
     <React.Suspense>
       <Diary />
@@ -61,6 +63,34 @@ function usePref<T extends string>(key: string, fallback: T, valid: (v: string) 
   return [value, set];
 }
 
+/**
+ * Desktop: size the calendar to the space left under the header, so the page
+ * never scrolls as well as the calendar (one scroll area, not two).
+ */
+function useFitHeight(ref: React.RefObject<HTMLElement | null>) {
+  const [h, setH] = React.useState<number>();
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    const main = el?.closest("main");
+    if (!el || !main) return;
+    const fit = () => {
+      if (window.innerWidth < 1024) return setH(undefined);
+      const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+      setH(Math.max(420, Math.floor(main.clientHeight - top - 16)));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(main);
+    if (el.parentElement) ro.observe(el.parentElement);
+    window.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [ref]);
+  return h;
+}
+
 const monthLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
 function Diary() {
@@ -71,17 +101,21 @@ function Diary() {
   const today = todayKey();
   const { jobs, people } = useJobsAndPeople();
   const { move, dialog } = useBookingMover();
+  const fitRef = React.useRef<HTMLDivElement>(null);
+  const fitHeight = useFitHeight(fitRef);
   const manage = can("schedule.manage");
 
   // Opens on Team · Week · this week every time; Week/Month and Team/Projects/Combined switch from there (kept in the address, so links work).
   const [weekendsPref, saveWeekends] = usePref<"show" | "hide">(`bob.diary.weekends.${user.id}`, "show", (v) => v === "show" || v === "hide");
+  // Month view: scroll sideways (default) or fit the whole month on screen. Remembered on this device.
+  const [monthFit, saveMonthFit] = usePref<"scroll" | "fit">(`bob.calendar.monthFit.${user.id}`, "scroll", (v) => v === "scroll" || v === "fit");
   const urlView = params.get("view");
   const fromUrl = isDiaryView(urlView) ? fromLegacyView(urlView) : undefined;
   const period: DiaryPeriod = isDiaryPeriod(params.get("period")) ? (params.get("period") as DiaryPeriod) : fromUrl?.period ?? "week";
   const display: DiaryDisplay = isDiaryDisplay(params.get("display")) ? (params.get("display") as DiaryDisplay) : fromUrl?.display ?? "team";
   const anchorParam = params.get("d") ?? params.get("w");
   const anchor = isDateKey(anchorParam) ? anchorParam! : today;
-  // Admins start with everyone; Staff start with their own diary (they can still choose Everyone).
+  // Admins start with everyone; Staff start with their own calendar (they can still choose Everyone).
   const me = data.people.find((p) => p.userId === user.id && !p.archivedAt);
   const personParam = params.get("person");
   const personFilter = personParam === "all" ? "" : personParam ?? (!can("team.manage") && me ? me.id : "");
@@ -132,7 +166,7 @@ function Diary() {
   const label = period === "month" ? monthLabel(anchor) : formatWeekRange(weekStart(anchor));
   const isCurrent = period === "month" ? anchor.slice(0, 7) === today.slice(0, 7) : todayInWeek;
 
-  // Diary entries (free-text title) open the entry form; project allocations open Allocate Resource.
+  // Calendar entries (free-text title) open the entry form; project allocations open Allocate Resource.
   const openBooking = (b: Booking) =>
     manage
       ? ui.openForm(b.title ? { form: "entry", bookingId: b.id } : { form: "booking", bookingId: b.id, focus: b.personIds.length ? undefined : "people" })
@@ -157,7 +191,7 @@ function Diary() {
   const filterOptions = (
     <>
       <option value="">Everyone</option>
-      <option value="unassigned">Needs someone</option>
+      <option value="unassigned">Unassigned</option>
       {active.filter((p) => p.kind === "employee").length ? (
         <optgroup label="Staff">
           {active.filter((p) => p.kind === "employee").map((p) => (
@@ -180,83 +214,101 @@ function Diary() {
     </>
   );
 
-  return (
-    <div className="flex flex-col gap-4 lg:gap-5">
-      <PageHeader
-        title="Diary"
-        subtitle={
-          <span className="tabular">
-            {summaryParts(summary).join(" · ")}
-            {summary.unassigned ? <span className="text-warn-fg"> · {summary.unassigned} needs someone</span> : null}
-            {summary.conflicts ? <span className="font-medium text-danger-fg"> · {summary.conflicts} {summary.conflicts === 1 ? "clash" : "clashes"}</span> : null}
-          </span>
-        }
-        actions={
-          addItems.length ? (
-            <Menu
-              label="Add to diary"
-              items={addItems}
-              triggerClassName={pageActionClass}
-              trigger={
-                <>
-                  <Plus className="size-[18px]" aria-hidden /> Add to diary
-                </>
-              }
-            />
-          ) : null
+  const addMenu = (cls: string, short?: boolean) =>
+    addItems.length ? (
+      <Menu
+        label="Add to calendar"
+        items={addItems}
+        triggerClassName={cls}
+        trigger={
+          <>
+            <Plus className="size-[18px]" aria-hidden /> {short ? <span className="sm:hidden">Add</span> : null}
+            <span className={short ? "hidden sm:inline" : undefined}>Add to calendar</span>
+          </>
         }
       />
+    ) : null;
+  const summaryLine = (
+    <span className="tabular">
+      {summaryParts(summary).join(" · ")}
+      {summary.unassigned ? <span className="text-warn-fg"> · {summary.unassigned} unassigned</span> : null}
+      {summary.conflicts ? <span className="font-medium text-danger-fg"> · {summary.conflicts} {summary.conflicts === 1 ? "clash" : "clashes"}</span> : null}
+    </span>
+  );
+  const personSelect = (cls: string, iconCls: string) => (
+    <label className="block min-w-0">
+      <span className="sr-only">Show work for</span>
+      <span className="relative block">
+        <Users className={cn("pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 text-subtle", iconCls)} aria-hidden />
+        <NativeSelect value={personFilter} onChange={(e) => choosePerson(e.target.value)} className={cls}>
+          {filterOptions}
+        </NativeSelect>
+      </span>
+    </label>
+  );
+  const navButtons = (
+    <div className="flex h-11 shrink-0 items-center rounded-lg bg-card ring-1 ring-line-strong lg:h-9">
+      <button type="button" aria-label={period === "month" ? "Previous month" : "Previous week"} onClick={() => step(-1)} className="grid h-full w-10 place-items-center rounded-l-lg text-muted-foreground hover:bg-surface-2 hover:text-foreground sm:w-11 lg:w-9">
+        <ChevronLeft className="size-[18px]" aria-hidden />
+      </button>
+      <button type="button" onClick={() => goTo(null)} aria-pressed={isCurrent} className={cn("h-full border-x border-line px-3 text-[14.5px] font-medium sm:px-3.5 lg:px-3 lg:text-[13.5px]", isCurrent ? "text-copper-700" : "text-foreground hover:bg-surface-2")}>
+        Today
+      </button>
+      <button type="button" aria-label={period === "month" ? "Next month" : "Next week"} onClick={() => step(1)} className="grid h-full w-10 place-items-center rounded-r-lg text-muted-foreground hover:bg-surface-2 hover:text-foreground sm:w-11 lg:w-9">
+        <ChevronRight className="size-[18px]" aria-hidden />
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-3 lg:-mb-8 lg:-mt-2">
+      {/* Header: title and today's picture on the left; Ask Bob and Add on the right (desktop). */}
+      <header className="flex items-center gap-3 lg:items-end lg:gap-5">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[24px] font-bold leading-tight tracking-[-0.02em] text-heading lg:text-[22px]">Calendar</h1>
+          <p className="mt-0.5 hidden truncate text-[13.5px] text-subtle sm:block">{summaryLine}</p>
+        </div>
+        <div className="hidden w-[min(360px,32vw)] lg:block">
+          <AskBobDiaryBar inline />
+        </div>
+        {addMenu(cn(pageActionClass, "h-11 px-3.5 lg:h-9 lg:px-3.5 lg:text-[14px]"), true)}
+      </header>
+      <p className="-mt-2 text-[13.5px] text-subtle sm:hidden">{summaryLine}</p>
 
       <Onboarding />
 
-      {/* Controls: date navigation, then the two independent choices (period and display). */}
-      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center" role="toolbar" aria-label="Diary controls">
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          <div className="flex h-10 items-center rounded-lg bg-card ring-1 ring-line">
-            <button type="button" aria-label={period === "month" ? "Previous month" : "Previous week"} onClick={() => step(-1)} className="grid h-full w-10 place-items-center rounded-l-lg text-muted-foreground hover:bg-surface-2 hover:text-foreground sm:w-11">
-              <ChevronLeft className="size-5" aria-hidden />
-            </button>
-            <button type="button" onClick={() => goTo(null)} aria-pressed={isCurrent} className={cn("h-full border-x border-line px-3 text-[14.5px] font-medium", isCurrent ? "text-copper-600" : "text-foreground hover:bg-surface-2")}>
-              Today
-            </button>
-            <button type="button" aria-label={period === "month" ? "Next month" : "Next week"} onClick={() => step(1)} className="grid h-full w-10 place-items-center rounded-r-lg text-muted-foreground hover:bg-surface-2 hover:text-foreground sm:w-11">
-              <ChevronRight className="size-5" aria-hidden />
-            </button>
-          </div>
+      {/* Toolbar: where you are in time on the left; what you're looking at on the right. */}
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3" role="toolbar" aria-label="Calendar controls">
+        <div className="flex min-w-0 items-center gap-1.5">
+          {navButtons}
           <DatePicker value={anchor} today={today} label={label} mode={period === "month" ? "month" : "week"} onPick={(d) => goTo(d)} />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
-          {display !== "projects" ? (
-            <label className="hidden w-[200px] items-center lg:flex">
-              <span className="sr-only">Show work for</span>
-              <span className="relative w-full">
-                <Users className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-subtle" aria-hidden />
-                <NativeSelect value={personFilter} onChange={(e) => choosePerson(e.target.value)} className="h-10 pl-8 text-[14.5px] lg:h-10">
-                  {filterOptions}
-                </NativeSelect>
-              </span>
-            </label>
-          ) : null}
-          <Segmented label="Calendar period" value={period} options={DIARY_PERIODS} onChange={choosePeriod} className="flex-1 sm:flex-none" />
-          <Segmented label="Calendar display" value={display} options={DIARY_DISPLAYS} onChange={chooseDisplay} className="w-full sm:w-auto" />
+        {/* Phones: Team/Projects/Combined across the full width, then Week/Month; desktop: one row. */}
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex lg:ml-auto">
+          {display !== "projects" ? <div className="hidden w-[188px] lg:block">{personSelect("h-9 pl-8 text-[13.5px] lg:h-9", "left-2.5 size-4")}</div> : null}
+          <Segmented label="Calendar period" value={period} options={DIARY_PERIODS} onChange={choosePeriod} className="row-start-2 w-[136px] shrink-0 sm:row-start-auto lg:w-auto" />
+          <Segmented label="Calendar display" value={display} options={DIARY_DISPLAYS} onChange={chooseDisplay} className="col-span-2 min-w-0 sm:col-span-1 sm:flex-1 lg:flex-none" />
+          {display !== "projects" ? <div className="row-start-2 min-w-0 sm:row-start-auto sm:min-w-[200px] sm:flex-1 lg:hidden">{personSelect("h-11 pl-10 text-[15px] font-medium", "left-3.5 size-[18px]")}</div> : null}
           <div className="hidden lg:block">
             <Menu
               label="View settings"
-              triggerClassName="grid size-10 place-items-center rounded-lg text-subtle transition-colors hover:bg-surface-3 hover:text-foreground"
-              trigger={<Settings2 className="size-[18px]" aria-hidden />}
-              items={[{ label: weekendsPref === "show" ? "Hide weekends" : "Show weekends", hint: weekendsPref === "show" ? "Weekends are shown" : "Weekends are hidden", onSelect: () => saveWeekends(weekendsPref === "show" ? "hide" : "show") }]}
+              triggerClassName="grid size-9 place-items-center rounded-lg text-subtle ring-1 ring-line-strong transition-colors hover:bg-surface-3 hover:text-foreground"
+              trigger={<Settings2 className="size-4" aria-hidden />}
+              items={[
+                ...(period === "month" ? [{ label: monthFit === "fit" ? "Scroll month" : "Fit month", hint: monthFit === "fit" ? "The whole month fits on screen" : "Show the whole month at once", onSelect: () => saveMonthFit(monthFit === "fit" ? "scroll" : "fit") }] : []),
+                { label: weekendsPref === "show" ? "Hide weekends" : "Show weekends", hint: weekendsPref === "show" ? "Weekends are shown" : "Weekends are hidden", onSelect: () => saveWeekends(weekendsPref === "show" ? "hide" : "show") },
+              ]}
             />
           </div>
         </div>
       </div>
 
-      {/* Desktop and tablet: one aligned planning timeline. */}
-      <div className="hidden lg:block">
-        <div className="mb-3 max-w-[560px]">
-          <AskBobDiaryBar />
-        </div>
+      {/* Desktop and tablet: one aligned planning timeline, sized to the screen. */}
+      <div ref={fitRef} className="hidden lg:block">
         <PlanningTimeline
+          height={fitHeight}
+          fit={monthFit === "fit"}
           period={period}
           display={display}
           days={days}
@@ -280,17 +332,6 @@ function Diary() {
 
       {/* Phone and installed app: its own layout, not a shrunken grid. */}
       <div className="lg:hidden">
-        {display !== "projects" ? (
-          <label className="mb-3 block">
-            <span className="sr-only">Show work for</span>
-            <span className="relative block">
-              <Users className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-[18px] -translate-y-1/2 text-subtle" aria-hidden />
-              <NativeSelect value={personFilter} onChange={(e) => choosePerson(e.target.value)} className="h-11 pl-11 text-[15.5px] font-medium">
-                {filterOptions}
-              </NativeSelect>
-            </span>
-          </label>
-        ) : null}
         <MobilePlanner
           period={period}
           display={display}

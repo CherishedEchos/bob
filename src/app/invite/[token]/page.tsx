@@ -89,7 +89,7 @@ export default function InvitePage() {
                 {info.owner || info.role === "office"
                   ? `Set up your login for ${info.businessName} in Bob. You'll be an admin, with full access including money, settings and the team.`
                   : info.role === "staff"
-                    ? `Set up your login for ${info.businessName} in Bob. You'll have staff access: the diary, projects, enquiries, customers, tasks, materials and Ask Bob.`
+                    ? `Set up your login for ${info.businessName} in Bob. You'll have staff access: the calendar, projects, enquiries, customers, tasks, materials and Ask Bob.`
                     : `${info.businessName} has invited you to see your projects in Bob — when and where you're booked, directions and instructions.`}
               </p>
             </div>

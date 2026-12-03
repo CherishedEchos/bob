@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const VERSION = '1.0';
+const VERSION = '1.1';
 const PUBLISHED = 'December 2026';
 const SUPPORT_WEB = 'cresaro.co';
 
@@ -69,10 +69,10 @@ const P1 = `<section class="page cover">
       <div class="bar"></div>
       <h1>Meet Bob.<br/><span>Let's get to work.</span></h1>
       <p class="lede">You do the work. Bob does the admin.</p>
-      <p class="cover-p">Bob keeps your diary, jobs, team, customers and money in one place. You can tap, or just talk to it. This guide takes about five minutes. Keep it on your phone, or print it for the van.</p>
+      <p class="cover-p">Bob keeps your calendar, jobs, team, customers and money in one place. You can tap, or just talk to it. This guide takes about five minutes. Keep it on your phone, or print it for the van.</p>
       <ul class="cover-list">
         <li><span>${I.mic}</span><div><b>Talk, don't type</b>Ask Bob what's on, who's free or who owes you.</div></li>
-        <li><span>${I.cal}</span><div><b>One diary for everyone</b>See who's where, and spot clashes before they happen.</div></li>
+        <li><span>${I.cal}</span><div><b>One calendar for everyone</b>See who's where, and spot clashes before they happen.</div></li>
         <li><span>${I.job}</span><div><b>Every job in one place</b>From the first enquiry to the final handover.</div></li>
       </ul>
     </div>
@@ -120,7 +120,7 @@ const P3 = `<section class="page">
       </div>
       <div class="says">
         ${say(["What needs my attention today?", "Where is everyone working tomorrow?", "Hear today's briefing"], 'Your day')}
-        ${say(["Who's free next Wednesday?", "Have I double-booked anyone this week?", "Move Amira onto the kitchen job tomorrow"], 'Your diary')}
+        ${say(["Who's free next Wednesday?", "Have I double-booked anyone this week?", "Move Amira onto the kitchen job tomorrow"], 'Your calendar')}
         ${say(["Tell me about the Khans' job", "Add an enquiry from Sarah Mills for a new staircase", "Which materials still need ordering?"], 'Your jobs')}
         ${say(["Who hasn't paid?", "Create an invoice for the Khans for £2,500", "Remind me to call Dave tomorrow at 9"], 'Money and reminders')}
       </div>
@@ -131,17 +131,17 @@ const P3 = `<section class="page">
 </section>`;
 
 const P4 = `<section class="page">
-  ${head(3, 'Your diary', 'Who is working where, and when. Everyone sees the same diary, so there\'s no more ringing round.')}
+  ${head(3, 'Your calendar', 'Who is working where, and when. Everyone sees the same calendar, so there\'s no more ringing round.')}
   ${shot('diary-desk', 'wide')}
   <div class="grid g-4 tight">
-    ${card('Schedule work', '<p>Tap <b>Schedule work</b>. Choose the job, the people and the days. Drag a booking to move it.</p>', I.cal)}
-    ${card('Check who\'s free', '<p>Free days are marked <b>Free</b>. Work that still needs someone sits in the <b>Needs someone</b> row.</p>', I.team)}
+    ${card('Add to calendar', '<p>Tap <b>Add to calendar</b>, then <b>Allocate resource</b>. Choose the project, the people and the days. Drag a booking to move it.</p>', I.cal)}
+    ${card('Nothing missed', '<p>Work with nobody on it sits in the <b>Unassigned</b> row at the top. Drag it onto a person.</p>', I.team)}
     ${card('No double-booking', '<p>If someone is already booked or on holiday, Bob warns you before you save.</p>', I.check)}
-    ${card('Holidays and time off', '<p>Tap <b>Time off</b> to record holidays and sickness. Bob keeps a history for each person.</p>', I.clock)}
+    ${card('Holidays and time off', '<p>Tap <b>Add to calendar</b>, then <b>Time off</b>, to record holidays and sickness. Bob keeps a history for each person.</p>', I.clock)}
   </div>
   <div class="grid g-2 tight">
-    <div class="note"><b>Week, Month or Team view.</b> Switch views at the top of the diary. On a phone, swipe through the days.</div>
-    <div class="note"><b>Everyone sees the same diary.</b> Staff see the whole diary and every job, but never prices, invoices or payments.</div>
+    <div class="note"><b>Team, Projects or Combined; Week or Month.</b> Switch at the top of the calendar. <b>Fit month</b> (in View settings) shows the whole month at once. On a phone, tap through the days.</div>
+    <div class="note"><b>Everyone sees the same calendar.</b> Staff see the whole calendar and every job, but never prices, invoices or payments.</div>
   </div>
   ${say(["Who's free on Friday?", "Book Tom on the loft conversion next Monday and Tuesday", "Jack is on holiday from 14 to 18 December"], 'Say to Bob')}
   ${foot(4)}
@@ -210,7 +210,7 @@ const P7 = `<section class="page">
     </div>
   </div>
   <div class="status">
-    <div class="ok"><h4>${I.check} Working now</h4><p>Diary, jobs, enquiries, Jobs to price, quotes, invoices and payments, bills, tasks, materials, customers, merchants, team invitations, handover reports, your website enquiry form, and talking to Bob.</p></div>
+    <div class="ok"><h4>${I.check} Working now</h4><p>Calendar, jobs, enquiries, Jobs to price, quotes, invoices and payments, bills, tasks, materials, customers, merchants, team invitations, handover reports, your website enquiry form, and talking to Bob.</p></div>
     <div class="soon"><h4>${I.clock} Coming soon</h4><p><b>Xero and QuickBooks</b>: send invoices from your accounting software. <b>Gmail and Outlook</b>: enquiries arrive in Bob straight from your inbox. Until then, send invoices the way you do now. Settings shows these as “Coming soon”.</p></div>
   </div>
   ${say(["Who hasn't paid?", "Create an invoice for the Khans for £2,500", "Remind me to chase Sarah's deposit on Friday"], 'Say to Bob')}
@@ -226,8 +226,8 @@ const P8 = `<section class="page last">
         ['Check your business details', 'Settings: your logo, contact details, VAT and payment terms'],
         ['Invite your team', 'Team → Invite someone'],
         ['Add your first job', 'Or just tell Bob about it'],
-        ['Put it in the diary', 'Schedule work, then add your people'],
-        ['Record any booked holidays', 'Diary → Time off'],
+        ['Put it in the calendar', 'Add to calendar, then add your people'],
+        ['Record any booked holidays', 'Calendar → Add to calendar → Time off'],
         ['Ask Bob “What needs my attention today?”', 'Make it your first question every morning'],
       ].map(([t, s]) => `<div class="ci"><span class="box"></span><div><b>${t}</b><span>${s}</span></div></div>`).join('')}
     </div>

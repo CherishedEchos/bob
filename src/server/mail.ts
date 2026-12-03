@@ -166,7 +166,7 @@ export function inviteEmail(a: { businessName: string; inviterName: string; pers
   const subject = `${a.inviterName} has invited you to ${a.businessName} on Bob`;
   const what =
     a.access === "staff"
-      ? `You'll have staff access to ${a.businessName} in Bob: the diary, projects, enquiries, customers, tasks, materials, photos and documents, and Ask Bob.`
+      ? `You'll have staff access to ${a.businessName} in Bob: the calendar, projects, enquiries, customers, tasks, materials, photos and documents, and Ask Bob.`
       : a.access === "owner"
         ? `You'll be an admin of ${a.businessName} in Bob, with full access to the business, including money, settings and the team.`
         : a.myWorkOnly

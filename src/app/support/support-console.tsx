@@ -40,7 +40,7 @@ export function SupportConsole({ user, hours, current, workspaces, log }: { user
     setBusy(null);
   };
   const leave = async (w: Workspace) => {
-    if (!window.confirm(`Leave ${w.name}'s team? You'll disappear from their team, diary and lists. You can still open the workspace for support, and each visit is logged in their Activity.`)) return;
+    if (!window.confirm(`Leave ${w.name}'s team? You'll disappear from their team, calendar and lists. You can still open the workspace for support, and each visit is logged in their Activity.`)) return;
     setBusy(w.id);
     setError(null);
     const r = await post("/api/support/leave", { orgId: w.id });
@@ -104,7 +104,7 @@ export function SupportConsole({ user, hours, current, workspaces, log }: { user
         {memberOf.length ? (
           <section className="panel mt-5 p-5">
             <h2 className="t-section">Businesses where you&apos;re on the team</h2>
-            <p className="t-meta mt-1">Cresaro staff shouldn&apos;t normally be team members: members show in the diary, availability and assignment lists. Leave the team and use support access instead.</p>
+            <p className="t-meta mt-1">Cresaro staff shouldn&apos;t normally be team members: members show in the calendar, availability and assignment lists. Leave the team and use support access instead.</p>
             <ul className="mt-3 divide-y divide-line">
               {memberOf.map((w) => (
                 <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">

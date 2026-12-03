@@ -122,7 +122,7 @@ export function whoIsAvailable(ctx: Ctx, lower: string): Answer {
   const parts = [free.length ? `Free ${label}: ${listNames(free.map((p) => p.name), 6)}.` : `Nobody is completely free ${label}.`];
   if (booked.length) parts.push(`Booked: ${booked.map((p) => `${p.name} (${p.booked_on[0]?.split(" — ")[1] ?? "a project"})`).join(", ")}.`);
   if (off.length) parts.push(`Off: ${off.map((p) => `${p.name}${p.status === "leave requested" ? " (requested)" : ""}`).join(", ")}.`);
-  return { text: parts.join(" "), chips: [{ kind: "link", label: "Open diary", href: "/week" }] };
+  return { text: parts.join(" "), chips: [{ kind: "link", label: "Open calendar", href: "/week" }] };
 }
 
 export const DOUBLE_BOOKED = /\b(double[- ]?book(ed|ing)?|clash(es|ing)?|overlap(s|ping)?)\b/;
@@ -137,7 +137,7 @@ export function doubleBookings(ctx: Ctx, lower: string): Answer {
   if (!r.ok) return { text: r.error ?? "Couldn't look that up." };
   const { clashes } = r.data as Clashes;
   const when = next ? "next week" : "this week";
-  if (!clashes.length) return { text: `No clashes ${when} — nobody is double-booked or booked while off.`, chips: [{ kind: "link", label: "Open diary", href: "/week?view=team" }] };
+  if (!clashes.length) return { text: `No clashes ${when} — nobody is double-booked or booked while off.`, chips: [{ kind: "link", label: "Open calendar", href: "/week?view=team" }] };
   const lines = clashes.slice(0, 4).map((c) => `${c.person} on ${formatDayLong(c.date)}: ${c.bookings.map((b) => `${b.job.split(" — ")[1] ?? b.job} (${b.time})`).join(" and ")}${c.kind.startsWith("booked while") ? ` — ${c.kind.replace("booked while ", "")}` : ""}`);
   return {
     text: `${clashes.length === 1 ? "One clash" : `${clashes.length} clashes`} ${when}. ${lines.join(". ")}.`,

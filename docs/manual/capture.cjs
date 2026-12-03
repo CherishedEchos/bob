@@ -115,9 +115,9 @@ const ops = (p, op, args) => p.evaluate(async ([op, args]) => (await fetch('/api
   /* ---------- Navigation and Home ---------- */
   await go(d, '/home');
   await mark(d, [
-    { n: 1, loc: d.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }) },
+    { n: 1, loc: d.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Overview' }) },
     { n: 2, loc: d.getByRole('button', { name: /^Ask Bob/ }).first() },
-    { n: 3, loc: d.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Diary' }) },
+    { n: 3, loc: d.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Calendar' }) },
     { n: 4, loc: d.locator('aside button[aria-haspopup="menu"]') },
   ]);
   await save(d, 'nav-desktop');
@@ -137,27 +137,36 @@ const ops = (p, op, args) => p.evaluate(async ([op, args]) => (await fetch('/api
   await save(d, 'account-menu', { clip: { x: 0, y: 420, width: 520, height: 480 } });
   await d.keyboard.press('Escape');
 
-  /* ---------- Diary ---------- */
-  await go(d, '/week?view=week');
+  /* ---------- Calendar ---------- */
+  await go(d, '/week?display=combined');
+  const bar0 = d.getByRole('toolbar', { name: 'Calendar controls' });
   await mark(d, [
-    { n: 1, loc: d.getByRole('toolbar', { name: 'Diary controls' }).getByRole('button', { name: 'Today', exact: true }) },
-    { n: 2, loc: d.getByRole('toolbar', { name: 'Diary controls' }).locator('[aria-haspopup="dialog"]') },
-    { n: 3, loc: d.getByRole('radiogroup', { name: 'Diary view' }) },
-    { n: 4, loc: d.getByRole('button', { name: /Schedule work/ }).first() },
-    { n: 5, loc: d.getByRole('region', { name: 'Ask Bob about the diary' }) },
+    { n: 1, loc: bar0.getByRole('button', { name: 'Today', exact: true }) },
+    { n: 2, loc: bar0.locator('[aria-haspopup="dialog"]') },
+    { n: 3, loc: d.getByRole('radiogroup', { name: 'Calendar period' }) },
+    { n: 4, loc: d.getByRole('radiogroup', { name: 'Calendar display' }) },
+    { n: 5, loc: d.getByRole('button', { name: /Add to calendar/ }).first() },
+    { n: 6, loc: d.getByRole('region', { name: 'Ask Bob about the calendar' }) },
   ]);
   await save(d, 'diary-week');
-  await go(d, '/week?view=month');
+  // Month with the optional "Fit month" turned on, then back to the default (scroll).
+  await go(d, '/week?period=month');
+  await d.getByRole('button', { name: 'View settings' }).click();
+  await d.getByRole('menuitem', { name: /Fit month/ }).click();
+  await d.waitForTimeout(600);
   await save(d, 'diary-month');
-  await go(d, '/week?view=team');
-  await mark(d, [{ n: 1, loc: d.getByRole('region', { name: 'Team schedule' }).getByText('Needs someone').first(), pad: 8 }]);
+  await d.getByRole('button', { name: 'View settings' }).click();
+  await d.getByRole('menuitem', { name: /Scroll month/ }).click();
+  await go(d, '/week');
+  const ua = d.getByRole('region', { name: 'Calendar', exact: true }).getByText('Unassigned', { exact: true });
+  if (await ua.count()) await mark(d, [{ n: 1, loc: ua.first().locator('xpath=../..'), pad: 6 }]);
   await save(d, 'diary-team');
-  await d.getByRole('button', { name: /Schedule work/ }).first().click();
-  await d.getByRole('dialog', { name: 'Schedule work' }).waitFor();
+  await d.getByRole('button', { name: /Add to calendar/ }).first().click();
+  await d.getByRole('menuitem', { name: /Allocate resource/ }).click();
+  await d.getByRole('dialog').last().waitFor();
   await d.waitForTimeout(600);
   await save(d, 'schedule-form');
   await d.keyboard.press('Escape');
-  await go(d, '/week?view=week');
 
   /* ---------- Holidays ---------- */
   await go(d, '/team?view=holidays');
@@ -278,15 +287,15 @@ const ops = (p, op, args) => p.evaluate(async ([op, args]) => (await fetch('/api
   const bar = m.getByRole('navigation', { name: 'Main' }).last();
   await mark(m, [
     { n: 1, loc: bar.getByRole('link', { name: 'Home' }) },
-    { n: 2, loc: bar.getByRole('link', { name: 'Diary' }) },
+    { n: 2, loc: bar.getByRole('link', { name: 'Calendar' }) },
     { n: 3, loc: bar.getByRole('link', { name: /Ask Bob/ }) },
-    { n: 4, loc: bar.getByRole('link', { name: 'Jobs' }) },
-    { n: 5, loc: bar.getByRole('link', { name: 'Tasks' }) },
+    { n: 4, loc: bar.getByRole('link', { name: 'Projects' }) },
+    { n: 5, loc: bar.getByRole('link', { name: /Tasks/ }) },
     { n: 6, loc: m.getByRole('button', { name: /^More/ }) },
   ]);
   await save(m, 'phone-home');
   await go(m, '/week');
-  await mark(m, [{ n: 1, loc: m.getByRole('combobox', { name: 'Show work for' }) }, { n: 2, loc: m.getByRole('tablist', { name: 'Jump to a day' }) }]);
+  await mark(m, [{ n: 1, loc: m.getByRole('combobox', { name: 'Show work for' }) }, { n: 2, loc: m.getByRole('tablist', { name: 'Choose a day' }) }]);
   await save(m, 'phone-diary');
   await go(m, `/jobs/${job}`);
   await save(m, 'phone-job');

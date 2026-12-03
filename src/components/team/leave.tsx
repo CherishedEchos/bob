@@ -33,7 +33,7 @@ const STATUS: Record<Absence["status"], { label: string; tone: "amber" | "green"
 
 export function HolidaysView() {
   const { data, can, actions, org } = useStore();
-  // "+ Add to diary → Time off" opens this straight on the form (?add=1).
+  // "+ Add to calendar → Time off" opens this straight on the form (?add=1).
   const [adding, setAdding] = React.useState(false);
   React.useEffect(() => {
     if (new URLSearchParams(window.location.search).get("add") === "1") setAdding(true);
@@ -49,12 +49,12 @@ export function HolidaysView() {
   const decide = async (a: Absence, decision: "approve" | "decline") => {
     const r = await actions.run<Absence & { affected: Affected[] }>("decideAbsence", { id: a.id, decision });
     if (!r.ok) return toast(r.errors._ || "Couldn't update", "error");
-    toast(decision === "approve" ? `Approved — ${people.get(a.personId)?.name ?? "their"} leave is on the diary` : "Declined", "success");
+    toast(decision === "approve" ? `Approved — ${people.get(a.personId)?.name ?? "their"} leave is on the calendar` : "Declined", "success");
     if (r.value.affected?.length) setAffected({ name: people.get(a.personId)?.name ?? "They", list: r.value.affected });
   };
   const cancel = async (a: Absence) => {
     const r = await actions.run("cancelAbsence", { id: a.id });
-    toast(r.ok ? "Leave cancelled — removed from the diary" : r.errors._ || "Couldn't cancel", r.ok ? "success" : "error");
+    toast(r.ok ? "Leave cancelled — removed from the calendar" : r.errors._ || "Couldn't cancel", r.ok ? "success" : "error");
   };
 
   const Row = ({ a, actionsSlot }: { a: Absence; actionsSlot?: React.ReactNode }) => {
@@ -85,7 +85,7 @@ export function HolidaysView() {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-[15px] text-muted-foreground">
-          Approved leave and unavailability show on the Diary, and Bob warns before anyone is booked during them. Policy: {selfApprove ? "owners and admins can record their own leave as approved and approve team requests" : "an owner or admin's own leave needs approving by another owner or admin"} — change it in Settings.
+          Approved leave and unavailability show on the Calendar, and Bob warns before anyone is booked during them. Policy: {selfApprove ? "owners and admins can record their own leave as approved and approve team requests" : "an owner or admin's own leave needs approving by another owner or admin"} — change it in Settings.
         </p>
         <Button onClick={() => setAdding(true)}>
           <Plus /> {manage ? "Record leave" : "Request leave"}
@@ -197,14 +197,14 @@ export function LeaveForm({ personId, onClose, onSaved }: { personId?: string; o
     const r = await actions.run<Absence & { affected: Affected[] }>("addAbsence", { input: { ...v, kind: isSub && v.kind === "holiday" ? "unavailable" : v.kind, part: single ? v.part : "full", endDate: v.endDate || v.startDate } });
     setBusy(false);
     if (!r.ok) return setErrors(r.errors as Record<string, string>);
-    toast(r.value.status === "pending" ? "Request sent — waiting for approval" : `${ABSENCE_LABEL[r.value.kind]} saved — it's on the diary`, "success");
+    toast(r.value.status === "pending" ? "Request sent — waiting for approval" : `${ABSENCE_LABEL[r.value.kind]} saved — it's on the calendar`, "success");
     onSaved?.(r.value, r.value.affected ?? []);
     onClose();
   };
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent title={manage ? "Record leave or unavailability" : "Request leave"} description={manage ? "Recorded leave is approved straight away and shows on the Diary." : "An owner or admin approves it. You'll see the answer in My work."}>
+      <DialogContent title={manage ? "Record leave or unavailability" : "Request leave"} description={manage ? "Recorded leave is approved straight away and shows on the Calendar." : "An owner or admin approves it. You'll see the answer in My work."}>
         <form onSubmit={submit} className="space-y-3" noValidate>
           {errors._ ? (
             <p role="alert" className="text-[15px] text-danger-fg">

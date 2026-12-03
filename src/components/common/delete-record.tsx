@@ -45,7 +45,7 @@ export function DeleteProjectDialog({ jobId, title, onClose }: { jobId: string; 
         impact.tasks && `${n(impact.tasks, "open task")} will be hidden with it`,
         impact.materials && `${n(impact.materials, "material")} on its order list will be hidden with it`,
         impact.files && `${n(impact.files, "document or photo", "documents and photos")} will be kept, but hidden`,
-        impact.pastAllocations && `${n(impact.pastAllocations, "past allocation")} will leave the Diary`,
+        impact.pastAllocations && `${n(impact.pastAllocations, "past allocation")} will leave the Calendar`,
       ].filter(Boolean)
     : [];
   const money = impact ? [impact.invoices && n(impact.invoices, "invoice"), impact.payments && n(impact.payments, "payment"), impact.costs && n(impact.costs, "recorded cost"), impact.bills && n(impact.bills, "supplier bill")].filter(Boolean) : [];
@@ -67,7 +67,7 @@ export function DeleteProjectDialog({ jobId, title, onClose }: { jobId: string; 
         {impact && !impact.financial ? (
           <div className="flex flex-col gap-3 text-[15px]">
             <p>
-              Are you sure you want to delete &ldquo;{title}&rdquo;? This will remove the project from your workspace and Diary.
+              Are you sure you want to delete &ldquo;{title}&rdquo;? This will remove the project from your workspace and Calendar.
             </p>
             {affected.length ? (
               <ul className="list-disc space-y-1 rounded-xl bg-surface-2 py-3 pl-8 pr-4 text-[14.5px]">
@@ -84,7 +84,7 @@ export function DeleteProjectDialog({ jobId, title, onClose }: { jobId: string; 
             <p>
               &ldquo;{title}&rdquo; has money records ({money.join(", ")}). Those must stay intact, so the project can&apos;t be deleted.
             </p>
-            <p>You can archive it instead: it leaves the live lists and the Diary (future allocations are released), and stays in Money. It can be restored later.</p>
+            <p>You can archive it instead: it leaves the live lists and the Calendar (future allocations are released), and stays in Money. It can be restored later.</p>
           </div>
         ) : null}
         {error ? <p role="alert" className="mt-3 text-[14.5px] text-danger-fg">{error}</p> : null}

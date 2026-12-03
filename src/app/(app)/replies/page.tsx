@@ -169,7 +169,7 @@ function ReviewReplies() {
       <div className="panel p-6" role="alert">
         <p className="text-[15px]">{error}</p>
         <Button asChild variant="secondary" className="mt-4">
-          <Link href="/week">Back to Diary</Link>
+          <Link href="/week">Back to Calendar</Link>
         </Button>
       </div>
     );
