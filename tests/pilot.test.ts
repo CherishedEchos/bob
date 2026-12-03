@@ -107,11 +107,13 @@ describe("Merchants", () => {
     expect(JSON.stringify(M.listMerchants(ctxFor(SAM)))).not.toMatch(/N93-4471|vault\.example/);
     expect(M.saveMerchant(ctxFor(N93_STAFF), undefined, { name: "X Ltd" })).toMatchObject({ ok: false, code: "forbidden" });
   });
-  it("refuses passwords in notes or account fields", () => {
+  it("refuses passwords in notes; the removed account fields are ignored, never stored", () => {
     const owner = ctxFor(N93_OWNER);
     expect(M.saveMerchant(owner, undefined, { name: "Jewson-ish", notes: "login password: hunter2" })).toMatchObject({ ok: false, code: "invalid" });
-    expect(M.saveMerchant(owner, undefined, { name: "Jewson-ish", accountRef: "pwd=abc123" })).toMatchObject({ ok: false });
-    expect(M.saveMerchant(owner, undefined, { name: "Jewson-ish", passwordManagerUrl: "not a link" })).toMatchObject({ ok: false });
+    // Trade account reference / password manager link left the form (Dec 2026): anything sent is dropped.
+    const r = M.saveMerchant(owner, undefined, { name: "Jewson-ish", accountRef: "pwd=abc123", passwordManagerUrl: "not a link" });
+    expect(r.ok && r.value).not.toHaveProperty("accountRef");
+    expect(r.ok && r.value).not.toHaveProperty("passwordManagerUrl");
   });
   it("archiving keeps materials and bills linked", () => {
     const owner = ctxFor(N93_OWNER);

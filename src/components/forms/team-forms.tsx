@@ -6,7 +6,7 @@
  */
 import { ProjectSite } from "@/components/locations/locations";
 import * as React from "react";
-import { AlertTriangle, Check, Clock, Trash2, Users } from "lucide-react";
+import { AlertTriangle, Check, Clock, Eye, EyeOff, Plus, Trash2, Users, X } from "lucide-react";
 import { formatTimeRange, formatDayShort } from "@/lib/dates";
 import { useStore } from "@/lib/store/store";
 import { useUI, type FormPrefill } from "@/lib/store/ui";
@@ -555,20 +555,32 @@ export function BillForm({ prefill }: { prefill: Extract<FormPrefill, { form: "b
 /* -------------------------------- Merchant -------------------------------- */
 
 export function MerchantForm({ prefill }: { prefill: Extract<FormPrefill, { form: "merchant" }> }) {
-  const { data, actions } = useStore();
+  const { data, actions, can } = useStore();
   const ui = useUI();
   const m = prefill.merchantId ? data.merchants.find((x) => x.id === prefill.merchantId) : undefined;
-  const f = useForm({
-    name: m?.name ?? "", branch: m?.branch ?? "", phone: m?.phone ?? "", email: m?.email ?? "", website: m?.website ?? "",
-    notes: m?.notes ?? "", accountRef: m?.accountRef ?? "", passwordManagerUrl: m?.passwordManagerUrl ?? "", accessManagedBy: m?.accessManagedBy ?? "",
-  });
+  const f = useForm({ name: m?.name ?? "", branch: m?.branch ?? "", phone: m?.phone ?? "", website: m?.website ?? "", notes: m?.notes ?? "" });
   const { values, errors, set } = f;
+  const start = m?.emails?.length ? m.emails : m?.email ? [m.email] : [""];
+  const [emails, setEmails] = React.useState<string[]>(start);
+  // Password: Admins only, never in support sessions. Blank keeps what's saved.
+  const passwords = can("merchants.manage") && !data.mode.support;
+  const [password, setPassword] = React.useState("");
+  const [showPw, setShowPw] = React.useState(false);
+  const [changing, setChanging] = React.useState(!m?.hasPassword);
+  const [remove, setRemove] = React.useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     f.setBusy(true);
-    const res = await actions.run("saveMerchant", { id: m?.id, input: values });
+    const input = {
+      ...values,
+      emails: emails.map((x) => x.trim()).filter(Boolean),
+      ...(passwords && password ? { password } : {}),
+      ...(passwords && remove ? { removePassword: true } : {}),
+    };
+    const res = await actions.run("saveMerchant", { id: m?.id, input });
     f.setBusy(false);
     if (!res.ok) return f.setErrors(res.errors);
+    setPassword("");
     toast(m ? "Merchant saved" : `${values.name} added`);
     ui.closeForm();
   };
@@ -585,30 +597,98 @@ export function MerchantForm({ prefill }: { prefill: Extract<FormPrefill, { form
         <Field label="Phone (optional)" htmlFor="mm-phone" error={errors.phone}>
           <Input id="mm-phone" type="tel" value={values.phone} onChange={set("phone")} />
         </Field>
-        <Field label="Email (optional)" htmlFor="mm-email" error={errors.email}>
-          <Input id="mm-email" type="email" value={values.email} onChange={set("email")} aria-invalid={!!errors.email} />
-        </Field>
-        <Field label="Website or trade portal (optional)" htmlFor="mm-web" error={errors.website} className="sm:col-span-2">
+        <Field label="Website or trade portal (optional)" htmlFor="mm-web" error={errors.website}>
           <Input id="mm-web" value={values.website} onChange={set("website")} placeholder="https://" aria-invalid={!!errors.website} />
         </Field>
+        <fieldset className="space-y-2 sm:col-span-2" data-testid="merchant-emails">
+          <legend className="mb-1.5 text-[15px] font-medium text-foreground/90">Email addresses (optional)</legend>
+          {emails.map((addr, i) => (
+            <div key={i}>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="email"
+                  aria-label={`Email address ${i + 1}`}
+                  value={addr}
+                  onChange={(e) => setEmails((list) => list.map((x, j) => (j === i ? e.target.value : x)))}
+                  aria-invalid={!!errors[`emails.${i}`]}
+                  autoComplete="off"
+                  className="min-w-0 flex-1"
+                />
+                {emails.length > 1 || addr ? (
+                  <button
+                    type="button"
+                    aria-label={`Remove email address ${i + 1}`}
+                    onClick={() => setEmails((list) => (list.length > 1 ? list.filter((_, j) => j !== i) : [""]))}
+                    className="grid size-11 shrink-0 place-items-center rounded-xl text-subtle ring-1 ring-line-strong hover:bg-surface-2 hover:text-danger-fg"
+                  >
+                    <X className="size-4" aria-hidden />
+                  </button>
+                ) : null}
+              </div>
+              {errors[`emails.${i}`] ? <p className="mt-1 text-[14px] text-danger-fg">{errors[`emails.${i}`]}</p> : null}
+            </div>
+          ))}
+          {errors.emails ? <p className="text-[14px] text-danger-fg">{errors.emails}</p> : null}
+          {emails.length < 10 ? (
+            <button type="button" onClick={() => setEmails((list) => [...list, ""])} className="flex items-center gap-1.5 py-1 text-[15px] font-semibold text-accent-fg">
+              <Plus className="size-4" aria-hidden /> Add email address
+            </button>
+          ) : null}
+        </fieldset>
         <Field label="Notes (optional)" htmlFor="mm-notes" error={errors.notes} className="sm:col-span-2" hint="Opening times, who to ask for, delivery terms.">
           <Textarea id="mm-notes" value={values.notes} onChange={set("notes")} className="min-h-16" aria-invalid={!!errors.notes} />
         </Field>
       </div>
-      <fieldset className="rounded-2xl p-4 ring-1 ring-line">
-        <legend className="px-1 text-[15px] font-semibold">Account & access · owner and office only</legend>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Trade account reference" htmlFor="mm-acc" error={errors.accountRef}>
-            <Input id="mm-acc" value={values.accountRef} onChange={set("accountRef")} aria-invalid={!!errors.accountRef} />
-          </Field>
-          <Field label="Login managed by" htmlFor="mm-who">
-            <Input id="mm-who" value={values.accessManagedBy} onChange={set("accessManagedBy")} placeholder="e.g. the owner" />
-          </Field>
-          <Field label="Password manager link" htmlFor="mm-pm" error={errors.passwordManagerUrl} className="sm:col-span-2" hint="A link to the entry in your password manager — never the password itself.">
-            <Input id="mm-pm" value={values.passwordManagerUrl} onChange={set("passwordManagerUrl")} placeholder="https://" aria-invalid={!!errors.passwordManagerUrl} />
-          </Field>
-        </div>
-      </fieldset>
+      {can("merchants.manage") ? (
+        <fieldset className="rounded-2xl p-4 ring-1 ring-line" data-testid="merchant-access">
+          <legend className="px-1 text-[15px] font-semibold">Account access · Admins only</legend>
+          {!passwords ? (
+            <p className="text-[15px] text-muted-foreground">Passwords aren&apos;t available in Cresaro support sessions.</p>
+          ) : m?.hasPassword && !changing ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={cn("min-w-0 flex-1 text-[15px]", remove && "text-muted-foreground line-through")}>
+                Password saved <span className="tracking-widest" aria-hidden>••••••••</span>
+              </span>
+              {remove ? (
+                <>
+                  <span className="text-[14px] text-warn-fg">Removed when you save</span>
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setRemove(false)}>Undo</Button>
+                </>
+              ) : (
+                <>
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setChanging(true)}>Change</Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setRemove(true)}>Remove</Button>
+                </>
+              )}
+            </div>
+          ) : (
+            <Field label="Password (optional)" htmlFor="mm-pw" error={errors.password} hint="Encrypted and only visible to Admins.">
+              <div className="flex items-center gap-2">
+                <Input
+                  id="mm-pw"
+                  type={showPw ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="min-w-0 flex-1"
+                  aria-invalid={!!errors.password}
+                />
+                <button type="button" onClick={() => setShowPw((x) => !x)} aria-label={showPw ? "Hide password" : "Show password"} aria-pressed={showPw} className="grid size-11 shrink-0 place-items-center rounded-xl text-subtle ring-1 ring-line-strong hover:bg-surface-2">
+                  {showPw ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                </button>
+              </div>
+              {m?.hasPassword ? (
+                <button type="button" onClick={() => { setChanging(false); setPassword(""); }} className="mt-1.5 text-[14px] font-semibold text-accent-fg">
+                  Keep the saved password
+                </button>
+              ) : null}
+            </Field>
+          )}
+        </fieldset>
+      ) : null}
       <Actions label={m ? "Save merchant" : "Add merchant"} busy={f.busy} onCancel={ui.closeForm} />
     </form>
   );
