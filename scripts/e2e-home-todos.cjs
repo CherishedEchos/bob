@@ -47,8 +47,9 @@ async function openHome(p) {
   check('Nobody else’s tasks (e.g. Ryan’s or the office’s)', !lt.some((t) => /Davies|skip|decking|Dave/i.test(t)));
   const order = await luke.evaluate(() => ['today-h', 'todo-h', 'coming-h'].map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? -1));
   check('Desktop: beneath Today’s work and before Coming up', order[0] < order[1] && order[1] < order[2], order.join(','));
-  const col = await luke.evaluate(() => [document.getElementById('today-h'), document.getElementById('todo-h'), document.getElementById('glance-h')].map((e) => Math.round(e.getBoundingClientRect().left)));
-  check('Desktop: in the left column, aligned with Today’s work', col[0] === col[1] && col[2] > col[1], col.join(','));
+  const col = await luke.evaluate(() => [document.getElementById('today-h'), document.getElementById('todo-h'), document.getElementById('glance-h')].map((e) => Math.round(e.closest('section').getBoundingClientRect().left)));
+  // Overview simplification: your outstanding to-dos sit on the right, under the business at a glance (where the quick actions were).
+  check('Desktop: in the right column, aligned with the business at a glance', col[1] === col[2] && col[1] > col[0], col.join(','));
   check('"Team to-dos" in the business at a glance', (await luke.getByRole('region', { name: 'Your business at a glance' }).innerText()).includes('Team to-dos'));
   const teamBefore = Number(await luke.getByRole('link', { name: /Team to-dos/ }).locator('span').nth(1).innerText());
   await luke.screenshot({ path: path.join(OUT, 'home-todo-luke-1440.png'), fullPage: true });
@@ -86,7 +87,7 @@ async function openHome(p) {
   check('Ryan sees his own tasks, at most three, overdue first', rt.length === 3 && rt[0].startsWith('Chase Davies Electrical'), rt.join(' | '));
   check('Ryan doesn’t see Luke’s tasks', !rt.some((t) => /snag list|shelving|veneer/.test(t)));
   const order2 = await ryan.evaluate(() => ['today-h', 'todo-h', 'glance-h', 'coming-h'].map((id) => Math.round(document.getElementById(id)?.getBoundingClientRect().top ?? -1)));
-  check('Phone: straight after today’s bookings, before the business at a glance', order2[0] < order2[1] && order2[1] < order2[2] && order2[2] < order2[3], order2.join(','));
+  check('Phone: after today’s bookings and the business at a glance, before Coming up', order2[0] < order2[2] && order2[2] < order2[1] && order2[1] < order2[3], order2.join(','));
   const ov = await ryan.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check('Phone: no sideways scrolling', ov <= 1, String(ov));
   const box = await section(ryan).getByRole('button', { name: /^Complete:/ }).first().boundingBox();

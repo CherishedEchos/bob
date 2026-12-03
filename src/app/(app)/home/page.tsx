@@ -1,16 +1,19 @@
 "use client";
 
 /**
- * Home — the morning starting point. A personal greeting with Ask Bob and the
- * day's briefing, today's work, the business at a glance (each figure opens the
- * right list), the four everyday actions and what's coming up. Built from the
- * same data and permissions as the rest of the workspace.
+ * Home (Overview) — an informational dashboard, not an editing workspace. A
+ * greeting with Ask Bob and the day's briefing, today's work, the business at a
+ * glance, your own to-dos and what's coming up. Every project row opens the
+ * project page; every figure opens the list behind it. Editing (allocating
+ * people, adding projects, tasks or enquiries) lives in the Diary, the project
+ * page and each section. Built from the same data and permissions as the rest
+ * of the workspace.
  */
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRight, CalendarDays, CalendarOff, CalendarPlus, Check, CheckSquare, ChevronRight, ClipboardPlus, HardHat, Inbox, ListPlus, Mic, Package, Play, PoundSterling, Plus, UsersRound,
+  ArrowRight, CalendarDays, CalendarOff, Check, CheckSquare, ChevronRight, HardHat, Inbox, Mic, Package, Play, PoundSterling, UsersRound,
 } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
@@ -70,7 +73,17 @@ export default function HomePage() {
   const nextDays = [1, 2, 3].map((n) => addDays(today, n)).map((d) => ({ d, list: data.bookings.filter((b) => onDay(b, d)).sort(byStartTime) }));
   const holidays = data.absences.filter((a) => liveAbsence(a) && a.endDate >= today && a.startDate <= addDays(today, 21)).sort((a, b) => a.startDate.localeCompare(b.startDate)).slice(0, 4);
 
-  const openBooking = (b: Booking) => (manage ? ui.openForm({ form: "booking", bookingId: b.id }) : ui.openJob(b.jobId, { tab: "schedule" }));
+  // A project's work opens its project page (the same /jobs/[id] route as everywhere else) — never an editor.
+  // Diary entries that aren't on a project keep their own detail: the entry for Admins, that day's diary for Staff.
+  const openItem = (b: Booking) => {
+    if (b.jobId && jobs.has(b.jobId)) return ui.openJob(b.jobId);
+    if (b.title && manage) return ui.openForm({ form: "entry", bookingId: b.id });
+    router.push(b.date === today ? "/week" : `/week?d=${b.date}`);
+  };
+  const itemLabel = (b: Booking) => {
+    const job = b.jobId ? jobs.get(b.jobId) : undefined;
+    return `${job ? "Open project" : "Open diary entry"}: ${bookingLabel(b, job)}`;
+  };
   const hearBriefing = () => {
     prime();
     stopSpeaking();
@@ -88,15 +101,8 @@ export default function HomePage() {
     { key: "tasks", icon: CheckSquare, label: "Team to-dos", value: String(openTasks.length), sub: [overdueTasks ? `${overdueTasks} overdue` : "", dueToday ? `${dueToday} due today` : ""].filter(Boolean).join(" · ") || "Nothing due today", href: "/tasks", show: true, alert: overdueTasks > 0 },
     { key: "mat", icon: Package, label: "Materials", value: String(toOrder.length), sub: toOrder.length ? `${toOrder.length === 1 ? "item" : "items"} to order` : "Nothing to order", href: "/materials?status=to_order", show: true },
     { key: "money", icon: PoundSterling, label: "Money owed", value: gbp(owed), sub: overdue ? `${gbp(overdue)} overdue` : "Nothing overdue", href: overdue ? "/invoices?filter=overdue" : "/invoices", show: can("finance.read"), alert: overdue > 0 },
-    { key: "team", icon: UsersRound, label: "Team today", value: `${working}/${team.length}`, sub: offToday.length ? `${offToday.length} off — ${offToday.map((a) => firstName(people.get(a.personId)?.name)).join(", ")}` : "working · nobody off", href: "/week?view=team", show: can("schedule.read") },
+    { key: "team", icon: UsersRound, label: "Team today", value: `${working}/${team.length}`, sub: offToday.length ? `${offToday.length} off — ${offToday.map((a) => firstName(people.get(a.personId)?.name)).join(", ")}` : "working · nobody off", href: "/week", show: can("schedule.read") },
   ].filter((t) => t.show);
-
-  const quick = [
-    can("jobs.write") ? { label: "Add project", icon: Plus, run: () => ui.openForm({ form: "job" }) } : null,
-    manage ? { label: "Allocate Resource", icon: CalendarPlus, run: () => ui.openForm({ form: "booking", date: today }) } : null,
-    { label: "Add task", icon: ListPlus, run: () => ui.openForm({ form: "reminder" }) },
-    can("enquiries.write") ? { label: "Add enquiry", icon: ClipboardPlus, run: () => ui.openForm({ form: "enquiry" }) } : null,
-  ].filter(Boolean) as { label: string; icon: typeof Plus; run: () => void }[];
 
   return (
     <div className="flex flex-col gap-6">
@@ -129,7 +135,7 @@ export default function HomePage() {
       </header>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        {/* Left column. With no to-dos, Today's work fills it, exactly as before the list existed. */}
+        {/* Left column: Today's work. */}
         <div className="flex min-w-0 flex-col gap-6 [&>section:only-child]:flex-1">
           {/* Today's work */}
           <section aria-labelledby="today-h" className="panel overflow-hidden">
@@ -137,7 +143,7 @@ export default function HomePage() {
               <h2 id="today-h" className="t-section">
                 {shownDay === today ? "Today's work" : shownDay ? `Next up: ${dayName(shownDay, today)}` : "Today's work"}
               </h2>
-              <Link href="/week?view=team" className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
+              <Link href="/week" className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
                 View diary <ArrowRight className="size-4" aria-hidden />
               </Link>
             </div>
@@ -149,7 +155,7 @@ export default function HomePage() {
                   const tone = jobTone(b.jobId);
                   return (
                     <li key={b.id}>
-                      <button type="button" onClick={() => openBooking(b)} className="group flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-surface-2 sm:px-6">
+                      <button type="button" onClick={() => openItem(b)} aria-label={itemLabel(b)} className="group flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-surface-2 sm:px-6">
                         <span aria-hidden className={cn("h-12 w-1.5 shrink-0 rounded-full", who.length ? tone.bar : "bg-warning")} />
                         <span className="hidden w-[96px] shrink-0 text-[14.5px] font-semibold tabular text-heading sm:block">{formatTimeRange(b.startTime, b.endTime)}</span>
                         <span className="min-w-0 flex-1">
@@ -181,17 +187,12 @@ export default function HomePage() {
               <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
                 <CalendarDays className="size-7 text-subtle" aria-hidden />
                 <p className="text-[16px] font-semibold text-heading">Nothing booked this week</p>
-                {manage ? (
-                  <button type="button" onClick={() => ui.openForm({ form: "booking", date: today })} className="h-11 rounded-lg bg-primary px-5 text-[15.5px] font-semibold text-white">
-                    Allocate Resource
-                  </button>
-                ) : null}
+                <Link href="/week" className="inline-flex h-10 items-center gap-1 rounded-lg px-3 text-[15px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
+                  Open the diary <ArrowRight className="size-4" aria-hidden />
+                </Link>
               </div>
             )}
           </section>
-
-          {/* Your own overdue and due-today tasks; hidden when there are none */}
-          <YourTodos />
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
@@ -213,24 +214,8 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* The everyday actions */}
-          {quick.length ? (
-            <section aria-label="Quick actions" className="grid grid-cols-2 gap-2">
-              {quick.map((q, i) => (
-                <button
-                  key={q.label}
-                  type="button"
-                  onClick={q.run}
-                  className={cn(
-                    "flex h-14 items-center gap-2.5 rounded-xl px-4 text-left text-[15.5px] font-semibold transition-colors",
-                    i === 0 ? "bg-primary text-white shadow-[0_1px_2px_rgb(180_82_15/0.25)] hover:bg-copper-600" : "bg-card text-foreground ring-1 ring-line-strong hover:bg-raised-hover",
-                  )}
-                >
-                  <q.icon className={cn("size-5 shrink-0", i === 0 ? "text-white" : "text-copper-600")} aria-hidden /> {q.label}
-                </button>
-              ))}
-            </section>
-          ) : null}
+          {/* Your own overdue and due-today tasks (the only task list here); hidden when there are none */}
+          <YourTodos />
         </div>
       </div>
 
@@ -240,7 +225,7 @@ export default function HomePage() {
           <h2 id="coming-h" className="t-section">
             Coming up
           </h2>
-          <Link href="/week?view=team" className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
+          <Link href="/week" className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
             Open diary <ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
@@ -252,7 +237,7 @@ export default function HomePage() {
                 <ul className="mt-2 space-y-2">
                   {list.slice(0, 4).map((b) => (
                     <li key={b.id}>
-                      <button type="button" onClick={() => openBooking(b)} className="flex w-full items-start gap-2 text-left">
+                      <button type="button" onClick={() => openItem(b)} aria-label={itemLabel(b)} className="flex w-full items-start gap-2 text-left">
                         <span aria-hidden className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", b.personIds.length ? jobTone(b.jobId).dot : "bg-warning")} />
                         <span className="min-w-0 text-[15px] font-medium leading-snug text-heading hover:text-accent-fg">{bookingLabel(b, jobs.get(b.jobId))}</span>
                       </button>
@@ -273,12 +258,14 @@ export default function HomePage() {
               <ul className="mt-2 space-y-2">
                 {holidays.map((a) => (
                   <li key={a.id} className="text-[15px] leading-snug">
-                    <span className="font-semibold text-violet-800">{firstName(people.get(a.personId)?.name)}</span>{" "}
+                    <Link href="/team?view=holidays" className="hover:underline">
+                      <span className="font-semibold text-violet-800">{firstName(people.get(a.personId)?.name)}</span>{" "}
                     <span className="text-muted-foreground">
                       {new Date(`${a.startDate}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                       {a.endDate !== a.startDate ? ` – ${new Date(`${a.endDate}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}
                       {a.status === "pending" ? " · requested" : ""}
                     </span>
+                    </Link>
                   </li>
                 ))}
               </ul>
