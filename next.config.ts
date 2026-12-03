@@ -14,6 +14,13 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // pdfkit reads its font metric files from node_modules at runtime.
   serverExternalPackages: ["pdfkit"],
+  // Project pages live at /jobs/[id]; keep any /projects/… links working.
+  async redirects() {
+    return [
+      { source: "/projects", destination: "/jobs", permanent: false },
+      { source: "/projects/:id", destination: "/jobs/:id", permanent: false },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
