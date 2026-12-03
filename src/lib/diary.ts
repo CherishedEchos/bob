@@ -71,6 +71,12 @@ export const allocatedIn = (jobId: string, bookings: Booking[], from: string, to
 /** Leave that actually takes someone out (not declined or cancelled). */
 export const liveAbsence = (a: Pick<Absence, "status">) => a.status !== "declined" && a.status !== "cancelled";
 
+/**
+ * Does this slot take up someone's time? A task scheduled without specific times doesn't block
+ * the working day (it isn't a clash for anyone); a timed task, an entry or an allocation does.
+ */
+export const blocksTime = (b: Pick<Booking, "taskId" | "startTime">) => !(b.taskId && !b.startTime);
+
 /** Two bookings clash if their days overlap and their hours overlap (all day overlaps everything). */
 export function bookingsOverlap(
   a: Pick<Booking, "date" | "endDate" | "startTime" | "endTime">,
@@ -104,7 +110,7 @@ export interface Conflict {
 export function findConflicts(bookings: Booking[], absences: Absence[], from: string, to: string): Conflict[] {
   const out: Conflict[] = [];
   const seen = new Set<string>();
-  const inRange = bookings.filter((b) => b.date <= to && bookingEndDate(b) >= from);
+  const inRange = bookings.filter((b) => b.date <= to && bookingEndDate(b) >= from && blocksTime(b));
   for (const day of rangeKeys(from, to)) {
     const today = inRange.filter((b) => b.date <= day && bookingEndDate(b) >= day);
     for (let i = 0; i < today.length; i++)
@@ -233,6 +239,13 @@ export function summaryParts(s: DiarySummary): string[] {
 }
 
 /** Town for a booking card: the job's location, or the town in the site address. */
+/** Where a project is, as the diary names it: its saved location's name, falling back to the town. */
+export function siteName(job: Pick<Job, "location" | "siteAddress" | "locationId"> | undefined, locations?: { id: string; name: string }[]): string {
+  if (!job) return "";
+  const l = job.locationId ? locations?.find((x) => x.id === job.locationId) : undefined;
+  return l?.name?.trim() || jobTown(job);
+}
+
 export function jobTown(job?: Pick<Job, "location" | "siteAddress">): string {
   if (!job) return "";
   if (job.location) return job.location.split(",").map((s) => s.trim()).filter((s) => !/^[A-Z]{1,2}\d/.test(s)).at(-1) ?? job.location;

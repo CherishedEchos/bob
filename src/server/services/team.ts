@@ -1,4 +1,4 @@
-import { bookingsOverlap } from "@/lib/diary";
+import { blocksTime, bookingsOverlap } from "@/lib/diary";
 import "server-only";
 /**
  * Team, invitations, the schedule, job materials and bills to pay.
@@ -12,7 +12,7 @@ import "server-only";
  * A person record is separate from login access: people can be booked before
  * (or without ever) being invited. Accepting an invite links the two.
  */
-import type { Absence, Bill, Booking, Job, JobFile, JobUpdate, Material, Person, PersonAccess, Role, Task } from "@/lib/types";
+import type { Absence, Bill, Booking, Job, JobFile, JobUpdate, Location, Material, Person, PersonAccess, Role, Task } from "@/lib/types";
 import { bookingInputSchema, billInputSchema, billPaymentSchema, materialInputSchema, personInputSchema } from "@/lib/validation";
 import { addDays, formatDayShort, formatTimeRange, rangeKeys } from "@/lib/dates";
 import { can } from "@/lib/auth/permissions";
@@ -439,12 +439,14 @@ export interface Clash {
   when: string;
 }
 
-export function findClashes(ctx: Ctx, draft: Pick<Booking, "date" | "endDate" | "startTime" | "endTime" | "personIds"> & { id?: string }): Clash[] {
+export function findClashes(ctx: Ctx, draft: Pick<Booking, "date" | "endDate" | "startTime" | "endTime" | "personIds"> & { id?: string; taskId?: string }): Clash[] {
   const people = new Map(scoped(ctx).list<Person>("people").map((p) => [p.id, p]));
   const jobs = new Map(listJobs(ctx).map((j) => [j.id, j]));
   const out: Clash[] = [];
+  // A task with no specific time doesn't block anyone's day, so it neither clashes nor is clashed with.
+  if (!blocksTime(draft)) return [];
   for (const other of scoped(ctx).list<Booking>("bookings", { where: "date <= ?", params: [bookingEnd(draft)] })) {
-    if (other.id === draft.id || !bookingsOverlap(draft, other)) continue;
+    if (other.id === draft.id || !blocksTime(other) || !bookingsOverlap(draft, other)) continue;
     for (const pid of draft.personIds) {
       if (!other.personIds.includes(pid)) continue;
       const j = jobs.get(other.jobId);
@@ -478,6 +480,17 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
   const parsed = bookingInputSchema.safeParse(input);
   if (!parsed.success) return fail("invalid", "Check the booking.", fieldErrors(parsed.error.issues));
   const v = parsed.data;
+  // Scheduling a task: the task stays the record (title, done); this is its one slot in the diary.
+  // (A task's slot moved by drag-and-drop arrives without taskId — it stays that task's slot.)
+  const taskId = v.taskId || (v.id ? scoped(ctx).get<Booking>("bookings", v.id)?.taskId : undefined);
+  const task = taskId ? scoped(ctx).get<Task>("tasks", taskId) : undefined;
+  if (v.taskId && !task) return fail("not_found", "That task no longer exists.", { taskId: "Choose a task" });
+  if (task) {
+    v.title = task.title;
+    const slot = scoped(ctx).list<Booking>("bookings", { where: "task_id = ?", params: [task.id] })[0];
+    // At most one slot per task: scheduling it again moves the existing slot.
+    if (slot) v.id = slot.id;
+  }
   // A diary entry (free-text title) may stand alone or link to any project; a resource
   // allocation (no title) needs a LIVE project — never one still being quoted, lost or completed.
   const entry = !!v.title;
@@ -509,6 +522,7 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
     createdAt: existing?.createdAt ?? now(),
     updatedAt: now(),
     createdBy: existing?.createdBy ?? ctx.userName,
+    ...(task ? { taskId: task.id } : {}),
   };
   const clashes = findClashes(ctx, draft);
   if (clashes.length && !v.confirmOverlap) {
@@ -530,8 +544,8 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
     if (!entry && job && (!job.startDate || job.startDate > draft.date)) scoped(ctx).update<Job>("jobs", job.id, { startDate: draft.date });
     audit(
       ctx,
-      entry ? (existing ? "schedule.entry_updated" : "schedule.entry_created") : existing ? "schedule.booking_updated" : "schedule.booking_created",
-      `${entry ? `${existing ? "Diary entry changed" : "Diary entry added"}: ${draft.title}${job ? ` (${job.title})` : ""}` : `${existing ? "Booking changed" : "Work scheduled"}: ${job!.title} for ${job!.customerName}`}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${formatTimeRange(draft.startTime, draft.endTime)} — ${names.length ? names.join(", ") : "nobody assigned yet"}${clashes.length ? " (overlap confirmed)" : ""}`,
+      task ? (existing ? "schedule.task_moved" : "schedule.task_scheduled") : entry ? (existing ? "schedule.entry_updated" : "schedule.entry_created") : existing ? "schedule.booking_updated" : "schedule.booking_created",
+      task ? `${existing ? "Task rescheduled" : "Task scheduled in the diary"}: ${task.title}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${draft.startTime ? formatTimeRange(draft.startTime, draft.endTime) : "(no set time)"}` : `${entry ? `${existing ? "Diary entry changed" : "Diary entry added"}: ${draft.title}${job ? ` (${job.title})` : ""}` : `${existing ? "Booking changed" : "Work scheduled"}: ${job!.title} for ${job!.customerName}`}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${formatTimeRange(draft.startTime, draft.endTime)} — ${names.length ? names.join(", ") : "nobody assigned yet"}${clashes.length ? " (overlap confirmed)" : ""}`,
       job ? "job" : undefined,
       job?.id,
     );
@@ -547,7 +561,8 @@ export function deleteBooking(ctx: Ctx, id: string): Result<true> {
   const job = getJob(ctx, b.jobId);
   tx(() => {
     scoped(ctx).remove("bookings", id);
-    if (b.title) audit(ctx, "schedule.entry_deleted", `Diary entry removed: ${b.title} on ${formatDayShort(b.date)}`, job ? "job" : undefined, job?.id);
+    if (b.taskId) audit(ctx, "schedule.task_unscheduled", `Task taken out of the diary (the task itself is kept): ${b.title ?? "task"} on ${formatDayShort(b.date)}`, job ? "job" : undefined, job?.id);
+    else if (b.title) audit(ctx, "schedule.entry_deleted", `Diary entry removed: ${b.title} on ${formatDayShort(b.date)}`, job ? "job" : undefined, job?.id);
     else audit(ctx, "schedule.booking_deleted", `Booking removed: ${job?.title ?? "job"} on ${formatDayShort(b.date)}`, "job", b.jobId);
   });
   return ok(true);
@@ -675,6 +690,8 @@ export interface MyBooking {
 export interface MyJob {
   id: string;
   title: string;
+  /** The saved location's name ("Oak Road", "Head office"), when the project has one. */
+  siteName?: string;
   siteAddress: string;
   what3words?: string;
   instructions?: string;
@@ -700,7 +717,24 @@ export interface MyWork {
   updates?: JobUpdate[];
   /** Their own leave / unavailability (added by the My work route). */
   absences?: Absence[];
+  /** Diary entries for them, or for everyone (nobody named) — never entries only for other people. */
+  entries: MyEntry[];
   generatedAt: string;
+}
+export interface MyEntry {
+  id: string;
+  title: string;
+  date: string;
+  endDate?: string;
+  startTime?: string;
+  endTime?: string;
+  notes?: string;
+  /** Nobody named on it: it's for everyone. */
+  everyone: boolean;
+  /** A scheduled task (and whether it's done). */
+  task?: { id: string; done: boolean; /** Assigned to them, so they can tick it off. */ mine: boolean };
+  /** Linked project's name and site, only for projects they're booked on. */
+  job?: Pick<MyJob, "id" | "title" | "siteName" | "siteAddress" | "what3words">;
 }
 
 /**
@@ -729,6 +763,7 @@ function toMyJob(ctx: Ctx, j: Job): MyJob {
   return {
     id: j.id,
     title: j.title,
+    siteName: j.locationId ? scoped(ctx).get<Location>("locations", j.locationId)?.name : undefined,
     siteAddress: j.siteAddress || j.location,
     what3words: j.what3words,
     instructions: j.sharedNotes,
@@ -744,8 +779,9 @@ export function myWork(ctx: Ctx): Result<MyWork> {
   if (no) return no;
   const person = myPerson(ctx);
   const base = { businessName: ctx.org.name, wordmarkOnDark: ctx.org.wordmark?.onDark, sample: ctx.org.dataMode === "sample", today: todayKey(), generatedAt: now() };
-  if (!person) return ok({ ...base, person: null, bookings: [], tasks: [], materials: [] });
-  const bookings = accessibleBookings(ctx, person);
+  if (!person) return ok({ ...base, person: null, bookings: [], tasks: [], materials: [], entries: [] });
+  // Project work (allocations) gives access to the project; diary entries are listed separately below.
+  const bookings = accessibleBookings(ctx, person).filter((b) => !b.title);
   const jobIds = new Set(bookings.map((b) => b.jobId));
   const people = new Map(scoped(ctx).list<Person>("people").map((p) => [p.id, p.name]));
   const jobs = new Map<string, MyJob>();
@@ -775,7 +811,28 @@ export function myWork(ctx: Ctx): Result<MyWork> {
     .list<Material>("materials")
     .filter((m) => jobIds.has(m.jobId))
     .map((m) => ({ id: m.id, jobId: m.jobId, item: m.item, quantity: m.quantity, status: m.status, neededBy: m.neededBy }));
-  return ok({ ...base, person: { id: person.id, name: person.name, kind: person.kind, trade: person.trade, company: person.company }, bookings: out, tasks, materials });
+  // Diary entries: theirs, or for everyone (nobody named). Entries only for other people are never included.
+  const taskById = new Map(scoped(ctx).list<Task>("tasks").map((t) => [t.id, t]));
+  const entries: MyEntry[] = scoped(ctx)
+    .list<Booking>("bookings", { where: "title IS NOT NULL AND title <> '' AND COALESCE(end_date, date) >= ?", params: [today], order: "date, start_time" })
+    .filter((b) => b.personIds.length === 0 || b.personIds.includes(person.id))
+    .filter((b) => !b.jobId || !getJob(ctx, b.jobId)?.archivedAt)
+    .map((b) => {
+      const j = b.jobId ? jobs.get(b.jobId) : undefined;
+      return {
+        id: b.id,
+        title: b.title!,
+        date: b.date,
+        endDate: b.endDate,
+        startTime: b.startTime,
+        endTime: b.endTime,
+        notes: b.notes,
+        everyone: b.personIds.length === 0,
+        ...(b.taskId && taskById.has(b.taskId) ? { task: { id: b.taskId, done: !!taskById.get(b.taskId)!.done, mine: taskById.get(b.taskId)!.assignedPersonId === person.id } } : {}),
+        ...(j ? { job: { id: j.id, title: j.title, siteName: j.siteName, siteAddress: j.siteAddress, what3words: j.what3words } } : {}),
+      };
+    });
+  return ok({ ...base, person: { id: person.id, name: person.name, kind: person.kind, trade: person.trade, company: person.company }, bookings: out, tasks, materials, entries });
 }
 
 /** A worker ticks off a task that was assigned to them — and only that. */

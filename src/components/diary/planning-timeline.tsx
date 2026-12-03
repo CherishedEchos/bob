@@ -15,6 +15,7 @@
  * just changes the columns. Both sections share one column template and one
  * scroll container, so dates always line up.
  */
+import { useStore } from "@/lib/store/store";
 import * as React from "react";
 import { AlertTriangle, CalendarRange, ChevronDown } from "lucide-react";
 import { addDays, formatDayLong, formatDayShort } from "@/lib/dates";
@@ -181,6 +182,7 @@ function SectionLabel({ title, hint, icon: Icon, open, count, onToggle }: { titl
 
 /** One project across its planned dates. The name is written on the bar — colour is only a second cue. */
 function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: PlannedProject; days: string[]; today: string; cols: string; month: boolean; allocated: boolean; onOpen: () => void }) {
+  const { data } = useStore();
   const tone = jobTone(p.job.id);
   // An extended project is drawn as its original plan plus a hatched extension (from the day after the original finish).
   type Part = { kind: "plan" | "ext"; start: string; end: string };
@@ -189,7 +191,7 @@ function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: Pla
   const extDays = p.originalEnd ? calendarDays(p.originalEnd, p.end) : 0;
   const dates = p.start === p.end ? formatDayShort(p.start) : `${formatDayShort(p.start)} – ${formatDayShort(p.end)}`;
   const town = jobTown(p.job);
-  const head = projectHeading(p.job);
+  const head = projectHeading(p.job, data.locations);
   const label = `${town ? `${town}: ` : ""}${p.job.title}, ${p.job.customerName}. Planned ${dates}${p.originalEnd ? ` (extended from ${formatDayShort(p.originalEnd)})` : ""}.${allocated ? "" : " No one allocated in this period."}`;
   return (
     <div className="grid border-b border-grid" style={{ gridTemplateColumns: `${LABEL_W}px ${cols}` }}>

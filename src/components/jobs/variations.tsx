@@ -2,14 +2,15 @@
 
 /**
  * Extras on a job (stored as variations). The figures read plainly:
- * original agreed price + approved extras = revised agreed total, with
+ * base contract value + approved extras = total agreed value, with
  * proposed extras shown separately and never counted. Recording an approval
  * says who logged it, when and how the customer said so — it never implies the
  * customer approved in Bob. Nothing here invoices or emails anyone.
  */
 import * as React from "react";
 import { AlertTriangle, Camera, Check, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import type { ApprovalVia, Job, Variation } from "@/lib/types";
+import type { ApprovalVia, Job, OrgConfig as Org, Variation } from "@/lib/types";
+import { approvedExtras, extraOnBasis } from "@/lib/job-financials";
 import { useStore } from "@/lib/store/store";
 import { gbp } from "@/lib/utils";
 import { newClientRef, uploadFile } from "@/lib/files/upload";
@@ -25,10 +26,10 @@ const VIA: Record<ApprovalVia, string> = { phone: "by phone", email: "by email",
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 
 /** Original price, approved extras and the revised total (proposed kept apart). Pure, for tests and the screen. */
-export function extrasSummary(job: Pick<Job, "id" | "quotedValue">, variations: Variation[]) {
-  const mine = variations.filter((v) => v.jobId === job.id);
-  const approved = mine.filter((v) => v.status === "approved").reduce((s, v) => s + v.amount, 0);
-  const proposed = mine.filter((v) => v.status === "proposed").reduce((s, v) => s + v.amount, 0);
+export function extrasSummary(job: Pick<Job, "id" | "quotedValue">, variations: Variation[], finance?: Org["finance"]) {
+  const mine = variations.filter((v) => v.jobId === job.id && !v.deletedAt);
+  const approved = approvedExtras(job.id, mine, finance);
+  const proposed = mine.filter((v) => v.status === "proposed").reduce((s, v) => s + extraOnBasis(v, finance), 0);
   const r = (n: number) => Math.round(n * 100) / 100;
   return { original: r(job.quotedValue), approved: r(approved), revised: r(job.quotedValue + approved), proposed: r(proposed), count: mine.length };
 }
@@ -36,7 +37,7 @@ export function extrasSummary(job: Pick<Job, "id" | "quotedValue">, variations: 
 export function ExtrasPanel({ job }: { job: Job }) {
   const { data, can, org } = useStore();
   const list = data.variations.filter((v) => v.jobId === job.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const sum = extrasSummary(job, data.variations);
+  const sum = extrasSummary(job, data.variations, org.finance);
   const defaultVat: Variation["amountsAre"] = org.finance.vatRegistered === false ? "no_vat" : org.finance.pricesAre === "inclusive" ? "inclusive" : org.finance.vatRegistered ? "exclusive" : "no_vat";
   const [adding, setAdding] = React.useState(false);
   const write = can("quotes.write");
@@ -45,16 +46,16 @@ export function ExtrasPanel({ job }: { job: Job }) {
     <div className="flex flex-col gap-5">
       <section aria-label="Agreed price with extras" className="panel grid grid-cols-1 overflow-hidden sm:grid-cols-3">
         {[
-          { label: "Original agreed price", value: sum.original, cls: "text-heading" },
+          { label: "Base contract value", value: sum.original, cls: "text-heading", empty: !sum.original },
           { label: "Approved extras", value: sum.approved, cls: "text-heading", prefix: "+ " },
-          { label: "Revised agreed total", value: sum.revised, cls: "text-heading font-bold", strong: true },
+          { label: "Total agreed value", value: sum.revised, cls: "text-heading font-bold", strong: true, empty: !sum.revised },
         ].map((c, i) => (
           <div key={c.label} className={i ? "border-t border-line px-5 py-4 sm:border-l sm:border-t-0" : "px-5 py-4"}>
             <div className="text-[14px] font-medium text-subtle">{c.label}</div>
             <div className={`mt-0.5 tabular ${c.strong ? "text-[30px]" : "text-[24px]"} font-semibold leading-tight ${c.cls}`} data-testid={c.strong ? "revised-total" : undefined}>
-              {c.prefix ?? ""}
-              {gbp(c.value)}
+              {c.empty ? <span className="text-[20px] text-warn-fg">Not recorded</span> : <>{c.prefix ?? ""}{gbp(c.value)}</>}
             </div>
+            {c.label === "Base contract value" && c.empty && sum.approved ? <div className="mt-0.5 text-[13px] text-warn-fg">Base price not recorded</div> : null}
           </div>
         ))}
       </section>

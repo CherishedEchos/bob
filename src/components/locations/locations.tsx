@@ -12,7 +12,7 @@ import * as React from "react";
 import { MapPin, Navigation, Pencil, Phone, Plus } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
-import type { Location } from "@/lib/types";
+import type { Job, Location } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Field, Input, NativeSelect, Textarea } from "@/components/ui/input";
@@ -41,6 +41,29 @@ export function SiteLinks({ address, what3words, className }: { address?: string
           </a>
         </Button>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * A project's site, the same everywhere (diary details, Resources, allocations): the saved
+ * location's name, the address, Directions and what3words.
+ */
+export function ProjectSite({ job, className }: { job: Pick<Job, "locationId" | "siteAddress" | "location" | "what3words">; className?: string }) {
+  const { data } = useStore();
+  const l = job.locationId ? (data.locations ?? []).find((x) => x.id === job.locationId) : undefined;
+  const address = job.siteAddress || l?.address || "";
+  const w3w = job.what3words || l?.what3words;
+  return (
+    <div className={cn("text-[15px]", className)} data-testid="project-site">
+      <p className="flex items-start gap-1.5">
+        <MapPin className="mt-0.5 size-4 shrink-0 text-subtle" aria-hidden />
+        <span className="min-w-0">
+          <span className="block font-semibold text-heading">{l?.name || job.location || "Site"}</span>
+          {address ? <span className="block break-words text-muted-foreground">{address}</span> : <span className="block text-muted-foreground">No site address recorded</span>}
+        </span>
+      </p>
+      <SiteLinks address={address || undefined} what3words={w3w} className="mt-2" />
     </div>
   );
 }

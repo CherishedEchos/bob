@@ -30,6 +30,7 @@ import { runReadTool } from "./tools";
 import { findTender, lostDates, tenders } from "./tools-tenders";
 import { NEEDS_ORDERING, WHO_IS_ON, needsOrdering, whoIsOn } from "./schedule-answers";
 import { friendlyError } from "./friendly";
+import { commercialFigures, commercialRows } from "@/server/services/commercial";
 import { HANDOVER_REQUEST, OUTSTANDING_ON, jobOutstanding, MERCHANTS_TO_CONTACT, NEEDS_QUOTING, ON_HOLIDAY, PRIORITISE, READY_TO_INVOICE, WHO_IS_AVAILABLE, handoverHelp, merchantsToContact, DOUBLE_BOOKED, doubleBookings, needsQuoting, onHoliday, personPriorities, readyToInvoice, whoIsAvailable } from "./extra-answers";
 import { mentionScore, resolveCustomers, resolveEnquiries, resolveJobs } from "./resolve";
 import {
@@ -480,6 +481,15 @@ async function route(t: Turn, text: string, lower: string) {
   if (/\b(has|did|have)\b.*\bpaid\b.*\bdeposit\b|\bdeposit\b.*\b(paid|in)\b\??$/.test(lower) && !/\bwho\b/.test(lower)) return runFlow(t, { type: "deposit_check", text });
   if (/\bwho('?s| has| hasn'?t| is)?\b.*\b(not|n'?t)\b.*\bpaid\b.*\bdeposit|\bdeposits? (outstanding|owed|due|waiting)|\bwaiting (on|for) deposits?\b/.test(lower)) return depositsOwed(t);
   if (/\boverdue\b.*\binvoice|\binvoices?\b.*\boverdue\b/.test(lower)) return invoicesReply(t, true);
+  // Commercial questions — the same figures as Money → Commercial overview.
+  if (/\b(costing|cost(?:s|ing)? (?:us|me))\b.*\bmost\b|\bmost expensive jobs?\b|\bbiggest costs?\b|\bwhich jobs? (?:has|have) (?:the )?(?:most|highest) costs?\b/.test(lower)) return commercialReply(t, { sort: "costs" });
+  if (/\bmost profitable\b|\bmade (?:us |me )?the most (?:money|profit)\b|\bbest margins?\b|\bhighest (?:gross )?profit\b/.test(lower)) return commercialReply(t, { sort: "profit" });
+  {
+    const spent = text.match(/\b(?:how much|what)\b.*\b(?:spent|spend|costs?)\b\s+(?:on|for)\s+(?:the\s+)?(.+?)[?.!]*$/i);
+    if (spent && !/\b(add|log|record|put)\b/.test(lower)) return commercialReply(t, { query: spent[1], focus: "costs" });
+    const overview = text.match(/\bcommercial (?:overview|position|picture|profile|figures)\s+(?:for|of|on)\s+(?:the\s+)?(.+?)[?.!]*$/i) ?? text.match(/\bhow(?:'s| is)\s+(?:the\s+)?(.+?)\s+doing financially\b/i);
+    if (overview) return commercialReply(t, { query: overview[1] });
+  }
   if (/\b(who('?s| has| hasn'?t| is)? (not |n'?t )?paid( me)?|who owes|how much (money )?(am i|is|are we|are us|is the business|do we have) owed|how much (money )?(do people|are we) owe|what('?s| are) we owed|how much (money )?is outstanding|money (owed|outstanding)|outstanding (invoices|money|payments)|show (me )?(my )?(outstanding )?invoices|unpaid invoices)\b/.test(lower))
     return invoicesReply(t, false);
   if (/\b(check|sync|look at|any new) (my )?(e-?mails?|inbox)\b/.test(lower)) return checkInbox(t);
@@ -781,6 +791,56 @@ function invoicesReply(t: Turn, overdueOnly: boolean) {
   const who = [...new Set([...list.map((i) => i.customerName), ...m.depositsAwaited.map((d) => d.customerName)])];
   say(t, `You're owed ${listNames(bits)}. That's from ${listNames(who, 4)}. (${sourceNote(m)})${m.draftsCount ? ` ${plural(m.draftsCount, "draft invoice hasn't", "draft invoices haven't")} been sent yet, so ${m.draftsCount === 1 ? "isn't" : "aren't"} counted.` : ""}`, {
     cards: [...cards, ...(m.depositsAwaited.length ? [{ type: "jobs" as const, ids: m.depositsAwaited.map((d) => d.jobId), show: "deposit" as const }] : [])],
+  });
+}
+
+/** Commercial answers in the agreed wording, from the same rows and maths as Money. */
+function commercialReply(t: Turn, o: { sort?: "costs" | "profit"; query?: string; focus?: "costs" }) {
+  if (financeDenied(t)) return;
+  let rows = commercialRows(t.ctx);
+  if (o.query) {
+    const q = o.query.replace(/\b(job|jobs|the)\b/gi, " ").replace(/\s+/g, " ").trim();
+    const ids = new Set(resolveJobs(t.ctx, q, { includeClosed: true }).jobs.map((j) => j.id));
+    rows = rows.filter((r) => ids.has(r.job.id));
+    if (!rows.length) return say(t, `I couldn't find a project matching "${q}" in Money.`);
+    if (rows.length > 1 && o.focus !== "costs") {
+      return say(t, `A few projects match: ${listNames(rows.slice(0, 4).map((r) => `${r.job.title} (${r.job.customerName})`))}. Which one?`, { cards: [{ type: "jobs", ids: rows.slice(0, 4).map((r) => r.job.id) }] });
+    }
+  }
+  const costsLine = (r: (typeof rows)[number]) => {
+    const f = commercialFigures(r);
+    const missing = f.recorded_costs.missing_types.length ? ` (no ${f.recorded_costs.missing_types.join(" or ")} costs recorded)` : "";
+    return `${gbp(r.fin.costs.total)}${missing}`;
+  };
+  const pos = (r: (typeof rows)[number]) => {
+    const p = commercialFigures(r).position;
+    if (p.amount === null) return p.label;
+    return `${p.label}: ${gbp(p.amount)}${p.margin !== null && p.margin !== undefined ? ` (${p.margin}% gross margin)` : ""}${"note" in p && p.note ? ` — ${p.note}` : ""}`;
+  };
+  const value = (r: (typeof rows)[number]) => {
+    const f = commercialFigures(r);
+    return `Base contract value ${typeof f.base_contract_value === "number" ? gbp(f.base_contract_value) : "Not recorded"}, approved extras ${gbp(f.approved_extras)}, total agreed value ${typeof f.total_agreed_value === "number" ? gbp(f.total_agreed_value) : "Not recorded"}`;
+  };
+  if (o.sort === "costs") {
+    const top = rows.filter((r) => r.fin.costs.total > 0).sort((a, b) => b.fin.costs.total - a.fin.costs.total).slice(0, 5);
+    if (!top.length) return say(t, "No costs are recorded on any project yet, so I can't say which is costing most.");
+    return say(t, `By recorded costs: ${top.map((r, i) => `${i + 1}) ${r.job.title} (${r.job.customerName}) — ${costsLine(r)}`).join("; ")}. Same figures as Money → Commercial overview.`, { cards: [{ type: "jobs", ids: top.map((r) => r.job.id) }] });
+  }
+  if (o.sort === "profit") {
+    const done = rows.filter((r) => r.job.status === "completed" && r.fin.profit !== null).sort((a, b) => (b.fin.profit ?? 0) - (a.fin.profit ?? 0)).slice(0, 5);
+    if (!done.length) return say(t, "No completed project has costs recorded yet, so there's no gross profit to compare. Missing costs are never counted as zero.");
+    return say(t, `Completed projects by gross profit: ${done.map((r, i) => `${i + 1}) ${r.job.title} (${r.job.customerName}) — ${pos(r)}`).join("; ")}. Live projects aren't included — they don't have a profit until they're finished.`, { cards: [{ type: "jobs", ids: done.map((r) => r.job.id) }] });
+  }
+  if (o.focus === "costs") {
+    const total = rows.reduce((s, r) => s + r.fin.costs.total, 0);
+    if (rows.length === 1) return say(t, `Recorded costs on ${rows[0].job.title} (${rows[0].job.customerName}): ${costsLine(rows[0])}.`, { cards: [{ type: "job_detail", jobId: rows[0].job.id }] });
+    return say(t, `Recorded costs on ${plural(rows.length, "matching project")}: ${gbp(total)} — ${listNames(rows.map((r) => `${r.job.title} ${costsLine(r)}`))}.`, { cards: [{ type: "jobs", ids: rows.map((r) => r.job.id) }] });
+  }
+  const r = rows[0];
+  if (!r) return say(t, "Which project? Tell me the customer, street or type of work.");
+  const f = commercialFigures(r);
+  say(t, `${r.job.title} (${r.job.customerName}, ${f.status}). ${value(r)}. Recorded costs ${costsLine(r)}. Amount invoiced ${gbp(f.amount_invoiced)}, payments received ${gbp(f.payments_received)}, outstanding balance ${gbp(f.outstanding_balance)}. ${pos(r)}.`, {
+    cards: [{ type: "job_detail", jobId: r.job.id }],
   });
 }
 
@@ -1285,7 +1345,9 @@ async function jobLookupFlow(t: Turn, f: LookupFlow) {
   if (j.notes[0]) text += ` Latest note: "${j.notes[0].text}"`;
   if (can(t.ctx.role, "finance.read")) {
     const fin = jobFinance(j, F.listPayments(t.ctx), R.listExpenses(t.ctx));
-    text += ` Money: ${gbp(fin.totalPaid)} of ${gbp(j.quotedValue)} paid${fin.depositOutstanding ? `, deposit of ${gbp(fin.depositOutstanding)} still due` : ""}${fin.expenses ? `; ${gbp(fin.expenses)} of costs recorded` : ""}.`;
+    const row = commercialRows(t.ctx).find((r) => r.job.id === j.id);
+    const total = row ? commercialFigures(row).total_agreed_value : j.quotedValue || "Not recorded";
+    text += ` Money: ${gbp(fin.totalPaid)} paid of a total agreed value of ${typeof total === "number" ? gbp(total) : total}${fin.depositOutstanding ? `, deposit of ${gbp(fin.depositOutstanding)} still due` : ""}${fin.expenses ? `; ${gbp(fin.expenses)} of costs recorded` : ""}.`;
   }
   say(t, text, { cards: [{ type: "job_detail", jobId: j.id }], chips: [{ kind: "open", label: "Open project", record: "job", id: j.id }] });
 }

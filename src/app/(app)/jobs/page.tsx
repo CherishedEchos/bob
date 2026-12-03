@@ -15,6 +15,13 @@ import { useUI } from "@/lib/store/ui";
 import type { Job, JobFile } from "@/lib/types";
 import { JobStatusBadge, shortDate } from "@/components/jobs/job-status";
 import { cn, gbp, todayKey } from "@/lib/utils";
+import { jobFinancials, liveWorkValue, projectValue, valueLabel } from "@/lib/job-financials";
+
+/** Same value as the project page and Money: price + approved extras, or "Not recorded". */
+function useValueOf() {
+  const { data, org } = useStore();
+  return (j: Job) => valueLabel(projectValue(jobFinancials(j, { ...data, finance: org.finance })));
+}
 import { EmptyState, PageHeader, pageActionClass } from "@/components/common/bits";
 import { JobCover, useJobCovers } from "@/components/jobs/job-cover";
 import { Input, NativeSelect } from "@/components/ui/input";
@@ -25,9 +32,8 @@ const VIEWS: View[] = ["active", "completed"];
 const VIEW_LABEL: Record<View, string> = { active: "Live", completed: "Completed" };
 const VIEW_KEY = "bob.jobs.layout";
 
-/** Shown under Active: everything not finished or lost — including projects added as Quoted, so nothing goes missing. */
-const isActiveJob = (j: Job) => !["completed", "lost"].includes(j.status) && !j.archivedAt;
-const isLiveJob = (j: Job) => isActiveJob(j) && j.status !== "quoted";
+/** Live: won work that isn't finished or lost. Projects still marked Quoted are listed under Tenders, not here. */
+const isLiveJob = (j: Job) => !["completed", "lost", "quoted"].includes(j.status) && !j.archivedAt;
 // Archived projects (kept for their money records) are off both lists; search still finds them.
 const isCompletedJob = (j: Job) => j.status === "completed" && !j.archivedAt;
 
@@ -42,7 +48,7 @@ export default function JobsPage() {
 }
 
 function Jobs() {
-  const { data, can } = useStore();
+  const { data, can, org } = useStore();
   const ui = useUI();
   const router = useRouter();
   const params = useSearchParams();
@@ -71,7 +77,7 @@ function Jobs() {
   };
   const q = query.trim().toLowerCase();
   const setView = (v: View) => router.replace(v === "active" ? "/jobs" : `/jobs?view=${v}`, { scroll: false });
-  const test = view === "active" ? isActiveJob : isCompletedJob;
+  const test = view === "active" ? isLiveJob : isCompletedJob;
   const list = data.jobs
     .filter((j) => (q ? true : test(j)))
     .filter((j) => !q || [j.title, j.customerName, j.location, j.siteAddress, j.description].some((x) => x?.toLowerCase().includes(q)))
@@ -80,7 +86,8 @@ function Jobs() {
   const active = data.jobs.filter(isLiveJob);
   const quotedCount = data.jobs.filter((j) => j.status === "quoted").length;
   const inProgress = active.filter((j) => j.status === "in_progress" || j.status === "snagging").length;
-  const count = (v: View) => data.jobs.filter(v === "active" ? isActiveJob : isCompletedJob).length;
+  const count = (v: View) => data.jobs.filter(v === "active" ? isLiveJob : isCompletedJob).length;
+  const work = liveWorkValue(active, { ...data, finance: org.finance });
 
   return (
     <div className="flex flex-col gap-5 lg:gap-6">
@@ -89,8 +96,8 @@ function Jobs() {
         subtitle={
           <span className="tabular">
             {active.length} live · {inProgress} in progress
-            {quotedCount ? ` · ${quotedCount} quoted` : ""}
-            {finance ? ` · ${gbp(active.reduce((s, j) => s + j.quotedValue, 0))} of work` : ""}
+            {quotedCount ? ` · ${quotedCount} quoted (in Tenders)` : ""}
+            {finance ? ` · ${gbp(work.total)} of live work${work.unpriced ? ` · ${work.unpriced} with no value recorded` : ""}` : ""}
           </span>
         }
         actions={
@@ -200,6 +207,7 @@ function Jobs() {
 }
 
 function JobCard({ job: j, cover, finance, today, onOpen }: { job: Job; cover?: JobFile; finance: boolean; today: string; onOpen: () => void }) {
+  const valueOf = useValueOf();
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-line transition-shadow duration-150 hover:shadow-[var(--shadow-md)]">
       <JobCover job={j} file={cover} className="aspect-[16/10] w-full">
@@ -230,7 +238,7 @@ function JobCard({ job: j, cover, finance, today, onOpen }: { job: Job; cover?: 
           <span className="tabular text-[14px] text-muted-foreground">
             {shortDate(j.startDate, today)} – {shortDate(j.endDate, today)}
           </span>
-          {finance ? <span className="text-[16px] font-bold tabular text-heading">{gbp(j.quotedValue)}</span> : null}
+          {finance ? <span className="text-[16px] font-bold tabular text-heading">{valueOf(j)}</span> : null}
         </div>
       </div>
     </article>
@@ -241,6 +249,7 @@ function JobCard({ job: j, cover, finance, today, onOpen }: { job: Job; cover?: 
 const LIST_COLS = "lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1.4fr)_minmax(0,1fr)_150px_96px_96px_110px] xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_160px_104px_104px_120px]";
 
 function JobList({ jobs, covers, today, finance, onOpen }: { jobs: Job[]; covers: Map<string, JobFile>; today: string; finance: boolean; onOpen: (j: Job) => void }) {
+  const valueOf = useValueOf();
   const head = "text-[13px] font-semibold text-subtle";
   return (
     <div className="panel overflow-hidden">
@@ -270,7 +279,7 @@ function JobList({ jobs, covers, today, finance, onOpen }: { jobs: Job[]; covers
                   <span className="tabular text-[13.5px] text-subtle">
                     {shortDate(j.startDate, today)} – {shortDate(j.endDate, today)}
                   </span>
-                  {finance ? <span className="ml-auto text-[15px] font-bold tabular text-heading">{gbp(j.quotedValue)}</span> : null}
+                  {finance ? <span className="ml-auto text-[15px] font-bold tabular text-heading">{valueOf(j)}</span> : null}
                 </div>
               </div>
             </div>
@@ -281,7 +290,7 @@ function JobList({ jobs, covers, today, finance, onOpen }: { jobs: Job[]; covers
             </div>
             <div className="hidden text-[14.5px] tabular text-foreground lg:block">{shortDate(j.startDate, today)}</div>
             <div className="hidden text-[14.5px] tabular text-foreground lg:block">{shortDate(j.endDate, today)}</div>
-            <div className="hidden text-right text-[15px] font-bold tabular text-heading lg:block">{finance ? gbp(j.quotedValue) : null}</div>
+            <div className="hidden text-right text-[15px] font-bold tabular text-heading lg:block">{finance ? valueOf(j) : null}</div>
           </li>
         ))}
       </ul>

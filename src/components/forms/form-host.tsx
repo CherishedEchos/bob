@@ -21,7 +21,8 @@ import { Field, Input, NativeSelect, Textarea } from "@/components/ui/input";
 import { W3W_HELP, normaliseW3w } from "@/lib/validation";
 import { MoneyRow } from "@/components/common/bits";
 import { toast } from "@/components/ui/toaster";
-import { BillForm, BookingForm, MaterialForm, MerchantForm, PersonForm } from "./team-forms";
+import { BillForm, MaterialForm, MerchantForm, PersonForm } from "./team-forms";
+import { BookingOrTaskForm, TaskSlotForm } from "./task-slot-form";
 import { LocationForm, LocationPicker, type SiteChoice } from "@/components/locations/locations";
 
 const TITLES: Record<FormPrefill["form"], [string, string]> = {
@@ -36,6 +37,7 @@ const TITLES: Record<FormPrefill["form"], [string, string]> = {
   booking: ["Allocate resource", "Pick the project, the days and times, and who's on it."],
   location: ["Location", "Where the work happens. A customer can have several."],
   entry: ["Diary entry", "Type what's happening. Link a project only if it's relevant."],
+  "task-slot": ["Schedule a task", "Put a task in the diary. Without a set time it won't block anyone's day."],
   person: ["Add person", "Add them now and book them straight away. Invite them to Bob whenever you're ready."],
   material: ["Add to order list", "What the project needs, and where it's coming from."],
   merchant: ["Merchant", "A supplier you order from. Never put passwords here — link your password manager instead."],
@@ -57,9 +59,10 @@ export function FormHost() {
           {form.form === "invoice" ? <InvoiceForm prefill={form} /> : null}
           {form.form === "expense" ? <ExpenseForm prefill={form} /> : null}
           {form.form === "quote" ? <QuoteForm prefill={form} /> : null}
-          {form.form === "booking" ? <BookingForm prefill={form} /> : null}
+          {form.form === "booking" ? <BookingOrTaskForm prefill={form} /> : null}
           {form.form === "location" ? <LocationForm customerId={form.customerId} locationId={form.locationId} /> : null}
-          {form.form === "entry" ? <BookingForm prefill={{ ...form, form: "booking" }} entry startTime={form.startTime} /> : null}
+          {form.form === "entry" ? <BookingOrTaskForm prefill={{ ...form, form: "booking" }} entry startTime={form.startTime} /> : null}
+          {form.form === "task-slot" ? <TaskSlotForm prefill={form} /> : null}
           {form.form === "person" ? <PersonForm prefill={form} /> : null}
           {form.form === "material" ? <MaterialForm prefill={form} /> : null}
           {form.form === "bill" ? <BillForm prefill={form} /> : null}
@@ -454,14 +457,36 @@ function ReminderForm({ prefill }: { prefill: Extract<FormPrefill, { form: "remi
 /* -------------------------------- Enquiry -------------------------------- */
 
 function EnquiryForm() {
-  const { actions } = useStore();
+  const { actions, data } = useStore();
   const ui = useUI();
-  const f = useFormState({ customerName: "", phone: "", email: "", instagramHandle: "", source: "phone", title: "", location: "", description: "", priority: "medium", followUpDate: "" });
+  const f = useFormState({ customerName: "", customerId: "", phone: "", email: "", instagramHandle: "", source: "phone", title: "", location: "", siteAddress: "", description: "", priority: "medium", followUpDate: "" });
   const { values, errors, set } = f;
+  // Once an existing customer is chosen, one of their saved locations can fill the site (optional). Never their contact address.
+  const [site, setSite] = React.useState<SiteChoice>(null);
+  const chosen = data.customers.find((c) => c.id === values.customerId);
+  const savedSite = site && "locationId" in site ? (data.locations ?? []).find((l) => l.id === site.locationId) : undefined;
+  const q = values.customerName.trim().toLowerCase();
+  const matches = !values.customerId && q.length >= 2 ? data.customers.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 3) : [];
+  const pickCustomer = (id: string) => {
+    const c = data.customers.find((x) => x.id === id);
+    setSite(null);
+    f.setValues((v) => ({ ...v, customerId: id, customerName: c?.name ?? v.customerName, siteAddress: "" }));
+  };
+  const chooseSite = (c: SiteChoice) => {
+    setSite(c);
+    const l = c && "locationId" in c ? (data.locations ?? []).find((x) => x.id === c.locationId) : undefined;
+    const town = l ? l.address.split(",").map((x) => x.trim()).filter((x) => x && !/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(x)).at(-1) : undefined;
+    f.setValues((v) => ({ ...v, siteAddress: l ? l.address : c ? v.siteAddress : "", location: v.location || town || v.location }));
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     f.setBusy(true);
-    const res = await actions.createEnquiry(values);
+    const res = await actions.createEnquiry({
+      ...values,
+      customerId: values.customerId || undefined,
+      ...(site && "locationId" in site ? { locationId: site.locationId } : {}),
+      ...(site && "newLocation" in site ? { newLocation: site.newLocation, siteAddress: "" } : {}),
+    });
     f.setBusy(false);
     if (!res.ok) return f.setErrors(res.errors);
     toast(`Enquiry added for ${values.customerName}`);
@@ -472,9 +497,30 @@ function EnquiryForm() {
     <form onSubmit={submit} noValidate className="space-y-4">
       <FormError errors={errors} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Name" htmlFor="ef-name" error={errors.customerName} className="sm:col-span-2">
-          <Input id="ef-name" value={values.customerName} onChange={set("customerName")} autoFocus aria-invalid={!!errors.customerName} />
-        </Field>
+        {chosen ? (
+          <p className="rounded-xl bg-selected px-3 py-2 text-[15px] sm:col-span-2">
+            For existing customer <strong>{chosen.name}</strong>.{" "}
+            <button type="button" className="font-semibold text-accent-fg" onClick={() => { setSite(null); f.setValues((v) => ({ ...v, customerId: "", siteAddress: "" })); }}>
+              Change
+            </button>
+          </p>
+        ) : (
+          <>
+            <Field label="Name" htmlFor="ef-name" error={errors.customerName} className="sm:col-span-2">
+              <Input id="ef-name" value={values.customerName} onChange={set("customerName")} autoFocus autoComplete="off" aria-invalid={!!errors.customerName} />
+            </Field>
+            {matches.length ? (
+              <div className="-mt-2 flex flex-col gap-1.5 sm:col-span-2" role="group" aria-label="Existing customers">
+                {matches.map((c) => (
+                  <button key={c.id} type="button" onClick={() => pickCustomer(c.id)} className="rounded-lg bg-surface-2 px-3 py-2 text-left text-[15px] hover:bg-surface-3">
+                    Use existing customer: <strong>{c.name}</strong>
+                    {c.town ? ` · ${c.town}` : ""}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </>
+        )}
         <Field label="How did it come in?" htmlFor="ef-src">
           <NativeSelect id="ef-src" value={values.source} onChange={set("source")}>
             {ENQUIRY_SOURCES.map((s) => (
@@ -499,6 +545,22 @@ function EnquiryForm() {
         <Field label="Where?" htmlFor="ef-loc" error={errors.location}>
           <Input id="ef-loc" value={values.location} onChange={set("location")} aria-invalid={!!errors.location} />
         </Field>
+        {chosen ? (
+          <div className="sm:col-span-2">
+            <LocationPicker customerId={chosen.id} value={site} onChange={chooseSite} />
+            {errors.locationId ? <p className="mt-1 text-[14px] text-danger-fg">{errors.locationId}</p> : null}
+          </div>
+        ) : null}
+        {chosen && !(site && "newLocation" in site) ? (
+          <Field label="Site address (optional)" htmlFor="ef-site" error={errors.siteAddress} hint="Where the work is. A customer's contact address is never assumed to be the site." className="sm:col-span-2">
+            <Input id="ef-site" value={values.siteAddress} onChange={set("siteAddress")} placeholder="e.g. 7 High Street, Lingfield, RH7 6AA" />
+          </Field>
+        ) : null}
+        {savedSite?.what3words ? (
+          <p className="text-[14.5px] text-subtle sm:col-span-2" data-testid="enquiry-w3w">
+            what3words: <span className="font-medium text-foreground">{"///"}{savedSite.what3words.replace(/^\/+/, "")}</span> — from the saved location, carried to the project.
+          </p>
+        ) : null}
         <Field label="Details" htmlFor="ef-desc" className="sm:col-span-2">
           <Textarea id="ef-desc" value={values.description} onChange={set("description")} />
         </Field>

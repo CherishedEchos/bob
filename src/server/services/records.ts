@@ -10,7 +10,7 @@ import {
 } from "@/lib/validation";
 import { ENQUIRY_STATUS_LABEL, JOB_STATUS_LABEL, EXPENSE_CATEGORY_LABEL, inferJobKind, nameMatches, normaliseText } from "@/lib/derive";
 import { gbp, uid, firstName, formatDateInline } from "@/lib/utils";
-import { scoped, tx } from "@/server/db";
+import { getDb, scoped, tx } from "@/server/db";
 import { denied, fail, ok, type Ctx, type Result } from "@/server/context";
 import { can } from "@/lib/auth/permissions";
 
@@ -134,6 +134,16 @@ export function createEnquiry(ctx: Ctx, input: unknown, extra: Partial<Enquiry> 
   if (!parsed.success) return fail("invalid", "Check the enquiry details.", toFieldErrors(parsed.error));
   const v = parsed.data;
   if (v.customerId && !getCustomer(ctx, v.customerId)) return fail("not_found", "Customer not found");
+  // Optional site: one of the chosen customer's saved locations (or a new one). Never their contact address.
+  const raw = (input ?? {}) as { locationId?: unknown; newLocation?: unknown; siteAddress?: unknown };
+  let site: { locationId?: string; siteAddress?: string } = {};
+  if (v.customerId && (raw.locationId || raw.newLocation)) {
+    const r = resolveSite(ctx, v.customerId, { locationId: raw.locationId, newLocation: raw.newLocation });
+    if (!r.ok) return r;
+    if (r.value) site = { locationId: r.value.locationId, siteAddress: r.value.siteAddress };
+  }
+  const typedSite = typeof raw.siteAddress === "string" ? raw.siteAddress.trim().slice(0, 300) : "";
+  if (typedSite) site.siteAddress = typedSite;
   const at = now();
   const enquiry: Enquiry = {
     id: uid("enq"),
@@ -156,6 +166,8 @@ export function createEnquiry(ctx: Ctx, input: unknown, extra: Partial<Enquiry> 
       ? [{ id: uid("msg"), direction: "inbound", at, body: v.description, channel: v.source === "phone" ? "phone" : "manual" }]
       : [],
     suggestedReply: `Hi ${firstName(v.customerName)},\n\nThanks for getting in touch about the ${v.title.toLowerCase()}. Could you send over a few photos and rough measurements? Then we can arrange a time to come and have a look.\n\n${ctx.org.assistant.signOff}`,
+    ...(site.siteAddress ? { siteAddress: site.siteAddress } : {}),
+    ...(site.locationId ? { locationId: site.locationId } : {}),
     ...extra,
   };
   tx(() => {
@@ -404,6 +416,34 @@ export function setJobStatus(ctx: Ctx, id: string, status: JobStatus): Result<Jo
   return ok(updated);
 }
 
+/**
+ * A quoted project (on the Tenders page) decided: won moves the same record to Live Projects
+ * (awaiting deposit when a deposit is set, otherwise scheduled); lost sends it to the Lost tab.
+ * Idempotent — a project that has already moved on is returned unchanged, nothing is copied.
+ */
+export function decideQuotedProject(ctx: Ctx, id: string, outcome: "won" | "lost"): Result<Job> {
+  // Admins only (quotes.write). Staff keep their usual project status changes via setJobStatus.
+  const no = denied(ctx, "jobs.write") ?? denied(ctx, "quotes.write");
+  if (no) return no;
+  const j = getJob(ctx, id);
+  if (!j) return fail("not_found", "Project not found");
+  if (outcome !== "won" && outcome !== "lost") return fail("invalid", "Choose won or lost");
+  if (j.status !== "quoted") return ok(j);
+  const status: JobStatus = outcome === "lost" ? "lost" : j.depositRequired > 0 ? "awaiting_deposit" : "scheduled";
+  const updated = tx(() => {
+    scoped(ctx).update<Job>("jobs", id, { status });
+    audit(
+      ctx,
+      outcome === "won" ? "job.quote_won" : "job.quote_lost",
+      outcome === "won" ? `${j.customerName}'s ${j.title.toLowerCase()} marked as won — moved to Live Projects (${JOB_STATUS_LABEL[status]})` : `${j.customerName}'s ${j.title.toLowerCase()} marked as lost`,
+      "job",
+      id,
+    );
+    return getJob(ctx, id)!;
+  });
+  return ok(updated);
+}
+
 export function addJobNote(ctx: Ctx, id: string, text: string): Result<Note> {
   const no = denied(ctx, "notes.write");
   if (no) return no;
@@ -468,6 +508,8 @@ export function updateTask(ctx: Ctx, id: string, patch: unknown): Result<Task> {
   if (v.assignedPersonId && !scoped(ctx).get("people", v.assignedPersonId)) return fail("not_found", "That person isn't in your team.");
   const updated = tx(() => {
     const u = scoped(ctx).update<Task>("tasks", id, v)!;
+    // Its diary slot (if scheduled) shows the task's title.
+    if (v.title && v.title !== t.title) getDb().prepare("UPDATE bookings SET title = ? WHERE org_id = ? AND task_id = ?").run(v.title, ctx.orgId, id);
     audit(ctx, "task.updated", `Reminder changed: ${u.title}${v.dueDate ? ` (due ${formatDateInline(v.dueDate)})` : ""}`, "task", id);
     return u;
   });
@@ -495,6 +537,8 @@ export function deleteTask(ctx: Ctx, id: string): Result<Task> {
   if (!t) return fail("not_found", "Reminder not found");
   tx(() => {
     scoped(ctx).remove("tasks", id);
+    // A deleted task leaves the diary too (removing the slot alone never deletes the task).
+    getDb().prepare("DELETE FROM bookings WHERE org_id = ? AND task_id = ?").run(ctx.orgId, id);
     audit(ctx, "task.deleted", `Reminder removed: ${t.title}`, "task", id);
   });
   return ok(t);
@@ -651,7 +695,8 @@ export function convertToJob(ctx: Ctx, args: { enquiryId?: unknown; quoteId?: un
   }
   const customer = customerId ? getCustomer(ctx, customerId) : undefined;
   const acceptedQuote = quote ?? (e ? listQuotes(ctx).find((q) => q.enquiryId === e.id && q.status !== "declined") : undefined);
-  const site = typeof args.siteAddress === "string" && args.siteAddress.trim() ? args.siteAddress.trim() : customer?.address ?? e?.location ?? customer?.town;
+  // The tender's own site (or saved location) comes first; the contact address is only the old fallback when no site was recorded.
+  const site = typeof args.siteAddress === "string" && args.siteAddress.trim() ? args.siteAddress.trim() : e?.siteAddress?.trim() || (e?.locationId ? undefined : customer?.address ?? e?.location ?? customer?.town);
   const created = createJob(ctx, {
     customerId,
     title: e?.title ?? acceptedQuote?.description ?? "New project",

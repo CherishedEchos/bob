@@ -444,6 +444,8 @@ export interface Booking {
   createdAt: string;
   updatedAt: string;
   createdBy: string;
+  /** Set = this slot schedules a task (at most one slot per task). The task stays the record; done is the task's. */
+  taskId?: ID;
 }
 
 export type MaterialStatus = "to_order" | "ordered" | "on_site";
@@ -618,6 +620,8 @@ export interface JobUpdate {
   authorUserId?: ID;
   createdAt: string;
   updatedAt: string;
+  /** Project diary date (YYYY-MM-DD) the entry is about — today by default, may be in the past, never the future. Older entries use createdAt's date. */
+  entryDate?: string;
 }
 
 /** A change to the agreed work and price. Customer-facing; internal costs never live here. */

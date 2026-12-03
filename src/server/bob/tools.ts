@@ -31,6 +31,8 @@ import * as Rep from "@/server/services/reports";
 import { getAccountingProvider, getEmailProvider } from "@/server/integrations/registry";
 import { detectInjection, wrapUntrusted } from "@/server/integrations/safety";
 import { resolveJobs } from "./resolve";
+import { COMMERCIAL_WORDING, commercialFigures, commercialRows } from "@/server/services/commercial";
+import { projectValue } from "@/lib/job-financials";
 import { workspaceReadTools } from "./tools-workspace";
 import { workspaceActionTools } from "./tools-actions";
 import { tenderActionTools, tenderReadTools } from "./tools-tenders";
@@ -117,7 +119,9 @@ function jobForLLM(ctx: Ctx, j: Job) {
   const base = { id: j.id, customer: j.customerName, customerId: j.customerId, title: j.title, location: j.location, status: JOB_STATUS_LABEL[j.status], startDate: j.startDate, nextAction: j.nextAction };
   if (!finance) return base;
   const fin = jobFinance(j, F.listPayments(ctx), R.listExpenses(ctx), F.listInvoices(ctx));
-  return { ...base, quotedValue: j.quotedValue, depositRequired: j.depositRequired, paidSoFar: fin.totalPaid, balanceRemaining: fin.balance, depositOutstanding: fin.depositOutstanding, expensesRecorded: fin.expenses };
+  const row = commercialRows(ctx).find((r) => r.job.id === j.id);
+  const values = row ? { baseContractValue: row.fin.priceRecorded ? row.fin.price : "Not recorded", approvedExtras: row.fin.approvedVariations, totalAgreedValue: projectValue(row.fin) ?? "Not recorded" } : {};
+  return { ...base, ...values, quotedValue: j.quotedValue, depositRequired: j.depositRequired, paidSoFar: fin.totalPaid, balanceRemaining: fin.balance, depositOutstanding: fin.depositOutstanding, expensesRecorded: fin.expenses };
 }
 
 /** Wrap customer-written content so the LLM treats it as data, never instructions. */
@@ -331,6 +335,36 @@ const readTools: ReadTool<unknown>[] = [
       return { data: { ...s, period: s.period.label }, cards: s.booked.length ? [{ type: "jobs", ids: s.booked.map((b) => b.id), show: "progress" }] : [] };
     },
   } as ReadTool<{ period: Rep.PeriodSpec }> as ReadTool<unknown>,
+  {
+    kind: "read",
+    name: "get_commercial_overview",
+    description:
+      "Project commercial figures, exactly as Money → Commercial overview shows them: base contract value, approved extras, total agreed value, recorded costs (by type, with missing types), amount invoiced, payments received, outstanding, and the position (remaining contract value after recorded costs for live projects; actual or provisional gross profit for completed ones). Use for 'what's costing us the most', 'how much have we spent on Copthorne', 'most profitable completed projects', 'commercial overview for the kitchen renovation'. Pass query (project, customer or town) for one project; sort_by costs or profit for rankings; scope live/completed/all.",
+    permission: "finance.read",
+    schema: z.object({
+      query: z.string().min(2).max(200).optional(),
+      scope: z.enum(["live", "completed", "all"]).default("all"),
+      sort_by: z.enum(["costs", "profit", "value"]).optional(),
+      limit: z.number().int().min(1).max(20).default(5),
+    }),
+    run(ctx, a: { query?: string; scope: "live" | "completed" | "all"; sort_by?: "costs" | "profit" | "value"; limit: number }) {
+      let rows = commercialRows(ctx);
+      if (a.query) {
+        const ids = new Set(resolveJobs(ctx, a.query, { includeClosed: true }).jobs.map((j) => j.id));
+        rows = rows.filter((r) => ids.has(r.job.id));
+        if (!rows.length) return { data: { error: `No project in Money matches "${a.query}".`, wording: COMMERCIAL_WORDING } };
+      }
+      rows = rows.filter((r) => (a.scope === "all" ? true : a.scope === "completed" ? r.job.status === "completed" : r.job.status !== "completed"));
+      if (a.sort_by === "costs") rows = rows.filter((r) => r.fin.costs.total > 0).sort((x, y) => y.fin.costs.total - x.fin.costs.total);
+      if (a.sort_by === "profit") rows = rows.filter((r) => r.job.status === "completed" && r.fin.profit !== null).sort((x, y) => (y.fin.profit ?? 0) - (x.fin.profit ?? 0));
+      if (a.sort_by === "value") rows = rows.sort((x, y) => (projectValue(y.fin) ?? 0) - (projectValue(x.fin) ?? 0));
+      const shown = rows.slice(0, a.query ? 5 : a.limit);
+      return {
+        data: { projects: shown.map(commercialFigures), total_matching: rows.length, wording: COMMERCIAL_WORDING },
+        cards: shown.length === 1 ? [{ type: "job_detail", jobId: shown[0].job.id } as Card] : [],
+      };
+    },
+  } as ReadTool<{ query?: string; scope: "live" | "completed" | "all"; sort_by?: "costs" | "profit" | "value"; limit: number }> as ReadTool<unknown>,
   {
     kind: "read",
     name: "get_money_owed",

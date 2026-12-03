@@ -1,20 +1,23 @@
 "use client";
 
+import { ProjectSite } from "@/components/locations/locations";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Job } from "@/lib/types";
 import { FilesPanel } from "@/components/files/files-panel";
 import { AddUpdateButton, UpdatesTimeline } from "@/components/updates/updates-timeline";
+import { byEntryDateDesc } from "@/lib/diary-date";
 import { HANDOVER_STATUS_LABEL, downloadFile, handoverStatus, isFinished, longDate, publishedVersion, type HandoverStatus } from "@/components/reports/handover-wizard";
 import { fileUrl } from "@/lib/files/upload";
 import { FollowUpTrail, SendToCustomer } from "@/components/reports/send-to-customer";
+import { ExtrasPanel } from "@/components/jobs/variations";
 import { DeleteProjectDialog } from "@/components/common/delete-record";
 
 import * as React from "react";
 import { PackageCheck } from "lucide-react";
 import { AlarmClock, Camera, Download, FileArchive, Loader2, Mail, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Lock, Hammer, Inbox, MapPin, MoreHorizontal, Navigation, Package, Pencil, Phone, PoundSterling, ReceiptText, Trash2, UserRound } from "lucide-react";
 import type { JobTab } from "@/lib/store/ui";
-import { jobFinancials, type JobFinancials } from "@/lib/job-financials";
+import { jobFinancials, projectValue, valueLabel, type JobFinancials } from "@/lib/job-financials";
 import { JobCover, jobCovers } from "@/components/jobs/job-cover";
 import { JOB_STATUS_STYLE } from "@/components/jobs/job-status";
 import { JobCrew, JobMaterials, JobSchedule, JobTasks, SharedInstructions } from "./job-parts";
@@ -69,7 +72,7 @@ export function Section({ title, children, className }: { title: string; childre
  * Tasks, Materials, Files & photos, Handover and Money.
  */
 export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobTab }) {
-  const { data, actions, can, user } = useStore();
+  const { data, actions, can, user, org } = useStore();
   const ui = useUI();
   const j = data.jobs.find((x) => x.id === id)!;
   const money = can("finance.read");
@@ -83,9 +86,9 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
   };
   const [tab, setTabState] = React.useState<JobTab>(allowed(initialTab));
   const [deleting, setDeleting] = React.useState(false);
-  // Detailed finances live in Money now: old links (?tab=financials / extras / money) open the project's commercial profile there.
+  // Detailed finances live in Money now: old links (?tab=financials / money) open the project's commercial profile there. Extras stays here.
   React.useEffect(() => {
-    if (money && (initialTab === "financials" || initialTab === "extras" || initialTab === "money" || (initialTab as string) === "variations")) router.replace(`/invoices?project=${encodeURIComponent(id)}${initialTab === "financials" || initialTab === "money" ? "" : "&section=extras"}`);
+    if (money && (initialTab === "financials" || initialTab === "money")) router.replace(`/invoices?project=${encodeURIComponent(id)}`);
   }, [initialTab, money, id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Re-check once permissions are known, so a link straight to ?tab=extras (or financials/handover) opens it.
   React.useEffect(() => setTabState(allowed(initialTab)), [initialTab, id, money, manager]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -109,9 +112,10 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     { value: "documents", label: "Documents", count: docCount },
     { value: "schedule", label: "Resources", count: data.bookings.filter((b) => b.jobId === j.id && (b.endDate ?? b.date) >= today).length },
     { value: "materials", label: "Materials & tasks", count: data.materials.filter((m) => m.jobId === j.id && m.status === "to_order").length + data.tasks.filter((t) => !t.done && t.relatedType === "job" && t.relatedId === j.id).length },
+    ...(money ? [{ value: "extras" as const, label: "Extras", count: data.variations.filter((v) => v.jobId === j.id && v.status === "proposed" && !v.deletedAt).length || undefined }] : []),
     ...(manager ? [{ value: "handover" as const, label: "Handover" }] : []),
   ];
-  const fin = jobFinancials(j, data);
+  const fin = jobFinancials(j, { ...data, finance: org.finance });
   const covers = jobCovers(data.files);
   const mapsHref = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(j.siteAddress || j.location)}`;
 
@@ -174,7 +178,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     ) : null,
   ].filter(Boolean);
 
-  const latestUpdate = data.updates.filter((u) => u.jobId === j.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
+  const latestUpdate = data.updates.filter((u) => u.jobId === j.id).sort(byEntryDateDesc)[0];
   const updateCount = data.updates.filter((u) => u.jobId === j.id).length;
 
   return (
@@ -364,6 +368,10 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
               <JobSchedule job={j} />
             </div>
             <div className="flex flex-col gap-5">
+              <section className="panel px-5 py-4" aria-label="Site">
+                <h2 className="mb-2 text-[13.5px] font-medium text-subtle">Site</h2>
+                <ProjectSite job={j} />
+              </section>
               <div className="panel overflow-hidden [&>section:first-child]:border-t-0">
                 <JobCrew job={j} />
               </div>
@@ -384,7 +392,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
           </div>
         ) : null}
 
-
+        {tab === "extras" && money ? <ExtrasPanel job={j} /> : null}
       </div>
     </div>
   );
@@ -399,8 +407,17 @@ function ProjectMoneyLine({ fin, jobId }: { fin: JobFinancials; jobId: string })
   return (
     <section className="panel flex flex-wrap items-center gap-x-8 gap-y-2 px-5 py-3.5 sm:px-6" aria-label="Project money">
       <div>
-        <div className="text-[13px] font-medium text-subtle">Project price</div>
-        <div className="text-[18px] font-semibold tabular text-heading">{gbp(fin.contractValue)}</div>
+        <div className="text-[13px] font-medium text-subtle">Base contract value</div>
+        <div className={cn("text-[18px] font-semibold tabular", fin.priceRecorded ? "text-heading" : "text-warn-fg")}>{fin.priceRecorded ? gbp(fin.price) : "Not recorded"}</div>
+        {!fin.priceRecorded && fin.approvedVariations ? <div className="text-[12.5px] text-warn-fg">Base price not recorded</div> : null}
+      </div>
+      <div>
+        <div className="text-[13px] font-medium text-subtle">Approved extras</div>
+        <div className="text-[18px] font-semibold tabular text-heading">{gbp(fin.approvedVariations)}</div>
+      </div>
+      <div>
+        <div className="text-[13px] font-medium text-subtle">Total agreed value</div>
+        <div className={cn("text-[18px] font-semibold tabular", projectValue(fin) === null ? "text-warn-fg" : "text-heading")} data-testid="total-agreed-value">{valueLabel(projectValue(fin))}</div>
       </div>
       <div>
         <div className="text-[13px] font-medium text-subtle">Costs to date</div>
@@ -424,10 +441,10 @@ function FinancialDetail({ fin, status }: { fin: JobFinancials; status: string }
   return (
     <div className="grid gap-5 lg:grid-cols-3">
       <section className="panel px-5 py-5 sm:px-6">
-        <h2 className="text-[13.5px] font-medium text-subtle">Agreed contract value</h2>
-        <div className="t-figure mt-1">{gbp(fin.contractValue)}</div>
+        <h2 className="text-[13.5px] font-medium text-subtle">Total agreed value</h2>
+        <div className={cn("t-figure mt-1", projectValue(fin) === null && "text-subtle")}>{valueLabel(projectValue(fin))}</div>
         <dl className="mt-4 space-y-2 text-[15px]">
-          <div className="flex justify-between"><dt className="text-subtle">Agreed price</dt><dd className="tabular">{gbp(fin.price)}</dd></div>
+          <div className="flex justify-between"><dt className="text-subtle">Base contract value</dt><dd className="tabular">{fin.priceRecorded ? gbp(fin.price) : <span className="text-[14px] font-medium text-warn-fg">Not recorded</span>}</dd></div>
           <div className="flex justify-between"><dt className="text-subtle">Approved extras</dt><dd className="tabular">{gbp(fin.approvedVariations)}</dd></div>
           <div className="flex justify-between border-t border-line pt-2"><dt className="text-subtle">Payments received</dt><dd className="tabular font-medium text-good-fg">{gbp(fin.received)}</dd></div>
           <div className="flex justify-between"><dt className="font-medium">Outstanding balance</dt><dd className="tabular font-semibold">{gbp(fin.outstanding)}</dd></div>
@@ -450,7 +467,7 @@ function FinancialDetail({ fin, status }: { fin: JobFinancials; status: string }
       <section className="panel px-5 py-5 sm:px-6">
         {status === "completed" ? (
           <>
-            <h2 className="text-[13.5px] font-medium text-subtle">Actual gross profit</h2>
+            <h2 className="text-[13.5px] font-medium text-subtle">{fin.profit === null ? "Gross profit" : fin.missing.length ? "Provisional gross profit" : "Actual gross profit"}</h2>
             {fin.profit === null ? (
               <>
                 <div className="t-figure mt-1 text-subtle">—</div>
@@ -465,7 +482,7 @@ function FinancialDetail({ fin, status }: { fin: JobFinancials; status: string }
                 </div>
                 <p className="mt-3 text-[14px] text-subtle">
                   Contract value less recorded costs.{" "}
-                  {fin.missing.length ? `Incomplete: no ${fin.missing.map((m) => (m === "subcontractors" ? "subcontractor" : m)).join(" or ")} costs recorded, so the real figure is likely lower.` : "Based on all costs recorded."}
+                  {fin.missing.length ? `Not confirmed: no ${fin.missing.map((m) => (m === "subcontractors" ? "subcontractor" : m)).join(" or ")} costs recorded, so the real figure is likely lower.` : "Based on all costs recorded."}
                 </p>
               </>
             )}
@@ -630,10 +647,10 @@ function StatusControl({ job: j }: { job: Job }) {
 function RecentUpdates({ job, latest, count, onViewAll }: { job: Job; latest?: { note?: string; authorName: string; createdAt: string }; count: number; onViewAll: () => void }) {
   const [open, setOpen] = React.useState(false);
   return (
-    <section className="panel overflow-hidden" aria-label="Recent updates">
+    <section className="panel overflow-hidden" aria-label="Project diary">
       <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-4 sm:px-6">
         <h2 className="t-section">
-          Recent updates
+          Project diary
           {count ? <span className="ml-2 text-[15px] font-medium text-subtle tabular">{count}</span> : null}
         </h2>
         <AddUpdateButton job={job} variant="ghost" />
@@ -652,7 +669,7 @@ function RecentUpdates({ job, latest, count, onViewAll }: { job: Job; latest?: {
           </button>
         )
       ) : (
-        <p className="px-5 pb-4 text-[15px] text-subtle sm:px-6">No updates yet. Add one from site with a photo and a line about what&apos;s been done.</p>
+        <p className="px-5 pb-4 text-[15px] text-subtle sm:px-6">No diary entries yet. Add one from site with a photo and a line about what&apos;s been done.</p>
       )}
       {latest ? (
         <div className="flex items-center gap-1 border-t border-line px-3 py-1.5 sm:px-4">
@@ -693,14 +710,14 @@ function HandoverLine({ job, status, onOpen }: { job: Job; status: HandoverStatu
  * project page. Same records and calculations as before; nothing duplicated.
  */
 export function ProjectFinancePanel({ job: j, onOpenExtras }: { job: Job; onOpenExtras: () => void }) {
-  const { data, actions, can } = useStore();
+  const { data, actions, can, org } = useStore();
   const ui = useUI();
   const money = can("finance.read");
   const f = jobFinance(j, data.payments, data.expenses, data.invoices);
   const payments = paymentsForJob(data.payments, j.id);
   const expenses = data.expenses.filter((e) => e.jobId === j.id);
   const invoices = data.invoices.filter((i) => i.jobId === j.id);
-  const fin = jobFinancials(j, data);
+  const fin = jobFinancials(j, { ...data, finance: org.finance });
   const invoice = () => ui.openForm({ form: "invoice", customerId: j.customerId, jobId: j.id });
   const payment = () => ui.openForm({ form: "payment", jobId: j.id });
   // Money actions live with the payment status, not with the job's next step.

@@ -4,8 +4,9 @@
  * Forms for the schedule, team, order lists and bills. All checks run again
  * on the server; on failure the form keeps everything that was typed.
  */
+import { ProjectSite } from "@/components/locations/locations";
 import * as React from "react";
-import { AlertTriangle, Check, Clock, Navigation, Trash2, Users } from "lucide-react";
+import { AlertTriangle, Check, Clock, Trash2, Users } from "lucide-react";
 import { formatTimeRange, formatDayShort } from "@/lib/dates";
 import { useStore } from "@/lib/store/store";
 import { useUI, type FormPrefill } from "@/lib/store/ui";
@@ -620,7 +621,6 @@ function BookingSummary({ bookingId }: { bookingId: string }) {
   const b = data.bookings.find((x) => x.id === bookingId);
   const job = b ? data.jobs.find((j) => j.id === b.jobId) : undefined;
   if (!b || !job) return null;
-  const address = job.siteAddress || job.location;
   const crew = b.personIds.map((id) => data.people.find((p) => p.id === id)?.name).filter(Boolean);
   return (
     <div className="rounded-xl bg-surface-2 p-3.5" data-testid="booking-summary">
@@ -635,11 +635,7 @@ function BookingSummary({ bookingId }: { bookingId: string }) {
       <p className="mt-1 flex items-start gap-1.5 text-[15px]">
         <Users className="mt-0.5 size-4 shrink-0 text-subtle" aria-hidden /> {crew.length ? crew.join(", ") : <span className="font-semibold text-warn-fg">Nobody assigned yet</span>}
       </p>
-      {address ? (
-        <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer" className="mt-1 flex items-start gap-1.5 text-[15px] font-medium text-accent-fg hover:underline">
-          <Navigation className="mt-0.5 size-4 shrink-0" aria-hidden /> <span className="break-words">{address}</span>
-        </a>
-      ) : null}
+      <ProjectSite job={job} className="mt-2" />
     </div>
   );
 }

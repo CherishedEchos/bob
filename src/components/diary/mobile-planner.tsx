@@ -12,6 +12,7 @@
  *  - Month: a compact calendar (project-colour marks per day, with a count) and
  *    the selected day's projects and/or team underneath.
  */
+import { useStore } from "@/lib/store/store";
 import * as React from "react";
 import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
 import { formatDayLong, formatDayShort, weekStart } from "@/lib/dates";
@@ -117,6 +118,7 @@ function Collapsible({ title, count, defaultOpen, children }: { title: string; c
 
 /** Planned projects as cards: name first (never colour alone), customer, planned dates, allocation status. */
 function ProjectCards({ projects, bookings, from, to, empty, onJob }: { projects: PlannedProject[]; bookings: Booking[]; from: string; to: string; empty: string; onJob: (id: string) => void }) {
+  const { data } = useStore();
   if (!projects.length) return <p className="rounded-xl bg-card px-4 py-3 text-[15px] text-muted-foreground ring-1 ring-line">{empty}</p>;
   return (
     <ul className="flex flex-col gap-2">
@@ -128,8 +130,8 @@ function ProjectCards({ projects, bookings, from, to, empty, onJob }: { projects
             <button type="button" onClick={() => onJob(p.job.id)} className={cn("relative flex w-full items-center gap-3 overflow-hidden rounded-xl border border-dashed border-black/15 py-3 pl-4 pr-3 text-left", tone.card)}>
               <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", tone.bar)} />
               <span className="min-w-0 flex-1">
-                <span className={cn("block truncate text-[16px] font-semibold leading-snug", tone.text)}>{projectHeading(p.job).primary}</span>
-                <span className="block truncate text-[14px] text-muted-foreground">{[projectHeading(p.job).secondary, p.job.customerName].filter(Boolean).join(" · ")}</span>
+                <span className={cn("block truncate text-[16px] font-semibold leading-snug", tone.text)}>{projectHeading(p.job, data.locations).primary}</span>
+                <span className="block truncate text-[14px] text-muted-foreground">{[projectHeading(p.job, data.locations).secondary, p.job.customerName].filter(Boolean).join(" · ")}</span>
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13.5px] text-subtle">
                   <span>Planned {p.start === p.end ? formatDayShort(p.start) : `${formatDayShort(p.start)} – ${formatDayShort(p.end)}`}</span>
                   {p.originalEnd ? <span className="font-semibold text-amber-800">Extended (was {formatDayShort(p.originalEnd)})</span> : null}

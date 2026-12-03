@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CalendarClock, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Mic } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Mic, Square, SquareCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUI } from "@/lib/store/ui";
 import { useBob } from "@/lib/bob/provider";
@@ -15,7 +15,7 @@ import { ABSENCE_LABEL, PART_LABEL } from "@/lib/leave";
 import { useStore } from "@/lib/store/store";
 import { addDays, daysBetween, formatDayShort, formatTimeRange, weekStart } from "@/lib/dates";
 import { bookingDays, bookingLabel } from "@/lib/schedule";
-import { jobTown, monthWeeks, type DiaryView } from "@/lib/diary";
+import { jobTown, monthWeeks, siteName, type DiaryView } from "@/lib/diary";
 import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PeopleStack, jobTone } from "@/components/common/people";
@@ -34,9 +34,10 @@ export const LABEL_W = 216;
  * jobs can be told apart at a glance), then what it is. Falls back to the
  * project name when no town or address is known.
  */
-export function projectHeading(job?: Pick<Job, "title" | "location" | "siteAddress">): { primary: string; secondary?: string } {
+export function projectHeading(job?: Pick<Job, "title" | "location" | "siteAddress" | "locationId">, locations?: { id: string; name: string }[]): { primary: string; secondary?: string } {
   if (!job) return { primary: "Project" };
-  const town = jobTown(job);
+  // The saved location's name leads ("Oak Road"), falling back to the town.
+  const town = siteName(job, locations);
   return town && town.toLowerCase() !== job.title.toLowerCase() && town !== "Not set" ? { primary: town, secondary: job.title } : { primary: job.title };
 }
 
@@ -75,6 +76,9 @@ export function BookingBlock({
   onDragEnd?: () => void;
   className?: string;
 }) {
+  const { data } = useStore();
+  const task = b.taskId ? data.tasks.find((t) => t.id === b.taskId) : undefined;
+  const taskDone = !!task?.done;
   const who = b.personIds.map((id) => people.get(id)).filter(Boolean) as Person[];
   // Diary entries keep their linked project's colour, or a neutral one when standalone; the title is written on the block.
   const entry = !!b.title;
@@ -83,7 +87,7 @@ export function BookingBlock({
   const days = bookingDays(b);
   const time = formatTimeRange(b.startTime, b.endTime);
   const label = bookingLabel(b, job);
-  const heading = entry ? { primary: label, secondary: job ? projectHeading(job).primary : undefined } : projectHeading(job);
+  const heading = entry ? { primary: label, secondary: job ? projectHeading(job, data.locations).primary : undefined } : projectHeading(job, data.locations);
   const [tip, setTip] = React.useState<{ x: number; y: number; above: boolean } | null>(null);
   // "Needs someone" is a project allocation with nobody on it; an entry with nobody is for everyone.
   const unassigned = !who.length && !entry;
@@ -94,7 +98,8 @@ export function BookingBlock({
       draggable={draggable}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
-      aria-label={`${entry ? `Diary entry: ${label}${job ? `, ${job.title}` : ""}` : `${job?.title ?? "Job"}, ${job?.customerName ?? ""}, ${town}`}, ${time}${days.length > 1 ? `, ${formatDayShort(days[0])} to ${formatDayShort(days.at(-1)!)}` : ""}, ${unassigned ? "nobody assigned" : who.length ? who.map((p) => p.name).join(", ") : "everyone"}${conflict ? `. Clash: ${conflict}` : ""}`}
+      data-task={b.taskId ? (taskDone ? "done" : "open") : undefined}
+      aria-label={`${b.taskId ? `Task${taskDone ? " (done)" : ""}: ${label}${job ? `, ${job.title}` : ""}` : entry ? `Diary entry: ${label}${job ? `, ${job.title}` : ""}` : `${job?.title ?? "Job"}, ${job?.customerName ?? ""}, ${town}`}, ${time}${days.length > 1 ? `, ${formatDayShort(days[0])} to ${formatDayShort(days.at(-1)!)}` : ""}, ${unassigned ? "nobody assigned" : who.length ? who.map((p) => p.name).join(", ") : "everyone"}${conflict ? `. Clash: ${conflict}` : ""}`}
       onMouseEnter={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         const above = r.bottom + 170 > window.innerHeight;
@@ -116,8 +121,13 @@ export function BookingBlock({
     >
       {continuesBefore ? null : <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", unassigned ? "bg-warning" : tone.bar)} />}
       <span className="flex min-w-0 items-start gap-1.5">
-        {entry ? <CalendarClock aria-hidden className={cn("mt-px size-3.5 shrink-0", tone.text)} /> : null}
-        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-tight", compact ? "text-[13.5px]" : "text-[14.5px]", unassigned ? "text-[#7a5410]" : tone.text)}>{heading.primary}</span>
+        {b.taskId ? (
+          taskDone ? <SquareCheck aria-hidden className="mt-px size-3.5 shrink-0 text-good-fg" /> : <Square aria-hidden className={cn("mt-px size-3.5 shrink-0", tone.text)} />
+        ) : entry ? (
+          <CalendarClock aria-hidden className={cn("mt-px size-3.5 shrink-0", tone.text)} />
+        ) : null}
+        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-tight", compact ? "text-[13.5px]" : "text-[14.5px]", unassigned ? "text-[#7a5410]" : tone.text, taskDone && "font-normal line-through opacity-70")}>{heading.primary}</span>
+        {b.taskId && !compact ? <span className="shrink-0 rounded bg-white/70 px-1 text-[11px] font-semibold uppercase tracking-wide text-foreground/60 @max-[110px]:hidden">Task</span> : null}
         {conflict ? <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-destructive" /> : null}
       </span>
       {heading.secondary ? <span className={cn("mt-0.5 truncate leading-tight text-foreground/80 @max-[56px]:hidden", compact ? "text-[12.5px]" : "text-[13px]")}>{heading.secondary}</span> : null}
@@ -138,8 +148,8 @@ export function BookingBlock({
       )}
       {tip && typeof document !== "undefined" ? createPortal(
         <span role="tooltip" className="pointer-events-none fixed z-[60] w-[288px] rounded-lg bg-popover px-3 py-2.5 text-left text-[13.5px] leading-snug text-foreground shadow-[var(--shadow-lg)] ring-1 ring-line-strong" style={{ left: tip.x, top: tip.y, transform: tip.above ? "translateY(-100%)" : undefined }}>
-          <span className="block font-semibold text-heading">{entry ? label : job?.title ?? "Project"}</span>
-          {job ? <span className="block text-muted-foreground">{[job.customerName, job.siteAddress || town].filter(Boolean).join(" · ")}</span> : null}
+          <span className="block font-semibold text-heading">{b.taskId ? `Task${taskDone ? " (done)" : ""}: ${label}` : entry ? label : job?.title ?? "Project"}</span>
+          {job ? <span className="block text-muted-foreground">{[job.customerName, siteName(job, data.locations), job.siteAddress && job.siteAddress !== siteName(job, data.locations) ? job.siteAddress : ""].filter(Boolean).join(" · ")}</span> : null}
           <span className="mt-1 block tabular">
             {days.length > 1 ? `${formatDayShort(days[0])} – ${formatDayShort(days.at(-1)!)} · ` : `${formatDayShort(b.date)} · `}
             {time}
@@ -235,9 +245,9 @@ export function useBookingMover() {
     if (!shift && personIds === b.personIds) return;
     const job = data.jobs.find((j) => j.id === b.jobId);
     const date = addDays(b.date, shift);
-    const done = [job?.title ?? "Booking", shift ? `moved to ${formatDayShort(date)}` : "", what].filter(Boolean).join(" — ");
+    const done = [b.title ?? job?.title ?? "Booking", shift ? `moved to ${formatDayShort(date)}` : "", what].filter(Boolean).join(" — ");
     void save(
-      { id: b.id, jobId: b.jobId, date, endDate: b.endDate ? addDays(b.endDate, shift) : "", allDay: !b.startTime, startTime: b.startTime ?? "", endTime: b.endTime ?? "", personIds, notes: b.notes ?? "" },
+      { id: b.id, jobId: b.jobId, ...(b.title ? { title: b.title } : {}), date, endDate: b.endDate ? addDays(b.endDate, shift) : "", allDay: !b.startTime, startTime: b.startTime ?? "", endTime: b.endTime ?? "", personIds, notes: b.notes ?? "" },
       done,
     );
   };

@@ -15,7 +15,7 @@
  */
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, NotebookPen, Plus, Settings2, Users } from "lucide-react";
+import { CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, ListChecks, NotebookPen, Plus, Settings2, Users } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import { addDays, formatWeekRange, isDateKey, weekStart } from "@/lib/dates";
@@ -151,6 +151,7 @@ function Diary() {
   const addItems = [
     ...(manage ? [{ label: "Add entry", icon: NotebookPen, hint: "Anything else on the calendar", onSelect: () => addEntry() }] : []),
     ...(manage ? [{ label: "Allocate resource", icon: CalendarPlus, hint: "People on a live project", onSelect: () => add() }] : []),
+    ...(manage && can("tasks.write") ? [{ label: "Task", icon: ListChecks, hint: "Schedule a new or existing task", onSelect: () => ui.openForm({ form: "task-slot", date: anchor > today ? anchor : today }) }] : []),
     ...(can("schedule.read") ? [{ label: "Time off", icon: CalendarOff, hint: pending ? `${pending} waiting for approval` : "Holiday or unavailable", onSelect: () => router.push("/team?view=holidays&add=1") }] : []),
   ];
   const filterOptions = (

@@ -3,8 +3,9 @@
 /* eslint-disable @next/next/no-img-element -- local previews and private thumbnails from our own API */
 
 /**
- * "Add update": a short note and/or photos, an optional stage, saved as one
- * dated update. Built for a phone on site: big targets, camera first, and
+ * "Project diary": a short note and/or photos, an optional stage and the date
+ * it's about (today by default; earlier dates allowed, never the future),
+ * saved as one diary entry. Built for a phone on site: big targets, camera first, and
  * each photo uploads on its own so a weak signal only means retrying that
  * photo. The update itself has a client reference, so pressing Save twice (or
  * retrying) never makes two updates. Works without the dashboard store, so
@@ -15,8 +16,9 @@ import { AlertCircle, Camera, CheckCircle2, ImagePlus, Loader2, RotateCw, X } fr
 import type { JobFile, JobUpdate, UpdateStage } from "@/lib/types";
 import { fileUrl, newClientRef, precheck, uploadFile } from "@/lib/files/upload";
 import { cn } from "@/lib/utils";
+import { entryDateOf, ukToday } from "@/lib/diary-date";
 import { Button } from "@/components/ui/button";
-import { Label, Textarea } from "@/components/ui/input";
+import { Input, Label, Textarea } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/sheet";
 
 export const STAGES: { value: UpdateStage; label: string }[] = [
@@ -56,6 +58,8 @@ export function AddUpdateDialog({
 }) {
   const [note, setNote] = React.useState(existing?.note ?? "");
   const [stage, setStage] = React.useState<UpdateStage | undefined>(existing?.stage);
+  const today = ukToday();
+  const [entryDate, setEntryDate] = React.useState(existing ? entryDateOf(existing) : today);
   const [picks, setPicks] = React.useState<Pick[]>([]);
   const [captions, setCaptions] = React.useState<Record<string, string>>(() => Object.fromEntries(existingPhotos.map((f) => [f.id, f.description ?? ""])));
   const [busy, setBusy] = React.useState(false);
@@ -86,11 +90,13 @@ export function AddUpdateDialog({
   const save = async () => {
     const pending = picks.filter((p) => p.status === "ready" || (p.status === "failed" && !precheck(p.file)));
     if (!note.trim() && !pending.length && !existing && !picks.some((p) => p.status === "saved")) return setError("Add a note or at least one photo.");
+    if (!entryDate) return setError("Choose the date this entry is for.");
+    if (entryDate > today) return setError("The date can't be in the future.");
     setBusy(true);
     setError("");
     let uid = updateId;
     if (!uid) {
-      const r = await call<JobUpdate>("/api/job-updates", "POST", { jobId, note, stage, clientRef: updateRef.current });
+      const r = await call<JobUpdate>("/api/job-updates", "POST", { jobId, note, stage, entryDate, clientRef: updateRef.current });
       if (!r.ok) {
         setBusy(false);
         return setError(r.error);
@@ -98,7 +104,7 @@ export function AddUpdateDialog({
       uid = r.value.id;
       setUpdateId(uid);
     } else if (existing) {
-      const r = await call<JobUpdate>(`/api/job-updates/${uid}`, "PATCH", { note, stage: stage ?? "" });
+      const r = await call<JobUpdate>(`/api/job-updates/${uid}`, "PATCH", { note, stage: stage ?? "", entryDate });
       if (!r.ok) {
         setBusy(false);
         return setError(r.error);
@@ -124,8 +130,12 @@ export function AddUpdateDialog({
   const failed = picks.filter((p) => p.status === "failed");
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent title={existing ? "Edit update" : "Add update"} description={jobTitle ? `On ${jobTitle}. It's dated and shows who added it.` : "Dated, with your name on it."} className="sm:w-[min(600px,calc(100vw-2rem))]">
+      <DialogContent title={existing ? "Edit diary entry" : "Project diary"} description={jobTitle ? `On ${jobTitle}. It's dated and shows who added it.` : "Dated, with your name on it."} className="sm:w-[min(600px,calc(100vw-2rem))]">
         <div className="space-y-4">
+          <div>
+            <Label htmlFor={`${id}-date`}>Date</Label>
+            <Input id={`${id}-date`} type="date" max={today} value={entryDate} onChange={(e) => setEntryDate(e.target.value)} className="w-[180px] text-[16px]" />
+          </div>
           <div>
             <Label htmlFor={`${id}-note`}>What&apos;s happened? (optional)</Label>
             <Textarea id={`${id}-note`} rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Worktops fitted and sealed. Sink goes in tomorrow." className="text-[16px]" />
