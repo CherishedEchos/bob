@@ -267,7 +267,7 @@ export function reportFacts(ctx: Ctx, r: HandoverReport): ReportFacts {
     documents: sel.fileIds.map((id) => byId.get(id)).filter(Boolean).map((f, i) => ({ ref: `D${i + 1}`, title: f!.title ?? f!.filename, kind: f!.category === "drawing" ? ("drawing" as const) : ("document" as const), revision: f!.revision, description: f!.description })),
     completedTasks: tasks.map((t) => t.title),
     // Extra work the customer agreed (descriptions only — the app supplies every figure).
-    approvedVariations: scoped(ctx).list<Variation>("variations", { where: "job_id = ? AND status = 'approved'", params: [r.jobId] }).map((v) => v.description),
+    approvedVariations: scoped(ctx).list<Variation>("variations", { where: "job_id = ? AND status = 'approved' AND deleted_at IS NULL", params: [r.jobId] }).map((v) => v.description),
   };
 }
 
@@ -335,7 +335,7 @@ export async function proposeRewrite(ctx: Ctx, input: { id?: unknown; sectionId?
 
 function costData(ctx: Ctx, jobId: string) {
   const db = scoped(ctx);
-  return { variations: db.list<Variation>("variations", { where: "job_id = ?", params: [jobId] }), invoices: db.list<Invoice>("invoices", { where: "job_id = ?", params: [jobId] }), payments: db.list<Payment>("payments", { where: "job_id = ?", params: [jobId] }) };
+  return { variations: db.list<Variation>("variations", { where: "job_id = ? AND deleted_at IS NULL", params: [jobId] }), invoices: db.list<Invoice>("invoices", { where: "job_id = ?", params: [jobId] }), payments: db.list<Payment>("payments", { where: "job_id = ?", params: [jobId] }) };
 }
 
 export async function renderReport(ctx: Ctx, r: HandoverReport) {

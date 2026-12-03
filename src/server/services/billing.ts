@@ -84,7 +84,7 @@ export function jobBilling(ctx: Ctx, jobId: string): Result<JobBilling> {
   if (!job) return fail("not_found", "Project not found");
   const customer = getCustomer(ctx, job.customerId);
   const db = scoped(ctx);
-  const variations = db.list<Variation>("variations", { where: "job_id = ? AND status = 'approved'", params: [jobId] });
+  const variations = db.list<Variation>("variations", { where: "job_id = ? AND status = 'approved' AND deleted_at IS NULL", params: [jobId] });
   const all = db.list<Invoice>("invoices", { where: "job_id = ? AND status != 'void'", params: [jobId], order: "created_at" });
   const payments = db.list<Payment>("payments", { where: "job_id = ?", params: [jobId] });
   const issued = all.filter((i) => i.status === "sent" || i.status === "paid");

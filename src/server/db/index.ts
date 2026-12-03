@@ -107,6 +107,7 @@ export const TABLES = {
   variations: {
     jobId: "text", description: "text", amount: "real", amountsAre: "text", status: "text", invoiceId: "text", approvedAt: "text",
     createdAt: "text", createdBy: "text", note: "text", fileId: "text", decidedBy: "text", decidedAt: "text", approvalVia: "text", decisionNote: "text",
+    deletedAt: "text", deletedBy: "text",
   },
   handover_reports: {
     jobId: "text", selection: "json", content: "json", revision: "real", aiStatus: "text", aiNote: "text", createdBy: "text",
