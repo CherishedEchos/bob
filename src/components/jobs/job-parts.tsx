@@ -220,7 +220,7 @@ export function JobSchedule({ job: j }: { job: Job }) {
             {b.endDate ? ` – ${formatDayShort(b.endDate)}` : ""} · {formatTimeRange(b.startTime, b.endTime)}
           </span>
           <span className="block text-[15px] text-muted-foreground">
-            {b.personIds.length ? b.personIds.map((id) => people.get(id)?.name ?? "Someone").join(", ") : <span className="font-semibold text-warn-fg">Needs someone</span>}
+            {b.personIds.length ? b.personIds.map((id) => people.get(id)?.name ?? "Someone").join(", ") : <span className="font-semibold text-warn-fg">Unassigned</span>}
           </span>
           {b.notes ? <span className="mt-0.5 block text-[14.5px] text-muted-foreground">{b.notes}</span> : null}
           {outsidePlan(b) ? <span className="mt-0.5 block text-[14px] font-medium text-warn-fg">Outside the planned project dates — check this is right</span> : null}

@@ -107,6 +107,8 @@ function Diary() {
 
   // Opens on Team · Week · this week every time; Week/Month and Team/Projects/Combined switch from there (kept in the address, so links work).
   const [weekendsPref, saveWeekends] = usePref<"show" | "hide">(`bob.diary.weekends.${user.id}`, "show", (v) => v === "show" || v === "hide");
+  // Month view: scroll sideways (default) or fit the whole month on screen. Remembered on this device.
+  const [monthFit, saveMonthFit] = usePref<"scroll" | "fit">(`bob.calendar.monthFit.${user.id}`, "scroll", (v) => v === "scroll" || v === "fit");
   const urlView = params.get("view");
   const fromUrl = isDiaryView(urlView) ? fromLegacyView(urlView) : undefined;
   const period: DiaryPeriod = isDiaryPeriod(params.get("period")) ? (params.get("period") as DiaryPeriod) : fromUrl?.period ?? "week";
@@ -189,7 +191,7 @@ function Diary() {
   const filterOptions = (
     <>
       <option value="">Everyone</option>
-      <option value="unassigned">Needs someone</option>
+      <option value="unassigned">Unassigned</option>
       {active.filter((p) => p.kind === "employee").length ? (
         <optgroup label="Staff">
           {active.filter((p) => p.kind === "employee").map((p) => (
@@ -229,7 +231,7 @@ function Diary() {
   const summaryLine = (
     <span className="tabular">
       {summaryParts(summary).join(" · ")}
-      {summary.unassigned ? <span className="text-warn-fg"> · {summary.unassigned} needs someone</span> : null}
+      {summary.unassigned ? <span className="text-warn-fg"> · {summary.unassigned} unassigned</span> : null}
       {summary.conflicts ? <span className="font-medium text-danger-fg"> · {summary.conflicts} {summary.conflicts === 1 ? "clash" : "clashes"}</span> : null}
     </span>
   );
@@ -293,7 +295,10 @@ function Diary() {
               label="View settings"
               triggerClassName="grid size-9 place-items-center rounded-lg text-subtle ring-1 ring-line-strong transition-colors hover:bg-surface-3 hover:text-foreground"
               trigger={<Settings2 className="size-4" aria-hidden />}
-              items={[{ label: weekendsPref === "show" ? "Hide weekends" : "Show weekends", hint: weekendsPref === "show" ? "Weekends are shown" : "Weekends are hidden", onSelect: () => saveWeekends(weekendsPref === "show" ? "hide" : "show") }]}
+              items={[
+                ...(period === "month" ? [{ label: monthFit === "fit" ? "Scroll month" : "Fit month", hint: monthFit === "fit" ? "The whole month fits on screen" : "Show the whole month at once", onSelect: () => saveMonthFit(monthFit === "fit" ? "scroll" : "fit") }] : []),
+                { label: weekendsPref === "show" ? "Hide weekends" : "Show weekends", hint: weekendsPref === "show" ? "Weekends are shown" : "Weekends are hidden", onSelect: () => saveWeekends(weekendsPref === "show" ? "hide" : "show") },
+              ]}
             />
           </div>
         </div>
@@ -303,6 +308,7 @@ function Diary() {
       <div ref={fitRef} className="hidden lg:block">
         <PlanningTimeline
           height={fitHeight}
+          fit={monthFit === "fit"}
           period={period}
           display={display}
           days={days}

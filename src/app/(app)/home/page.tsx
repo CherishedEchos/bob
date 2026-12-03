@@ -165,7 +165,7 @@ export default function HomePage() {
                             {job?.customerName}
                             {jobTown(job) ? ` · ${jobTown(job)}` : ""}
                           </span>
-                          <span className="mt-0.5 block truncate text-[14px] font-medium text-foreground/80 sm:hidden">{who.length ? who.map((p) => firstName(p.name)).join(", ") : <span className="text-warn-fg">Needs someone</span>}</span>
+                          <span className="mt-0.5 block truncate text-[14px] font-medium text-foreground/80 sm:hidden">{who.length ? who.map((p) => firstName(p.name)).join(", ") : <span className="text-warn-fg">Unassigned</span>}</span>
                         </span>
                         <span className="hidden min-w-0 items-center gap-2 sm:flex">
                           {who.length ? (
@@ -174,7 +174,7 @@ export default function HomePage() {
                               <span className="max-w-[150px] truncate text-[14.5px] text-foreground/80">{who.map((p) => firstName(p.name)).join(", ")}</span>
                             </>
                           ) : (
-                            <span className="rounded-md bg-warning/15 px-2 py-1 text-[13.5px] font-semibold text-warn-fg">Needs someone</span>
+                            <span className="rounded-md bg-warning/15 px-2 py-1 text-[13.5px] font-semibold text-warn-fg">Unassigned</span>
                           )}
                         </span>
                         <ChevronRight className="size-5 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5" aria-hidden />

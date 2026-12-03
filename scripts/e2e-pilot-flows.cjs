@@ -49,7 +49,7 @@ const ics = (page, path) => page.evaluate(async (p) => { const r = await fetch(p
   await o.getByRole('toolbar', { name: 'Diary controls' }).locator('select').selectOption({ label: 'Everyone' });
   const unassigned = o.getByRole('button', { name: /nobody assigned/ }).first();
   await unassigned.waitFor();
-  check(1, 'Unassigned booking shows a small Needs someone label', /Needs someone/.test(await unassigned.innerText()));
+  check(1, 'Unassigned booking shows a small Unassigned label', /Unassigned/.test(await unassigned.innerText()));
   await unassigned.click();
   const bf = o.getByRole('dialog', { name: 'Schedule work' });
   await bf.waitFor();

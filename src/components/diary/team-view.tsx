@@ -63,7 +63,7 @@ export function TeamView({
   const [drag, setDrag] = React.useState<Drag | null>(null);
   const [over, setOver] = React.useState<string | null>(null);
   const cols = colsIn ?? days.map((d) => (isWeekend(d) ? "minmax(0,0.72fr)" : "minmax(0,1fr)")).join(" ");
-  // A project allocation with nobody on it needs someone; a calendar entry with nobody on it is for everyone.
+  // A project allocation with nobody on it is unassigned; a calendar entry with nobody on it is for everyone.
   const unassigned = showUnassigned ? bookings.filter((b) => !b.personIds.length && !b.title) : [];
   const everyone = showUnassigned ? bookings.filter((b) => !b.personIds.length && !!b.title) : [];
   const staff = team.filter((p) => p.kind === "employee");
@@ -173,9 +173,9 @@ function UnassignedLabel({ n }: { n: number }) {
         <AlertTriangle className="size-3.5" aria-hidden />
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-[13.5px] font-semibold leading-tight text-heading">Needs someone</span>
+        <span className="block truncate text-[13.5px] font-semibold leading-tight text-heading">Unassigned</span>
         <span className="block truncate text-[12px] leading-tight text-subtle">
-          {n} {n === 1 ? "booking" : "bookings"} · drag onto a person
+          {n} {n === 1 ? "booking" : "bookings"} · drag to assign
         </span>
       </span>
     </span>

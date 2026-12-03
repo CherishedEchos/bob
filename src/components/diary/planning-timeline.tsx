@@ -26,7 +26,7 @@ import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { jobTone } from "@/components/common/people";
 import { TeamView } from "./team-view";
-import { LABEL_W, dayCols, dayNum, dayShade, dow, projectHeading } from "./shared";
+import { LABEL_W, dayCols, dayColsMinWidth, dayNum, dayShade, dow, projectHeading } from "./shared";
 
 const isWeekend = (d: string) => [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
 const isMonday = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay() === 1;
@@ -52,6 +52,7 @@ export function PlanningTimeline({
   onMove,
   onDay,
   height,
+  fit = false,
 }: {
   period: DiaryPeriod;
   display: DiaryDisplay;
@@ -75,11 +76,14 @@ export function PlanningTimeline({
   onDay: (day: string) => void;
   /** Fills the screen below the toolbar (desktop), so the page itself never scrolls as well. */
   height?: number;
+  /** Month only: squeeze the whole month into the screen instead of scrolling sideways. */
+  fit?: boolean;
 }) {
   const month = period === "month";
-  // Readable columns: a month never squeezes into the screen — it scrolls sideways with the names fixed.
-  const cols = dayCols(days, month);
-  const minWidth = LABEL_W + days.length * (month ? 80 : 124);
+  // Readable columns by default: a month scrolls sideways with the names fixed, unless "Fit month" is on.
+  const fitMonth = month && fit;
+  const cols = dayCols(days, month, fitMonth);
+  const minWidth = LABEL_W + dayColsMinWidth(days, month, fitMonth);
   const [open, setOpen] = React.useState({ projects: true, team: true });
   const showProjects = display !== "team";
   const showTeam = display !== "projects";
@@ -90,7 +94,7 @@ export function PlanningTimeline({
     <section aria-label="Calendar" data-calendar-scroll className="flex min-h-[420px] flex-col overflow-hidden rounded-lg bg-card ring-1 ring-line" style={height ? { height } : { maxHeight: "calc(100dvh - 190px)" }}>
       <div className="min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-gutter:stable]">
       <div style={{ minWidth }} className="relative">
-        <Header days={days} today={today} cols={cols} month={month} onDay={onDay} label={display === "projects" ? `${projects.length} ${projects.length === 1 ? "project" : "projects"}` : `${team.length} people`} />
+        <Header days={days} today={today} cols={cols} month={month} fit={fitMonth} onDay={onDay} label={display === "projects" ? `${projects.length} ${projects.length === 1 ? "project" : "projects"}` : `${team.length} people`} />
 
         {showProjects ? (
           <>
@@ -147,7 +151,7 @@ export function PlanningTimeline({
   );
 }
 
-function Header({ days, today, cols, month, label, onDay }: { days: string[]; today: string; cols: string; month: boolean; label: string; onDay: (d: string) => void }) {
+function Header({ days, today, cols, month, fit, label, onDay }: { days: string[]; today: string; cols: string; month: boolean; fit: boolean; label: string; onDay: (d: string) => void }) {
   return (
     <div className="sticky top-0 z-30 grid border-b border-line bg-card" style={{ gridTemplateColumns: `${LABEL_W}px ${cols}` }}>
       <div className="sticky left-0 z-10 flex items-end border-r border-line bg-card px-4 pb-2 text-[12px] font-medium text-subtle">{label}</div>
@@ -162,8 +166,8 @@ function Header({ days, today, cols, month, label, onDay }: { days: string[]; to
               aria-label={month ? `Open the week of ${formatDayLong(d)}` : formatDayLong(d)}
               className={cn("flex w-full transition-colors hover:bg-surface-3", month ? "h-[46px] flex-col items-center justify-center gap-0.5" : "h-[46px] items-center gap-2 px-3")}
             >
-              <span className={cn("font-medium uppercase tracking-[0.06em]", month ? "text-[10.5px]" : "text-[11.5px]", isToday ? "text-copper-700" : weekend ? "text-subtle/80" : "text-subtle")}>{month ? dow(d).slice(0, 2) : dow(d)}</span>
-              <span className={cn("tabular grid place-items-center rounded-md font-semibold", month ? "h-[22px] min-w-[22px] px-1 text-[13px]" : "h-6 min-w-6 px-1 text-[15px]", isToday ? "bg-copper-500 text-white" : weekend ? "text-muted-foreground" : "text-heading")}>{dayNum(d)}</span>
+              <span className={cn("font-medium uppercase tracking-[0.06em]", month ? "text-[10.5px]" : "text-[11.5px]", isToday ? "text-copper-700" : weekend ? "text-subtle/80" : "text-subtle")}>{fit ? dow(d, "narrow") : month ? dow(d).slice(0, 2) : dow(d)}</span>
+              <span className={cn("tabular grid place-items-center rounded-md font-semibold", fit ? "h-[22px] min-w-[20px] px-0.5 text-[12.5px]" : month ? "h-[22px] min-w-[22px] px-1 text-[13px]" : "h-6 min-w-6 px-1 text-[15px]", isToday ? "bg-copper-500 text-white" : weekend ? "text-muted-foreground" : "text-heading")}>{dayNum(d)}</span>
               {isToday ? <span className="sr-only">(today)</span> : null}
             </button>
             {isToday ? <span aria-hidden className="absolute inset-x-0 bottom-[-1px] h-[2px] bg-copper-500" /> : null}

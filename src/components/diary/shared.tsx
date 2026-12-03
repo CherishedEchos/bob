@@ -31,8 +31,18 @@ export const LABEL_W = 232;
 const isWeekendDay = (d: string) => [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
 /** Column shading shared by every row: today first, then weekends. */
 export const dayShade = (d: string, today: string) => (d === today ? "bg-copper-500/[0.05]" : isWeekendDay(d) ? "bg-surface-2" : "");
-/** Every day column the same width (weekends are shaded, not squeezed). */
-export const dayCols = (days: string[], month: boolean) => `repeat(${days.length}, minmax(${month ? 80 : 124}px, 1fr))`;
+/**
+ * Day columns. Week: weekdays get the room, weekends are a little narrower.
+ * Month: every day the same readable width (scrolls sideways), or squeezed
+ * to fit the screen when "Fit month" is on. Every row uses the same template,
+ * so header, projects and people always line up.
+ */
+const COL = { weekday: 124, weekend: 84, month: 80 };
+export const dayCols = (days: string[], month: boolean, fit = false) =>
+  fit ? `repeat(${days.length}, minmax(0, 1fr))` : month ? `repeat(${days.length}, minmax(${COL.month}px, 1fr))` : days.map((d) => (isWeekendDay(d) ? `minmax(${COL.weekend}px, 0.68fr)` : `minmax(${COL.weekday}px, 1fr)`)).join(" ");
+/** The narrowest the day columns may get before the Calendar scrolls sideways. */
+export const dayColsMinWidth = (days: string[], month: boolean, fit = false) =>
+  fit ? 0 : month ? days.length * COL.month : days.reduce((w, d) => w + (isWeekendDay(d) ? COL.weekend : COL.weekday), 0);
 
 /**
  * How a project is named on the Calendar: where it is first (so two "Bathrooms"
@@ -97,7 +107,7 @@ export function BookingBlock({
   const label = bookingLabel(b, job);
   const heading = entry ? { primary: label, secondary: job ? projectHeading(job, data.locations).primary : undefined } : projectHeading(job, data.locations);
   const [tip, setTip] = React.useState<{ x: number; y: number; above: boolean } | null>(null);
-  // "Needs someone" is a project allocation with nobody on it; an entry with nobody is for everyone.
+  // "Unassigned" is a project allocation with nobody on it; an entry with nobody is for everyone.
   const unassigned = !who.length && !entry;
   return (
     <button
@@ -134,24 +144,21 @@ export function BookingBlock({
         ) : entry ? (
           <CalendarClock aria-hidden className={cn("size-3 shrink-0", tone.text)} />
         ) : null}
-        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-[1.25] tracking-[-0.005em]", compact ? "text-[12.5px]" : "text-[14px]", unassigned ? "text-[#6e4a0c]" : tone.text, taskDone && "font-normal line-through opacity-70")}>{heading.primary}</span>
+        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-[1.25] tracking-[-0.005em] @max-[40px]:sr-only", compact ? "text-[12.5px]" : "text-[14px]", unassigned ? "text-[#6e4a0c]" : tone.text, taskDone && "font-normal line-through opacity-70")}>{heading.primary}</span>
         {b.taskId && !compact ? <span className="shrink-0 rounded bg-white/70 px-1 text-[11px] font-semibold uppercase tracking-wide text-foreground/60 @max-[110px]:hidden">Task</span> : null}
         {conflict ? <AlertTriangle aria-hidden className="size-3 shrink-0 text-destructive" /> : null}
       </span>
-      {heading.secondary && !dense ? <span className={cn("truncate leading-[1.3] @max-[56px]:hidden", compact ? "text-[12px]" : "text-[13px]", unassigned ? "text-[#6e4a0c]/80" : cn(tone.text, "opacity-80"))}>{heading.secondary}</span> : null}
+      {heading.secondary && !dense ? <span className={cn("leading-[1.3] @max-[56px]:hidden", unassigned && compact ? "line-clamp-2 break-words" : "truncate", compact ? "text-[12px]" : "text-[13px]", unassigned ? "text-[#6e4a0c]/80" : cn(tone.text, "opacity-80"))}>{heading.secondary}</span> : null}
       {compact ? (
         b.startTime ? (
           <span className={cn("tabular truncate text-[11.5px] leading-[1.3] @max-[64px]:hidden", unassigned ? "text-[#6e4a0c]/75" : cn(tone.text, "opacity-70"), dense && "@max-[96px]:hidden")}>
-            {unassigned && !dense ? "Needs someone · " : ""}
             {time}
           </span>
-        ) : unassigned && !dense ? (
-          <span className="truncate text-[11.5px] font-medium leading-[1.3] text-[#6e4a0c]/80">Needs someone</span>
         ) : null
       ) : (
         <span className="mt-1.5 flex min-w-0 items-center gap-1.5">
           {unassigned ? (
-            <span className="min-w-0 truncate text-[12.5px] font-semibold text-[#8a5c0a]">Needs someone</span>
+            <span className="min-w-0 truncate text-[12.5px] font-semibold text-[#8a5c0a]">Unassigned</span>
           ) : (
             <>
               <PeopleStack people={who} size={20} max={3} />
@@ -169,7 +176,7 @@ export function BookingBlock({
             {days.length > 1 ? `${formatDayShort(days[0])} – ${formatDayShort(days.at(-1)!)} · ` : `${formatDayShort(b.date)} · `}
             {time}
           </span>
-          <span className="block">{unassigned ? "Needs someone" : who.length ? who.map((p) => p.name).join(", ") : "Everyone"}</span>
+          <span className="block">{unassigned ? "Unassigned" : who.length ? who.map((p) => p.name).join(", ") : "Everyone"}</span>
           {conflict ? <span className="mt-1 block font-semibold text-danger-fg">Clash: {conflict}</span> : null}
           {b.notes ? <span className="mt-1 block text-muted-foreground">{b.notes}</span> : null}
         </span>,

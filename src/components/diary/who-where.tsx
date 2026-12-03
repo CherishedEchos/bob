@@ -118,7 +118,7 @@ export function WhoWhere({
 
       {unassigned.length ? (
         <div>
-          <h3 className="mb-1.5 px-0.5 text-[14px] font-semibold uppercase tracking-[0.04em] text-warn-fg">Needs someone</h3>
+          <h3 className="mb-1.5 px-0.5 text-[14px] font-semibold uppercase tracking-[0.04em] text-warn-fg">Unassigned</h3>
           <ul className="flex flex-col gap-2">
             {unassigned.map((b) => (
               <li key={b.id} className="overflow-hidden rounded-xl bg-card ring-1 ring-warning/40">
