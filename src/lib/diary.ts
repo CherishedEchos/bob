@@ -18,8 +18,8 @@ export const DIARY_PERIODS: { value: DiaryPeriod; label: string }[] = [
   { value: "month", label: "Month" },
 ];
 export const DIARY_DISPLAYS: { value: DiaryDisplay; label: string }[] = [
-  { value: "projects", label: "Projects" },
   { value: "team", label: "Team" },
+  { value: "projects", label: "Projects" },
   { value: "combined", label: "Combined" },
 ];
 export const isDiaryPeriod = (v: unknown): v is DiaryPeriod => v === "week" || v === "month";

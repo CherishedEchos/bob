@@ -33,7 +33,11 @@ const STATUS: Record<Absence["status"], { label: string; tone: "amber" | "green"
 
 export function HolidaysView() {
   const { data, can, actions, org } = useStore();
+  // "+ Add to diary → Time off" opens this straight on the form (?add=1).
   const [adding, setAdding] = React.useState(false);
+  React.useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("add") === "1") setAdding(true);
+  }, []);
   const [affected, setAffected] = React.useState<{ name: string; list: Affected[] } | null>(null);
   const today = todayKey();
   const people = new Map(data.people.map((p) => [p.id, p]));

@@ -71,6 +71,8 @@
   /* Semantic helpers */
   --color-line: #ebe6de;
   --color-line-strong: #ddd6cb;
+  /* Calendar grid lines: lighter than other dividers, so a busy diary stays calm. */
+  --color-grid: #f1ede7;
   --color-surface-2: rgb(17 17 17 / 0.03);
   --color-surface-3: rgb(17 17 17 / 0.055);
   --color-accent-fg: #b4520f;
@@ -325,6 +327,7 @@
     --color-info: #6fa8ff;
     --color-line: rgb(255 255 255 / 0.08);
     --color-line-strong: rgb(255 255 255 / 0.16);
+    --color-grid: rgb(255 255 255 / 0.05);
     --color-surface-2: rgb(255 255 255 / 0.04);
     --color-surface-3: rgb(255 255 255 / 0.075);
     --color-accent-fg: #ffc396;
