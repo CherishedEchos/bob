@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronRight, FlaskConical } from "lucide-react";
+import { ChevronRight, FlaskConical, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function SectionHeader({
@@ -205,13 +205,34 @@ export function ListRow({
   );
 }
 
-/** Primary page action ("Add new…", "Create invoice draft"): orange, compact. */
+/** Primary page action ("New project", "Create invoice draft"): warm charcoal, 4px corners, 36px on desktop. */
 export const pageActionClass =
-  "flex h-11 shrink-0 items-center gap-2 rounded-lg bg-primary px-4 text-[15.5px] font-semibold tracking-[-0.006em] text-white shadow-[0_1px_2px_rgb(180_82_15/0.25),inset_0_1px_0_rgb(255_255_255/0.15)] transition-colors hover:bg-copper-600 active:bg-copper-700 lg:px-5";
+  "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-charcoal px-4 text-[15px] font-medium tracking-[-0.006em] text-white transition-colors hover:bg-charcoal-hover active:bg-charcoal-active disabled:pointer-events-none disabled:opacity-45 lg:h-9 lg:px-3.5 lg:text-[14px] [&_svg]:size-4 [&_svg]:shrink-0";
 
-/** Secondary page action: white, bordered. */
+/** Secondary page action: white with a hairline border. */
 export const pageSecondaryClass =
-  "flex h-11 shrink-0 items-center gap-2 rounded-lg bg-card px-4 text-[15.5px] font-semibold tracking-[-0.006em] text-foreground ring-1 ring-line-strong transition-colors hover:bg-raised-hover active:bg-surface-3";
+  "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-card px-4 text-[15px] font-medium tracking-[-0.006em] text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#c4c1b8] active:bg-surface-3 lg:h-9 lg:px-3.5 lg:text-[14px] [&_svg]:size-4 [&_svg]:shrink-0";
+
+/**
+ * Creation actions read "New project +": the verb first, a small trailing plus
+ * as the cue. One pattern for every "new" action.
+ */
+export function NewLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <span>{children}</span>
+      <Plus aria-hidden strokeWidth={2} className="-mr-0.5 opacity-70" />
+    </>
+  );
+}
+
+/**
+ * Tables: one look for every list of records. A quiet header (small, medium
+ * weight, no fill), hairline row separators, a gentle hover. Rows keep using
+ * `.row-open` for the click target and focus ring.
+ */
+export const tableHeadRowClass = "items-center gap-4 border-b border-line px-5 h-10";
+export const tableHeadCellClass = "text-[12.5px] font-medium text-subtle";
 
 /** One page header everywhere: strong title, a quiet summary line, actions on the right. */
 export function PageHeader({ title, subtitle, actions, className, stackActions }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; className?: string; /** Phones: put the actions on their own row under the title (for two wide buttons). */ stackActions?: boolean }) {
@@ -230,7 +251,7 @@ export function PageHeader({ title, subtitle, actions, className, stackActions }
           {actions}
         </div>
       ) : null}
-      {subtitle ? <p className="col-span-2 text-[14.5px] text-subtle lg:col-span-1 lg:text-[15px]">{subtitle}</p> : null}
+      {subtitle ? <p className="col-span-2 text-[14.5px] text-subtle lg:col-span-1 lg:text-[14px]">{subtitle}</p> : null}
     </header>
   );
 }
