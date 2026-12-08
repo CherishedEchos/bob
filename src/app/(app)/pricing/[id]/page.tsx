@@ -226,7 +226,7 @@ function ActionButton({ icon: Icon, label, onClick, primary, active }: { icon: R
       aria-pressed={active}
       className={cn(
         "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 text-[15px] font-semibold leading-tight transition-colors",
-        primary ? "bg-primary text-white hover:bg-copper-600" : "bg-card text-foreground ring-1 ring-line-strong hover:bg-raised-hover",
+        primary ? "bg-primary text-charcoal hover:bg-[#ee8f45]" : "bg-card text-foreground ring-1 ring-line-strong hover:bg-raised-hover",
         active && !primary && "ring-2 ring-accent/50",
       )}
     >
@@ -527,7 +527,7 @@ function PricePanel({ e, job }: { e: Enquiry; job?: Job }) {
       {estimatesOn && !done ? (
         <Link
           href={`/pricing/${e.id}/estimate`}
-          className="flex items-center gap-3 rounded-xl bg-primary px-4 py-3 text-white transition-colors hover:bg-copper-600"
+          className="flex items-center gap-3 rounded-xl bg-primary px-4 py-3 text-charcoal transition-colors hover:bg-[#ee8f45]"
           data-testid="estimate-action"
         >
           <Calculator className="size-[22px] shrink-0" aria-hidden />

@@ -317,7 +317,7 @@ function AskBobSideButton({ collapsed, active }: { collapsed: boolean; active: b
         active && "ring-copper-500/60",
       )}
     >
-      <span className="grid size-7 shrink-0 place-items-center rounded-[4px] bg-copper-500 text-white">
+      <span className="grid size-7 shrink-0 place-items-center rounded-[4px] bg-copper-500 text-charcoal">
         <AudioLines className="size-4" strokeWidth={2.2} aria-hidden />
       </span>
       {collapsed ? null : (
@@ -588,7 +588,7 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
                     >
                       <l.icon className={cn("size-5 shrink-0", active ? "text-accent-icon" : "text-foreground/70")} />
                       <span className="max-w-full truncate">{l.label}</span>
-                      {l.count ? <span className="tabular absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-copper-500 px-1.5 text-[12px] font-semibold text-white">{l.count}</span> : null}
+                      {l.count ? <span className="tabular absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-copper-500 px-1.5 text-[12px] font-semibold text-charcoal">{l.count}</span> : null}
                     </Link>
                   );
                 })}
@@ -639,7 +639,7 @@ function BottomNav() {
       >
         <span className="relative">
           <Icon className="size-5" strokeWidth={active ? 2 : 1.7} />
-          {count ? <span className="tabular absolute -right-2 -top-1.5 grid h-[16px] min-w-[16px] place-items-center rounded-full bg-copper-500 px-1 text-[10px] font-semibold text-white ring-2 ring-sidebar">{count}</span> : null}
+          {count ? <span className="tabular absolute -right-2 -top-1.5 grid h-[16px] min-w-[16px] place-items-center rounded-full bg-copper-500 px-1 text-[10px] font-semibold text-charcoal ring-2 ring-sidebar">{count}</span> : null}
         </span>
         {label}
       </Link>
@@ -654,7 +654,7 @@ function BottomNav() {
           <Link
             href="/assistant?listen=1"
             aria-label="Ask Bob — tap to talk"
-            className="relative -mt-6 grid size-[56px] place-items-center rounded-full bg-copper-500 text-white shadow-[0_0_0_4px_#19191b] transition-colors active:bg-copper-600"
+            className="relative -mt-6 grid size-[56px] place-items-center rounded-full bg-copper-500 text-charcoal shadow-[0_0_0_4px_#19191b] transition-colors active:bg-[#ee8f45]"
           >
             <span aria-hidden className="absolute inset-0 rounded-full ring-1 ring-white/20 motion-safe:animate-breathe" />
             <Mic className="size-6" strokeWidth={2} />

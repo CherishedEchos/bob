@@ -26,7 +26,7 @@ const buttonVariants = cva(
         destructive: "bg-card text-danger-fg ring-1 ring-inset ring-destructive/35 hover:bg-destructive/[0.06] active:bg-destructive/10",
         danger: "bg-[#b3322b] text-white hover:bg-[#9c2a24] active:bg-[#87241f]",
         success: "bg-card text-good-fg ring-1 ring-inset ring-success/35 hover:bg-success/[0.06]",
-        ai: "bg-copper-500 text-white hover:bg-copper-600 active:bg-copper-700",
+        ai: "bg-copper-500 text-charcoal hover:bg-[#ee8f45] active:bg-[#f09a55]",
         link: "h-auto px-0 text-foreground underline decoration-line-strong underline-offset-4 hover:decoration-foreground",
       },
       size: {

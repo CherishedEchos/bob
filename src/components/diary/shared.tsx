@@ -417,7 +417,7 @@ export function DatePicker({ value, today, label, mode, onPick }: { value: strin
                         "tabular m-0.5 grid h-8 place-items-center rounded-md text-[13px] transition-colors hover:bg-surface-3",
                         other ? "text-subtle/60" : "text-foreground",
                         d === today && "font-semibold text-copper-600",
-                        d === value && "bg-copper-500 font-semibold text-white hover:bg-copper-600",
+                        d === value && "bg-copper-500 font-semibold text-charcoal hover:bg-[#ee8f45]",
                       )}
                     >
                       {dayNum(d)}
@@ -489,7 +489,7 @@ export function AskBobDiaryBar({ compact, inline }: { compact?: boolean; /** Des
           inline ? "h-9 rounded-md pl-[3px] pr-1 ring-inset ring-line-strong hover:ring-copper-500/40" : "h-[52px] rounded-md pl-1 pr-1.5 ring-inset ring-line-strong lg:h-11",
         )}
       >
-        <button type="button" onClick={talk} aria-label="Talk to Bob" className={cn("grid shrink-0 place-items-center bg-copper-500 text-white transition hover:bg-copper-600", inline ? "size-[30px] rounded-[3px]" : "size-11 rounded-[4px] lg:size-9")}>
+        <button type="button" onClick={talk} aria-label="Talk to Bob" className={cn("grid shrink-0 place-items-center bg-copper-500 text-charcoal transition hover:bg-[#ee8f45]", inline ? "size-[30px] rounded-[3px]" : "size-11 rounded-[4px] lg:size-9")}>
           <Mic className={inline ? "size-4" : "size-[18px]"} strokeWidth={2.2} aria-hidden />
         </button>
         <input
@@ -502,7 +502,7 @@ export function AskBobDiaryBar({ compact, inline }: { compact?: boolean; /** Des
           className={cn("h-full min-w-0 flex-1 bg-transparent px-2 text-foreground outline-none placeholder:text-subtle", inline ? "text-[14px]" : "text-[15px]")}
         />
         {text.trim() ? (
-          <button type="submit" className={cn("shrink-0 bg-copper-500 px-3 text-[13.5px] font-medium text-white hover:bg-copper-600", inline ? "h-7 rounded-[3px]" : "h-8 rounded-[4px]")}>
+          <button type="submit" className={cn("shrink-0 bg-copper-500 px-3 text-[13.5px] font-medium text-charcoal hover:bg-[#ee8f45]", inline ? "h-7 rounded-[3px]" : "h-8 rounded-[4px]")}>
             Ask
           </button>
         ) : null}

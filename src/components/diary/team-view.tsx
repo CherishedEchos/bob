@@ -95,7 +95,7 @@ export function TeamView({
           {days.map((d) => (
             <h2 key={d} title={formatDayLong(d)} className={cn("flex items-baseline gap-1.5 border-l border-line px-3 py-2.5", d === today && "bg-copper-50/70")}>
               <span className={cn("text-[13px] font-semibold uppercase tracking-[0.04em]", d === today ? "text-copper-600" : "text-subtle")}>{dow(d)}</span>
-              <span className={cn("tabular grid h-7 min-w-7 place-items-center rounded-full px-1 text-[17px] font-bold", d === today ? "bg-copper-500 text-white" : "text-heading")}>{dayNum(d)}</span>
+              <span className={cn("tabular grid h-7 min-w-7 place-items-center rounded-full px-1 text-[17px] font-bold", d === today ? "bg-copper-500 text-charcoal" : "text-heading")}>{dayNum(d)}</span>
             </h2>
           ))}
         </div>

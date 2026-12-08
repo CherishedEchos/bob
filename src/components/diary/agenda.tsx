@@ -71,7 +71,7 @@ export function Agenda({
                 aria-selected={isToday}
                 aria-label={`${dow(d, "long")} ${dayNum(d)}${count ? `, ${count} booked` : ""}`}
                 onClick={() => jump(d)}
-                className={cn("flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors", isToday ? "bg-copper-500 text-white" : "bg-card ring-1 ring-line active:bg-surface-2")}
+                className={cn("flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors", isToday ? "bg-copper-500 text-charcoal" : "bg-card ring-1 ring-line active:bg-surface-2")}
               >
                 <span className={cn("text-[12px] font-semibold uppercase", isToday ? "text-white/80" : "text-subtle")}>{dow(d, "narrow")}</span>
                 <span className="tabular text-[18px] font-bold leading-none">{dayNum(d)}</span>

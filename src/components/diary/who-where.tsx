@@ -76,7 +76,7 @@ export function WhoWhere({
               onClick={() => onDay(d)}
               className={cn(
                 "flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors",
-                selected ? "bg-copper-500 text-white" : d === today ? "bg-card text-copper-600 ring-2 ring-copper-500/50" : "bg-card ring-1 ring-line active:bg-surface-2",
+                selected ? "bg-copper-500 text-charcoal" : d === today ? "bg-card text-copper-600 ring-2 ring-copper-500/50" : "bg-card ring-1 ring-line active:bg-surface-2",
               )}
             >
               <span className={cn("text-[12px] font-semibold uppercase", selected ? "text-white/80" : "text-subtle")}>{dow(d, "narrow")}</span>

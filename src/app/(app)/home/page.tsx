@@ -125,7 +125,7 @@ export default function HomePage() {
             <Play className="size-4 text-copper-500" strokeWidth={2} aria-hidden /> <span className="sm:hidden">Hear briefing</span>
             <span className="hidden sm:inline">Hear today&apos;s briefing</span>
           </button>
-          <button type="button" onClick={askBob} className="flex h-10 items-center justify-center gap-2 rounded-md bg-copper-500 px-4 text-[14.5px] font-medium text-white transition-colors hover:bg-copper-600 active:bg-copper-700">
+          <button type="button" onClick={askBob} className="flex h-10 items-center justify-center gap-2 rounded-md bg-copper-500 px-4 text-[14.5px] font-medium text-charcoal transition-colors hover:bg-[#ee8f45] active:bg-[#f09a55]">
             <Mic className="size-4" strokeWidth={2.2} aria-hidden />
             Ask Bob
           </button>

@@ -181,7 +181,7 @@ function MonthGrid({ anchor, today, selected, display, jobs, bookings, onDay }: 
                 aria-label={`${formatDayLong(d)}${running.length ? `, ${running.length} ${running.length === 1 ? "project" : "projects"}` : ""}${people ? `, ${people} ${people === 1 ? "person" : "people"} working` : ""}`}
                 className={cn("flex h-[52px] flex-col items-center justify-start gap-1 rounded-lg pt-1.5", isSel ? "bg-copper-500/10 ring-1 ring-copper-500/50" : "active:bg-surface-2", !inMonth && "opacity-45")}
               >
-                <span className={cn("tabular grid size-6 place-items-center rounded-full text-[13.5px] font-semibold", d === today ? "bg-copper-500 text-white" : "text-heading")}>{dayNum(d)}</span>
+                <span className={cn("tabular grid size-6 place-items-center rounded-full text-[13.5px] font-semibold", d === today ? "bg-copper-500 text-charcoal" : "text-heading")}>{dayNum(d)}</span>
                 <span className="flex h-2 items-center gap-0.5">
                   {running.slice(0, 3).map((p) => (
                     <span key={p.job.id} className={cn("size-1.5 rounded-full", jobTone(p.job.id).dot)} />

@@ -92,7 +92,7 @@ export function Onboarding() {
               disabled={s.done}
               className={cn(
                 "flex min-h-12 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[15px] font-medium ring-1 transition",
-                s.done ? "bg-surface-2 text-muted-foreground ring-line" : i === next ? "bg-primary text-white ring-transparent hover:bg-copper-600" : "bg-card ring-line-strong hover:bg-surface-2",
+                s.done ? "bg-surface-2 text-muted-foreground ring-line" : i === next ? "bg-primary text-charcoal ring-transparent hover:bg-[#ee8f45]" : "bg-card ring-line-strong hover:bg-surface-2",
               )}
             >
               <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-[13.5px] font-semibold", s.done ? "bg-emerald-600 text-white" : i === next ? "bg-white/25" : "bg-surface-3")}>
