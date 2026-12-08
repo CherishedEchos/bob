@@ -37,7 +37,7 @@ const badgeVariants = cva(
       { variant: "tinted", tone: "green", className: "bg-[#e6f2eb] text-[#1f6b45]" },
       { variant: "tinted", tone: "blue", className: "bg-[#e9eefb] text-[#2f4fa8]" },
       { variant: "tinted", tone: "violet", className: "bg-[#efebfb] text-[#4f3aa8]" },
-      { variant: "tinted", tone: "copper", className: "bg-copper-50 text-accent-fg" },
+      { variant: "tinted", tone: "copper", className: "bg-copper-50 text-copper-700" },
       { variant: "tinted", tone: "neutral", className: "bg-surface-3" },
       { variant: "tinted", tone: "closed", className: "bg-surface-3" },
     ],

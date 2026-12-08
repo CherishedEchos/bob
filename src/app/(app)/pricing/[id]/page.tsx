@@ -226,7 +226,7 @@ function ActionButton({ icon: Icon, label, onClick, primary, active }: { icon: R
       aria-pressed={active}
       className={cn(
         "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 text-[15px] font-semibold leading-tight transition-colors",
-        primary ? "bg-primary text-white shadow-[0_1px_2px_rgb(180_82_15/0.25)] hover:bg-copper-600" : "bg-card text-foreground ring-1 ring-line-strong hover:bg-raised-hover",
+        primary ? "bg-primary text-white hover:bg-copper-600" : "bg-card text-foreground ring-1 ring-line-strong hover:bg-raised-hover",
         active && !primary && "ring-2 ring-accent/50",
       )}
     >
@@ -527,7 +527,7 @@ function PricePanel({ e, job }: { e: Enquiry; job?: Job }) {
       {estimatesOn && !done ? (
         <Link
           href={`/pricing/${e.id}/estimate`}
-          className="flex items-center gap-3 rounded-xl bg-primary px-4 py-3 text-white shadow-[0_1px_2px_rgb(180_82_15/0.25)] transition-colors hover:bg-copper-600"
+          className="flex items-center gap-3 rounded-xl bg-primary px-4 py-3 text-white transition-colors hover:bg-copper-600"
           data-testid="estimate-action"
         >
           <Calculator className="size-[22px] shrink-0" aria-hidden />
@@ -617,7 +617,7 @@ function QuoteList({ enquiryId, quotes, done }: { enquiryId: string; quotes: Quo
         <li key={q.id} className="px-3.5 py-2.5">
           <div className="flex items-baseline justify-between gap-2">
             <span className="min-w-0 truncate text-[15px] font-medium">{q.description}</span>
-            <span className="text-[16px] font-bold tabular">{gbp(q.amount)}</span>
+            <span className="text-[16px] font-semibold tabular">{gbp(q.amount)}</span>
           </div>
           <p className="text-[13.5px] text-muted-foreground">{q.status === "draft" ? "Quote draft — not sent" : q.status === "sent" ? `Sent${q.sentAt ? ` ${timeAgo(q.sentAt)}` : ""}` : q.status === "accepted" ? "Accepted" : "Declined"}</p>
           {q.status === "draft" && !done ? (

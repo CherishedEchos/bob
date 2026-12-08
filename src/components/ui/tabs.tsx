@@ -17,7 +17,7 @@ export function PageTabs<T extends string>({
   trailing,
 }: {
   label: string;
-  items: { value: T; label: string; count?: number }[];
+  items: { value: T; label: string; count?: number; /** Count drawn in Bob orange when non-zero (something waiting). */ highlight?: boolean }[];
   /** The active tab, or null when none is (e.g. while searching everything). */
   value: T | null;
   onChange: (v: T) => void;
@@ -36,7 +36,7 @@ export function PageTabs<T extends string>({
   };
   return (
     <div className={cn("flex items-end gap-4 border-b border-line", className)}>
-      <div role="tablist" aria-label={label} className="-mb-px flex min-w-0 items-end gap-6">
+      <div role="tablist" aria-label={label} className="scrollbar-none -mb-px flex min-w-0 items-end gap-5 overflow-x-auto lg:gap-6">
         {items.map((it, i) => {
           const on = value === it.value;
           return (
@@ -52,12 +52,12 @@ export function PageTabs<T extends string>({
               onClick={() => onChange(it.value)}
               onKeyDown={(e) => onKey(e, i)}
               className={cn(
-                "relative flex h-11 items-center gap-1.5 whitespace-nowrap border-b-2 text-[15px] font-medium leading-none transition-colors lg:h-10 lg:text-[14px]",
+                "relative flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 text-[15px] font-medium leading-none transition-colors lg:h-10 lg:text-[14px]",
                 on ? "border-charcoal text-heading" : "border-transparent text-subtle hover:border-line-strong hover:text-foreground",
               )}
             >
               {it.label}
-              {it.count !== undefined ? <span className={cn("tabular text-[13.5px] font-normal lg:text-[13px]", on ? "text-muted-foreground" : "text-subtle/80")}>{it.count}</span> : null}
+              {it.count !== undefined ? <span className={cn("tabular text-[13.5px] font-normal lg:text-[13px]", it.highlight && it.count ? "font-medium text-copper-700" : on ? "text-muted-foreground" : "text-subtle/80")}>{it.count}</span> : null}
             </button>
           );
         })}

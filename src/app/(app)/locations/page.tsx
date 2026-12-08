@@ -51,7 +51,7 @@ export default function LocationsPage() {
                   onOpen={() => setOpenId(l.id)}
                   openLabel={`Open location ${l.name}`}
                   leading={
-                    <span className="grid size-10 place-items-center rounded-lg bg-copper-500/10 text-accent-icon">
+                    <span className="grid size-10 place-items-center rounded-md bg-surface-3 text-subtle">
                       <MapPin className="size-[18px]" aria-hidden />
                     </span>
                   }

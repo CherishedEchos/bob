@@ -231,7 +231,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
               ) : (
                 <span className="flex items-center gap-2.5">
                   <OrgLogo org={org} size={36} />
-                  <span className="truncate text-[17px] font-bold text-heading">{org.shortName}</span>
+                  <span className="truncate text-[17px] font-semibold text-heading">{org.shortName}</span>
                 </span>
               )}
               {/* Fixed, whole-pixel sizes so the small Bob mark lands on the pixel grid and stays crisp. */}
@@ -571,7 +571,7 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
         <div className="space-y-2.5">
           {groups.map((g) => (
             <section key={g.label} aria-label={g.label}>
-              <div className="mb-1 px-0.5 text-[11.5px] font-semibold uppercase tracking-[0.07em] text-subtle">{g.label}</div>
+              <div className="mb-1 px-0.5 text-[12px] font-medium uppercase tracking-[0.08em] text-subtle">{g.label}</div>
               <div className="grid grid-cols-4 gap-1.5">
                 {g.items.map((l) => {
                   const active = isActive(pathname, l.href);
@@ -582,8 +582,8 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
                       onClick={() => onOpenChange(false)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "relative flex h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-[11.5px] font-medium tracking-[-0.01em] ring-1 transition active:scale-[0.97] min-[380px]:px-1 min-[380px]:text-[12.5px] min-[380px]:tracking-normal",
-                        active ? "bg-copper-500/10 text-accent-fg ring-copper-500/40" : "bg-card text-foreground ring-line shadow-[var(--shadow-xs)]",
+                        "relative flex h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-[11.5px] font-medium tracking-[-0.01em] ring-1 transition-colors min-[380px]:px-1 min-[380px]:text-[12.5px] min-[380px]:tracking-normal",
+                        active ? "bg-copper-500/10 text-accent-fg ring-copper-500/40" : "bg-card text-foreground ring-line",
                       )}
                     >
                       <l.icon className={cn("size-5 shrink-0", active ? "text-accent-icon" : "text-foreground/70")} />
@@ -647,16 +647,16 @@ function BottomNav() {
   };
   return (
     <nav aria-label="Main" className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 pb-[max(8px,env(safe-area-inset-bottom))] lg:hidden">
-      <div className="pointer-events-auto relative mx-auto grid h-[58px] max-w-md grid-cols-5 rounded-[22px] bg-sidebar/95 shadow-[0_8px_24px_-8px_rgb(0_0_0/0.4),0_0_0_1px_rgb(255_255_255/0.06)_inset] backdrop-blur-xl">
+      <div className="pointer-events-auto relative mx-auto grid h-[58px] max-w-md grid-cols-5 rounded-[16px] bg-sidebar/95 shadow-[0_8px_24px_-8px_rgb(0_0_0/0.4),0_0_0_1px_rgb(255_255_255/0.06)_inset] backdrop-blur-xl">
         {side("/home", "Home", House)}
         {side("/week", "Calendar", CalendarDays)}
         <div className="relative flex items-center justify-center">
           <Link
             href="/assistant?listen=1"
             aria-label="Ask Bob — tap to talk"
-            className="relative -mt-6 grid size-[56px] place-items-center rounded-full bg-gradient-to-b from-[#f9a25c] to-[#ea7424] text-white shadow-[0_0_0_4px_#19191b,0_5px_12px_rgb(243_135_53/0.22)] transition active:scale-95"
+            className="relative -mt-6 grid size-[56px] place-items-center rounded-full bg-copper-500 text-white shadow-[0_0_0_4px_#19191b] transition-colors active:bg-copper-600"
           >
-            <span aria-hidden className="absolute inset-0 rounded-full ring-1 ring-white/25 motion-safe:animate-breathe" />
+            <span aria-hidden className="absolute inset-0 rounded-full ring-1 ring-white/20 motion-safe:animate-breathe" />
             <Mic className="size-6" strokeWidth={2} />
           </Link>
         </div>

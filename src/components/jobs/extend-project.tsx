@@ -126,7 +126,7 @@ export function ProjectSchedulePanel({ job: j }: { job: Job }) {
             </Button>
           ) : null}
           {write ? (
-            <button type="button" onClick={() => setEditing(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-[14.5px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
+            <button type="button" onClick={() => setEditing(true)} className="inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-[14.5px] font-medium text-accent-fg hover:bg-surface-3 lg:h-9">
               <Pencil className="size-4" aria-hidden /> Edit dates
             </button>
           ) : null}
@@ -214,10 +214,10 @@ function ExtendDialog({ job: j, currentEnd, onClose }: { job: Job; currentEnd: s
           <p className="text-[13.5px] text-subtle">The original plan is kept. Team allocations aren&apos;t extended — you allocate people for the extra days yourself.</p>
           {errors._ ? <p role="alert" className="text-[14.5px] text-danger-fg">{errors._}</p> : null}
           <div className="flex gap-2">
-            <Button type="submit" disabled={busy} className="h-12 flex-1">
+            <Button type="submit" disabled={busy} className="h-12 flex-1 lg:h-10">
               {busy ? "Saving…" : days > 0 ? `Confirm extension (+${days} day${days === 1 ? "" : "s"})` : "Confirm extension"}
             </Button>
-            <Button type="button" variant="ghost" className="h-12" onClick={onClose}>
+            <Button type="button" variant="ghost" className="h-12 lg:h-10" onClick={onClose}>
               Cancel
             </Button>
           </div>

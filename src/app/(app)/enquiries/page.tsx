@@ -4,7 +4,7 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, Inbox, Plus, RefreshCw, Search, SlidersHorizontal, Sparkles } from "lucide-react";
-import { pageSecondaryClass } from "@/components/common/bits";
+import { pageActionClass } from "@/components/common/bits";
 import { toast } from "@/components/ui/toaster";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
@@ -89,7 +89,7 @@ function EnquiriesInner() {
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="t-page">Enquiries</h1>
-          <p className="t-meta mt-1">{waiting ? `${waiting} waiting for your reply` : "Nobody is waiting for a reply"}</p>
+          <p className="t-meta mt-0.5">{waiting ? `${waiting} waiting for your reply` : "Nobody is waiting for a reply"}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {inbox && can("enquiries.write") ? (
@@ -97,7 +97,7 @@ function EnquiriesInner() {
               type="button"
               aria-label={inbox.status === "demo" ? "Check demo inbox" : "Check inbox"}
               title={inbox.status === "demo" ? "Check demo inbox" : "Check inbox"}
-              className="grid size-11 place-items-center rounded-lg text-muted-foreground transition hover:bg-surface-3 hover:text-foreground disabled:opacity-50"
+              className="grid size-11 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-surface-3 hover:text-foreground disabled:opacity-45 lg:size-9"
               disabled={syncing}
               onClick={async () => {
                 setSyncing(true);
@@ -108,13 +108,14 @@ function EnquiriesInner() {
                 toast(`${n ? `${n} new enquir${n === 1 ? "y" : "ies"} imported` : "No new enquiries"}${r.value.flagged.length ? ` · ${r.value.flagged.length} flagged as suspicious` : ""}`);
               }}
             >
-              <RefreshCw className={cn("size-5", syncing && "animate-spin")} />
+              <RefreshCw strokeWidth={1.8} className={cn("size-[18px]", syncing && "animate-spin")} />
             </button>
           ) : null}
           {can("enquiries.write") ? (
-            <button type="button" onClick={() => ui.openForm({ form: "enquiry" })} className={pageSecondaryClass}>
-              <Plus className="size-[18px]" aria-hidden /> <span className="hidden sm:inline">Add enquiry</span>
-              <span className="sm:hidden">Add</span>
+            <button type="button" onClick={() => ui.openForm({ form: "enquiry" })} className={pageActionClass}>
+              <span className="hidden sm:inline">New enquiry</span>
+              <span className="sm:hidden">New</span>
+              <Plus aria-hidden strokeWidth={2} className="-mr-0.5 opacity-70" />
             </button>
           ) : null}
         </div>
@@ -137,12 +138,12 @@ function EnquiriesInner() {
                       setSelected(null);
                     }}
                     className={cn(
-                      "flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[14.5px] font-medium ring-1 transition-colors xl:h-9",
-                      active ? "bg-selected font-semibold text-accent-fg ring-copper-500/45" : "bg-card text-muted-foreground ring-line-strong hover:text-foreground",
+                      "flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[14.5px] font-medium ring-1 ring-inset transition-colors xl:h-8 xl:text-[13.5px]",
+                      active ? "bg-selected text-heading ring-copper-500/50" : "bg-card text-muted-foreground ring-line-strong hover:text-foreground hover:ring-[#c4c1b8]",
                     )}
                   >
                     {t.short}
-                    <span className={cn("tabular text-[13.5px]", active && t.value === "reply" && count ? "text-accent-fg" : "text-subtle")}>{count}</span>
+                    <span className={cn("tabular text-[13px] font-normal", t.value === "reply" && count ? "font-medium text-copper-700" : active ? "text-muted-foreground" : "text-subtle")}>{count}</span>
                   </button>
                 );
               })}
@@ -152,9 +153,9 @@ function EnquiriesInner() {
               aria-label={`Filters${activeFilters ? ` (${activeFilters} on)` : ""}`}
               aria-expanded={filtersOpen}
               onClick={() => setFiltersOpen((o) => !o)}
-              className={cn("flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[15px] font-medium ring-1 transition-colors", filtersOpen || activeFilters ? "bg-selected text-accent-fg ring-copper-500/45" : "bg-card text-muted-foreground ring-line-strong hover:text-foreground")}
+              className={cn("flex h-11 shrink-0 items-center gap-1.5 rounded-md px-3 text-[14.5px] font-medium ring-1 ring-inset transition-colors xl:h-8 xl:text-[13.5px]", filtersOpen || activeFilters ? "bg-selected text-heading ring-copper-500/50" : "bg-card text-muted-foreground ring-line-strong hover:text-foreground hover:ring-[#c4c1b8]")}
             >
-              <SlidersHorizontal className="size-[18px]" />
+              <SlidersHorizontal className="size-4" strokeWidth={1.8} />
               <span className="hidden sm:inline lg:hidden 2xl:inline">Filters</span>
               {activeFilters ? <span className="tabular text-[13.5px] text-accent-fg">{activeFilters}</span> : null}
             </button>
@@ -163,8 +164,8 @@ function EnquiriesInner() {
           {filtersOpen ? (
             <div className="panel mb-3 grid grid-cols-1 gap-3 p-4">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle" />
-                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, project or town" aria-label="Search enquiries" className="pl-10" />
+                <Search strokeWidth={1.8} className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
+                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, project or town" aria-label="Search enquiries" className="pl-9" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <NativeSelect aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as EnquiryStatus | "any")}>
@@ -186,7 +187,7 @@ function EnquiriesInner() {
               </div>
               {activeFilters ? (
                 <button
-                  className="h-10 text-left text-[15px] font-medium text-accent-fg"
+                  className="h-10 text-left text-[15px] font-medium text-copper-700"
                   onClick={() => {
                     setQuery("");
                     setStatus("any");

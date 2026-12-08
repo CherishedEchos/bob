@@ -121,14 +121,12 @@ export default function HomePage() {
         </div>
         {/* Desktop only: on phones the orange microphone in the bottom bar is the way to Bob (the briefing is still available there). */}
         <div className="hidden shrink-0 gap-2 lg:flex">
-          <button type="button" onClick={hearBriefing} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-card px-4 text-[15.5px] font-semibold text-foreground ring-1 ring-line-strong transition-colors hover:bg-raised-hover">
-            <Play className="size-[18px] text-copper-600" aria-hidden /> <span className="sm:hidden">Hear briefing</span>
+          <button type="button" onClick={hearBriefing} className="flex h-10 items-center justify-center gap-2 rounded-md bg-card px-3.5 text-[14.5px] font-medium text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#c4c1b8]">
+            <Play className="size-4 text-copper-500" strokeWidth={2} aria-hidden /> <span className="sm:hidden">Hear briefing</span>
             <span className="hidden sm:inline">Hear today&apos;s briefing</span>
           </button>
-          <button type="button" onClick={askBob} className="flex h-12 items-center justify-center gap-2.5 rounded-xl bg-[#1d1b19] pl-2 pr-5 text-[15.5px] font-semibold text-white shadow-[0_8px_20px_-10px_rgb(0_0_0/0.5)] transition-colors hover:bg-[#262320]">
-            <span className="grid size-8 place-items-center rounded-full bg-copper-500 shadow-[0_0_0_3px_rgb(243_135_53/0.2)]">
-              <Mic className="size-4" strokeWidth={2.2} aria-hidden />
-            </span>
+          <button type="button" onClick={askBob} className="flex h-10 items-center justify-center gap-2 rounded-md bg-copper-500 px-4 text-[14.5px] font-medium text-white transition-colors hover:bg-copper-600 active:bg-copper-700">
+            <Mic className="size-4" strokeWidth={2.2} aria-hidden />
             Ask Bob
           </button>
         </div>
@@ -143,7 +141,7 @@ export default function HomePage() {
               <h2 id="today-h" className="t-section">
                 {shownDay === today ? "Today's work" : shownDay ? `Next up: ${dayName(shownDay, today)}` : "Today's work"}
               </h2>
-              <Link href="/week" className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
+              <Link href="/week" className="inline-flex h-10 items-center gap-1 rounded-md px-2 text-[14.5px] font-medium text-muted-foreground transition-colors hover:text-heading">
                 View calendar <ArrowRight className="size-4" aria-hidden />
               </Link>
             </div>
@@ -160,7 +158,7 @@ export default function HomePage() {
                         <span className="hidden w-[96px] shrink-0 text-[14.5px] font-semibold tabular text-heading sm:block">{formatTimeRange(b.startTime, b.endTime)}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[13.5px] font-semibold tabular text-subtle sm:hidden">{formatTimeRange(b.startTime, b.endTime)}</span>
-                          <span className="block text-[16.5px] font-bold leading-snug text-heading">{bookingLabel(b, job)}</span>
+                          <span className="block text-[16.5px] font-semibold leading-snug text-heading">{bookingLabel(b, job)}</span>
                           <span className="block truncate text-[14.5px] text-muted-foreground">
                             {job?.customerName}
                             {jobTown(job) ? ` · ${jobTown(job)}` : ""}
@@ -187,7 +185,7 @@ export default function HomePage() {
               <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
                 <CalendarDays className="size-7 text-subtle" aria-hidden />
                 <p className="text-[16px] font-semibold text-heading">Nothing booked this week</p>
-                <Link href="/week" className="inline-flex h-10 items-center gap-1 rounded-lg px-3 text-[15px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
+                <Link href="/week" className="inline-flex h-10 items-center gap-1 rounded-md px-3 text-[14.5px] font-medium text-muted-foreground transition-colors hover:text-heading">
                   Open the calendar <ArrowRight className="size-4" aria-hidden />
                 </Link>
               </div>
@@ -203,11 +201,11 @@ export default function HomePage() {
             </h2>
             <div className="panel grid grid-cols-2 gap-px overflow-hidden bg-line [&>a]:bg-card">
               {tiles.map((t) => (
-                <Link key={t.key} href={t.href} className="group flex min-h-[124px] flex-col px-4 py-4 transition-colors hover:bg-[#fffaf5] sm:px-5">
-                  <span className="flex items-center gap-2 text-[14.5px] font-semibold text-muted-foreground">
-                    <t.icon className={cn("size-[18px]", t.alert ? "text-copper-600" : "text-subtle")} aria-hidden /> {t.label}
+                <Link key={t.key} href={t.href} className="group flex min-h-[124px] flex-col px-4 py-4 transition-colors hover:bg-raised-hover sm:px-5">
+                  <span className="flex items-center gap-2 text-[14px] font-medium text-muted-foreground">
+                    <t.icon className="size-4 text-subtle" strokeWidth={1.75} aria-hidden /> {t.label}
                   </span>
-                  <span className={cn("mt-1.5 text-[30px] font-bold leading-none tabular tracking-[-0.03em]", t.alert && t.key === "money" ? "text-danger-fg" : "text-heading")}>{t.value}</span>
+                  <span className={cn("mt-2 text-[28px] font-semibold leading-none tabular tracking-[-0.03em]", t.alert && t.key === "money" ? "text-danger-fg" : "text-heading")}>{t.value}</span>
                   <span className={cn("mt-1.5 line-clamp-2 text-[13.5px] leading-snug", t.alert ? "font-medium text-warn-fg" : "text-subtle")}>{t.sub}</span>
                 </Link>
               ))}
@@ -225,14 +223,14 @@ export default function HomePage() {
           <h2 id="coming-h" className="t-section">
             Coming up
           </h2>
-          <Link href="/week" className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-accent-fg hover:bg-copper-500/[0.08]">
+          <Link href="/week" className="inline-flex h-10 items-center gap-1 rounded-md px-2 text-[14.5px] font-medium text-muted-foreground transition-colors hover:text-heading">
             Open calendar <ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
         <div className="grid gap-px bg-line md:grid-cols-4 [&>div]:bg-card">
           {nextDays.map(({ d, list }) => (
             <div key={d} className="px-5 py-4">
-              <p className="text-[14px] font-semibold uppercase tracking-[0.04em] text-subtle">{dayName(d, today)}</p>
+              <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-subtle">{dayName(d, today)}</p>
               {list.length ? (
                 <ul className="mt-2 space-y-2">
                   {list.slice(0, 4).map((b) => (
@@ -251,7 +249,7 @@ export default function HomePage() {
             </div>
           ))}
           <div className="px-5 py-4">
-            <p className="flex items-center gap-1.5 text-[14px] font-semibold uppercase tracking-[0.04em] text-subtle">
+            <p className="flex items-center gap-1.5 text-[12px] font-medium uppercase tracking-[0.08em] text-subtle">
               <CalendarOff className="size-4" aria-hidden /> Holidays
             </p>
             {holidays.length ? (

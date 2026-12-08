@@ -31,6 +31,19 @@ export const JOB_TONE: Record<JobStatus, BadgeTone> = {
   lost: "closed",
 };
 
+/** The status dot on its own (for controls such as the project status picker). */
+export const STATUS_DOT: Record<BadgeTone, string> = {
+  neutral: "bg-status-grey",
+  copper: "bg-status-orange",
+  green: "bg-status-green",
+  amber: "bg-status-amber",
+  pending: "ring-[1.5px] ring-inset ring-status-amber",
+  red: "bg-status-red",
+  blue: "bg-status-blue",
+  violet: "bg-status-violet",
+  closed: "ring-[1.5px] ring-inset ring-status-grey",
+};
+
 export function EnquiryStatusBadge({ status, className }: { status: EnquiryStatus; className?: string }) {
   return (
     <Badge tone={ENQUIRY_TONE[status]} className={className}>

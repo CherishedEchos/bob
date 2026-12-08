@@ -12,17 +12,17 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, ClipboardList, Plus } from "lucide-react";
+import { ChevronRight, ClipboardList } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import type { Enquiry, Job } from "@/lib/types";
 import { cn, gbp, timeAgo } from "@/lib/utils";
 import { toast } from "@/components/ui/toaster";
-import { EmptyState, PageHeader, Tabs, pageActionClass } from "@/components/common/bits";
+import { EmptyState, NewLabel, PageHeader, StatusText, Tabs, pageActionClass } from "@/components/common/bits";
 import { Button } from "@/components/ui/button";
 import { Field, Input, NativeSelect, Textarea } from "@/components/ui/input";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { LocationPicker, type SiteChoice } from "@/components/locations/locations";
-import { inTab, isLostTender, onPricingStage, tenderStatusOf, TENDER_LABEL, TENDER_TONE, type TenderStatus, type TenderTab } from "@/components/pricing/stage";
+import { inTab, isLostTender, onPricingStage, tenderStatusOf, TENDER_DOT, TENDER_LABEL, type TenderStatus, type TenderTab } from "@/components/pricing/stage";
 
 const TABS: TenderTab[] = ["all", "to_price", "priced", "lost"];
 const isTab = (v: string | null): v is TenderTab => !!v && (TABS as string[]).includes(v);
@@ -73,7 +73,7 @@ function Tenders() {
         actions={
           can("enquiries.write") ? (
             <button type="button" className={pageActionClass} onClick={() => setAdding(true)}>
-              <Plus className="size-[18px]" aria-hidden /> Add tender
+              <NewLabel>New tender</NewLabel>
             </button>
           ) : null
         }
@@ -96,7 +96,7 @@ function Tenders() {
             x.kind === "project" ? (
               <li key={x.j.id} className={cn("flex flex-wrap items-center gap-3 px-4 py-3.5 sm:px-5", x.status === "lost" && "opacity-80")} data-testid="quoted-project">
                 <Link href={`/jobs/${x.j.id}`} className="min-w-0 flex-1 hover:underline">
-                  <span className="block text-[16.5px] font-bold leading-snug text-heading">{x.j.title}</span>
+                  <span className="block text-[16.5px] font-semibold leading-snug text-heading">{x.j.title}</span>
                   <span className="block text-[15px] text-muted-foreground">
                     {x.j.customerName}
                     {x.j.siteAddress || x.j.location ? ` · ${x.j.siteAddress || x.j.location}` : ""}
@@ -109,20 +109,20 @@ function Tenders() {
                     <Button size="sm" variant="outline" disabled={busy === x.j.id} onClick={() => void decide(x.j, "lost")}>Mark as lost</Button>
                   </span>
                 ) : null}
-                <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[13.5px] font-semibold", TENDER_TONE[x.status])}>{x.status === "lost" ? "Lost project" : "Quoted project"}</span>
+                <StatusText tone={TENDER_DOT[x.status]} className="shrink-0">{x.status === "lost" ? "Lost project" : "Quoted project"}</StatusText>
               </li>
             ) : (
             <li key={x.e.id}>
               <Link href={`/pricing/${x.e.id}`} className={cn("flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2 sm:px-5", x.status === "lost" && "opacity-80")}>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[16.5px] font-bold leading-snug text-heading">{x.e.title}</span>
+                  <span className="block text-[16.5px] font-semibold leading-snug text-heading">{x.e.title}</span>
                   <span className="block text-[15px] text-muted-foreground">
                     {x.e.customerName}
                     {x.e.siteAddress || x.e.location ? ` · ${x.e.siteAddress || x.e.location}` : ""}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
-                  <span className={cn("rounded-full px-2.5 py-0.5 text-[13.5px] font-semibold", TENDER_TONE[x.status])}>{TENDER_LABEL[x.status]}</span>
+                  <StatusText tone={TENDER_DOT[x.status]}>{TENDER_LABEL[x.status]}</StatusText>
                   <span className="hidden text-[13px] text-subtle sm:block">{timeAgo(x.e.pricingAt ?? x.e.receivedAt)}</span>
                 </span>
                 <ChevronRight className="size-5 shrink-0 text-subtle" aria-hidden />
@@ -198,7 +198,7 @@ function AddPricing({ open, onClose, onCreated }: { open: boolean; onClose: () =
             void save();
           }}
         >
-          <h2 className="pr-12 text-[22px] font-bold tracking-tight">Add tender</h2>
+          <h2 className="pr-12 text-[22px] font-semibold tracking-tight">Add tender</h2>
           {chosen ? (
             <p className="rounded-xl bg-selected px-3 py-2 text-[15px]">
               For <strong>{chosen.name}</strong>.{" "}
@@ -253,7 +253,7 @@ function AddPricing({ open, onClose, onCreated }: { open: boolean; onClose: () =
             <Textarea id="pr-note" value={v.note} onChange={set("note")} className="min-h-20" />
           </Field>
           {errors._ ? <p role="alert" className="text-[15px] text-danger-fg">{errors._}</p> : null}
-          <Button type="submit" disabled={busy} className="h-12">
+          <Button type="submit" disabled={busy} className="h-12 lg:h-10">
             {busy ? "Saving…" : "Add to tenders"}
           </Button>
         </form>

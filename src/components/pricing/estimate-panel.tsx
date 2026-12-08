@@ -193,7 +193,7 @@ export function EstimatePanel({ enquiry }: { enquiry: Enquiry }) {
           ) : null}
           <div className="mt-1.5 flex items-baseline justify-between border-t border-line pt-1.5">
             <dt className="font-semibold">Rough estimate</dt>
-            <dd className="text-[22px] font-bold tabular" data-testid="estimate-total">{gbp(totals.gross)}</dd>
+            <dd className="text-[22px] font-semibold tabular" data-testid="estimate-total">{gbp(totals.gross)}</dd>
           </div>
           <p className="text-[13.5px] text-subtle">{totals.vatNote}.</p>
           {totals.missing.length ? (

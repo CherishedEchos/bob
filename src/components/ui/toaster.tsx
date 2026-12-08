@@ -49,7 +49,7 @@ export function Toaster() {
         return (
           <div
             key={t.id}
-            className="theme-dark pointer-events-auto flex max-w-sm animate-fade-up items-center gap-2.5 rounded-2xl bg-ink-800 px-4 py-3 text-[16px] text-white shadow-xl ring-1 ring-black/10"
+            className="theme-dark pointer-events-auto flex max-w-sm animate-fade-up items-center gap-2.5 rounded-lg bg-ink-800 px-4 py-3 text-[15px] text-white shadow-[0_12px_32px_-12px_rgb(0_0_0/0.4)] ring-1 ring-black/10"
           >
             <Icon
               className={cn(
@@ -67,7 +67,7 @@ export function Toaster() {
                   t.action!.run();
                   setItems((prev) => prev.filter((p) => p.id !== t.id));
                 }}
-                className="-my-1 ml-1 h-9 shrink-0 rounded-lg px-3 text-[15px] font-semibold text-accent-fg ring-1 ring-white/20 hover:bg-white/10"
+                className="-my-1 ml-1 h-9 shrink-0 rounded-md px-3 text-[14.5px] font-medium text-white ring-1 ring-white/25 hover:bg-white/10"
               >
                 {t.action.label}
               </button>

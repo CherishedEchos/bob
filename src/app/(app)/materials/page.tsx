@@ -11,13 +11,14 @@
  */
 import * as React from "react";
 import Link from "next/link";
-import { ChevronRight, Package, Phone, Plus } from "lucide-react";
+import { ChevronRight, Package, Phone } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import { addDays, daysBetween, formatDayShort } from "@/lib/dates";
 import type { Material, MaterialStatus, Merchant } from "@/lib/types";
 import { cn, todayKey } from "@/lib/utils";
-import { EmptyState, pageActionClass } from "@/components/common/bits";
+import { EmptyState, NewLabel, pageActionClass } from "@/components/common/bits";
+import { PageTabs } from "@/components/ui/tabs";
 import { MATERIAL_STATUS_LABEL } from "@/components/forms/team-forms";
 import { NativeSelect } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
@@ -25,7 +26,7 @@ import { toast } from "@/components/ui/toaster";
 type StatusFilter = MaterialStatus | "all";
 type When = "any" | "late" | "week" | "none";
 
-const STATUS_TEXT: Record<MaterialStatus, string> = { to_order: "text-warn-fg", ordered: "text-info-fg", on_site: "text-good-fg" };
+const STATUS_DOT: Record<MaterialStatus, string> = { to_order: "bg-status-amber", ordered: "bg-status-blue", on_site: "bg-status-green" };
 
 /** How urgent an item is, in words. On-site items are never urgent. */
 function urgency(m: Pick<Material, "neededBy" | "status">, today: string): { label: string; tone: "late" | "soon" | "normal" | "none" } {
@@ -87,39 +88,31 @@ export default function MaterialsPage() {
         </div>
         {write ? (
           <button type="button" className={pageActionClass} onClick={() => ui.openForm({ form: "material" })}>
-            <Plus className="size-[18px]" aria-hidden /> Add material
+            <NewLabel>New material</NewLabel>
           </button>
         ) : null}
       </header>
 
-      {/* One compact toolbar: status and filters together */}
+      <PageTabs
+        label="Order status"
+        className="mb-3"
+        value={status}
+        onChange={setStatus}
+        items={(
+          [
+            ["to_order", "To order"],
+            ["ordered", "Ordered"],
+            ["on_site", "Delivered"],
+            ["all", "All"],
+          ] as [StatusFilter, string][]
+        ).map(([v, label]) => ({ value: v, label, count: v !== "all" ? count(v) : undefined }))}
+      />
+      {/* One compact toolbar for the filters */}
       <div role="toolbar" aria-label="Filter materials" className="mb-3 flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Order status" className="flex w-full shrink-0 gap-0.5 rounded-xl bg-surface-3 p-1 lg:w-auto">
-          {(
-            [
-              ["to_order", "To order"],
-              ["ordered", "Ordered"],
-              ["on_site", "Delivered"],
-              ["all", "All"],
-            ] as [StatusFilter, string][]
-          ).map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={status === v}
-              onClick={() => setStatus(v)}
-              className={cn("flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[15px] font-semibold transition lg:flex-none lg:px-3.5", status === v ? "bg-card text-heading shadow-[0_1px_2px_rgb(16_24_40/0.08)] ring-1 ring-line" : "text-muted-foreground hover:text-foreground")}
-            >
-              {label}
-              {v !== "all" ? <span className={cn("tabular text-[13.5px]", status === v ? "text-accent-fg" : "text-subtle")}>{count(v)}</span> : null}
-            </button>
-          ))}
-        </div>
         <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-3 lg:w-auto lg:flex-1">
           <label className="min-w-0">
             <span className="sr-only">Project</span>
-            <NativeSelect value={job} onChange={(e) => setJob(e.target.value)} className="h-11 text-[15px]">
+            <NativeSelect value={job} onChange={(e) => setJob(e.target.value)}>
               <option value="">All projects</option>
               {[...new Set(data.materials.map((m) => m.jobId))].map((id) => (
                 <option key={id} value={id}>
@@ -130,7 +123,7 @@ export default function MaterialsPage() {
           </label>
           <label className="min-w-0">
             <span className="sr-only">Merchant</span>
-            <NativeSelect value={merchant} onChange={(e) => setMerchant(e.target.value)} className="h-11 text-[15px]">
+            <NativeSelect value={merchant} onChange={(e) => setMerchant(e.target.value)}>
               <option value="">All merchants</option>
               <option value="none">No merchant yet</option>
               {data.merchants.map((m) => (
@@ -142,7 +135,7 @@ export default function MaterialsPage() {
           </label>
           <label className="min-w-0">
             <span className="sr-only">Needed by</span>
-            <NativeSelect value={when} onChange={(e) => setWhen(e.target.value as When)} className="h-11 text-[15px]">
+            <NativeSelect value={when} onChange={(e) => setWhen(e.target.value as When)}>
               <option value="any">Any date</option>
               <option value="late">Needed date passed</option>
               <option value="week">Needed in the next 7 days</option>
@@ -179,7 +172,7 @@ export default function MaterialsPage() {
                 <col className="w-[150px]" />
               </colgroup>
               <thead>
-                <tr className="border-b border-line bg-surface-2 text-[14px] font-semibold text-muted-foreground">
+                <tr className="border-b border-line text-[12.5px] font-medium text-subtle">
                   <th scope="col" className="px-4 py-2.5 lg:px-5">Material</th>
                   <th scope="col" className="px-3 py-2.5 text-right">Quantity</th>
                   <th scope="col" className="px-3 py-2.5">Project</th>
@@ -280,7 +273,7 @@ export default function MaterialsPage() {
           icon={Package}
           title={filtered ? "Nothing matches these filters" : status === "to_order" ? "Nothing to order" : "Nothing here"}
           body={filtered ? "Clear the project, merchant or date filter to see more." : "Add materials from a project's Materials tab, or here."}
-          action={write && !filtered ? <button type="button" className={pageActionClass} onClick={() => ui.openForm({ form: "material" })}><Plus className="size-[18px]" /> Add material</button> : undefined}
+          action={write && !filtered ? <button type="button" className={pageActionClass} onClick={() => ui.openForm({ form: "material" })}><NewLabel>New material</NewLabel></button> : undefined}
         />
       )}
     </div>
@@ -299,11 +292,11 @@ function GroupHeader({ merchant, count }: { merchant?: Merchant; count: number }
       {merchant ? (
         <span className="flex flex-wrap items-center gap-x-4 text-[15px] font-normal">
           {merchant.phone ? (
-            <a href={`tel:${merchant.phone.replace(/\s/g, "")}`} className="inline-flex h-9 items-center gap-1.5 font-medium text-foreground hover:text-accent-fg">
+            <a href={`tel:${merchant.phone.replace(/\s/g, "")}`} className="inline-flex h-11 items-center gap-1.5 font-medium text-foreground hover:text-accent-fg lg:h-9">
               <Phone className="size-3.5" aria-hidden /> {merchant.phone}
             </a>
           ) : null}
-          <Link href={`/merchants?open=${merchant.id}`} className="inline-flex h-9 items-center gap-0.5 font-medium text-muted-foreground hover:text-foreground">
+          <Link href={`/merchants?open=${merchant.id}`} className="inline-flex h-11 items-center gap-0.5 font-medium text-muted-foreground hover:text-foreground lg:h-9">
             Supplier record <ChevronRight className="size-4" aria-hidden />
           </Link>
         </span>
@@ -324,12 +317,13 @@ function NeededBy({ m, u }: { m: Material; u: ReturnType<typeof urgency> }) {
   );
 }
 
-/** A real dropdown that looks like one: border, chevron, coloured status text. */
+/** A real dropdown that looks like one: border, chevron, and the status as a dot plus the word. */
 function StatusSelect({ m, write, onChange }: { m: Material; write: boolean; onChange: (s: MaterialStatus) => void }) {
   return (
     <label className="row-secondary relative block">
       <span className="sr-only">Status for {m.item}</span>
-      <NativeSelect value={m.status} disabled={!write} onChange={(e) => onChange(e.target.value as MaterialStatus)} className={cn("h-10 pl-3 text-[15px] font-semibold", STATUS_TEXT[m.status])}>
+      <span aria-hidden className={cn("pointer-events-none absolute left-3 top-1/2 z-10 size-[7px] -translate-y-1/2 rounded-full", STATUS_DOT[m.status])} />
+      <NativeSelect value={m.status} disabled={!write} onChange={(e) => onChange(e.target.value as MaterialStatus)} className="pl-7 font-medium">
         {(Object.keys(MATERIAL_STATUS_LABEL) as MaterialStatus[]).map((st) => (
           <option key={st} value={st}>
             {MATERIAL_STATUS_LABEL[st]}

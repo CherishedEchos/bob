@@ -85,7 +85,7 @@ async function signIn(b, email, opts) {
 
   // Tender: existing customer → no contact address copied; pick a location.
   await p.goto(BASE + '/pricing');
-  await p.getByRole('button', { name: /Add tender/ }).first().click();
+  await p.getByRole('button', { name: /New tender|Add tender/ }).first().click();
   await p.locator('#pr-name').fill(customer.name.slice(0, 5));
   await p.getByRole('button', { name: new RegExp(`Use existing customer: ${customer.name}`) }).first().click();
   check("Choosing a customer doesn't put their contact address in the site", (await p.locator('#pr-site').inputValue()) === '' || (await p.locator('#pr-site').inputValue()) !== (customer.address || '__'));

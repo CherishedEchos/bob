@@ -8,13 +8,14 @@
  */
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { Archive, ChevronRight, Copy, ExternalLink, Eye, EyeOff, KeyRound, Mail, Pencil, Phone, Plus, Search, Store } from "lucide-react";
+import { Archive, ChevronRight, Copy, ExternalLink, Eye, EyeOff, KeyRound, Mail, Pencil, Phone, Search, Store } from "lucide-react";
 import type { Merchant } from "@/lib/types";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import { relativeDayInline } from "@/lib/dates";
 import { cn, todayKey } from "@/lib/utils";
-import { EmptyState, pageActionClass } from "@/components/common/bits";
+import { EmptyState, NewLabel, pageActionClass } from "@/components/common/bits";
+import { PageTabs } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -62,35 +63,25 @@ function Merchants() {
         </div>
         {manage ? (
           <button type="button" className={pageActionClass} onClick={() => ui.openForm({ form: "merchant" })}>
-            <Plus className="size-[18px]" aria-hidden /> Add merchant
+            <NewLabel>New merchant</NewLabel>
           </button>
         ) : null}
       </header>
 
+      <PageTabs
+        label="Merchant list"
+        className="mb-3"
+        value={view}
+        onChange={setView}
+        items={[
+          { value: "active", label: "Active", count: activeCount },
+          { value: "archived", label: "Archived", count: archivedCount },
+        ]}
+      />
       <div role="toolbar" aria-label="Find merchants" className="mb-3 flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Merchant list" className="flex w-full shrink-0 gap-0.5 rounded-xl bg-surface-3 p-1 sm:w-auto">
-          {(
-            [
-              ["active", "Active", activeCount],
-              ["archived", "Archived", archivedCount],
-            ] as ["active" | "archived", string, number][]
-          ).map(([v, label, n]) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={view === v}
-              onClick={() => setView(v)}
-              className={cn("flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[15px] font-semibold transition sm:flex-none", view === v ? "bg-card text-heading shadow-[0_1px_2px_rgb(16_24_40/0.08)] ring-1 ring-line" : "text-muted-foreground hover:text-foreground")}
-            >
-              {label}
-              <span className={cn("tabular text-[13.5px]", view === v ? "text-accent-fg" : "text-subtle")}>{n}</span>
-            </button>
-          ))}
-        </div>
-        <div className="relative min-w-[220px] flex-1">
-          <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle" />
-          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, branch or phone" aria-label="Search merchants" className="h-11 pl-10 text-[15px]" />
+        <div className="relative min-w-[220px] flex-1 sm:max-w-[320px]">
+          <Search aria-hidden strokeWidth={1.8} className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
+          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, branch or phone" aria-label="Search merchants" className="pl-9" />
         </div>
       </div>
 
@@ -108,7 +99,7 @@ function Merchants() {
                 <col className="w-[44px]" />
               </colgroup>
               <thead>
-                <tr className="border-b border-line bg-surface-2 text-[14px] font-semibold text-muted-foreground">
+                <tr className="border-b border-line text-[12.5px] font-medium text-subtle">
                   <th scope="col" className="px-4 py-2.5 lg:px-5">Supplier</th>
                   <th scope="col" className="px-3 py-2.5">Branch</th>
                   <th scope="col" className="px-3 py-2.5">Phone</th>
@@ -170,7 +161,7 @@ function Merchants() {
           icon={Store}
           title={q ? "No matches" : view === "archived" ? "No archived merchants" : "No merchants yet"}
           body={q ? "Try a different name, branch or phone number." : view === "archived" ? undefined : "Add the suppliers you order from, then choose them on materials and bills."}
-          action={manage && !q && view === "active" ? <button type="button" className={pageActionClass} onClick={() => ui.openForm({ form: "merchant" })}><Plus className="size-[18px]" /> Add merchant</button> : undefined}
+          action={manage && !q && view === "active" ? <button type="button" className={pageActionClass} onClick={() => ui.openForm({ form: "merchant" })}><NewLabel>New merchant</NewLabel></button> : undefined}
         />
       )}
       <MerchantSheet id={open} onClose={() => setOpen(null)} />
@@ -194,7 +185,7 @@ function MerchantSheet({ id, onClose }: { id: string | null; onClose: () => void
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
       <SheetContent title={`Merchant: ${m.name}`}>
         <div className="flex-1 overflow-y-auto px-5 pb-8 pt-6 sm:px-6">
-          <h2 className="pr-12 text-[22px] font-bold leading-tight tracking-tight">{m.name}</h2>
+          <h2 className="pr-12 text-[22px] font-semibold leading-tight tracking-tight">{m.name}</h2>
           {m.branch ? <p className="mt-0.5 text-[15px] text-muted-foreground">{m.branch}</p> : null}
           {m.archivedAt ? <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-[15px] text-muted-foreground">Archived — kept so past orders and bills still show who they were with.</p> : null}
           <div className="mt-4 flex flex-wrap gap-2">

@@ -186,7 +186,7 @@ export function TaskSlotForm({ prefill }: { prefill: Extract<FormPrefill, { form
       <fieldset>
         <legend className="mb-1.5 text-[15px] font-medium text-foreground/90">Time</legend>
         <label className="flex h-12 w-fit items-center gap-2 rounded-xl px-3 text-[15px] ring-1 ring-line-strong">
-          <input type="checkbox" checked={timed} onChange={(e) => setTimed(e.target.checked)} className="size-4 accent-[#d4621a]" /> At a specific time
+          <input type="checkbox" checked={timed} onChange={(e) => setTimed(e.target.checked)} className="size-4 accent-[#d26f20]" /> At a specific time
         </label>
         {timed ? (
           <div className="mt-2 flex items-end gap-3">

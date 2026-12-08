@@ -80,8 +80,10 @@
   --color-grid: #f1ede7;
   --color-surface-2: rgb(37 38 34 / 0.03);
   --color-surface-3: rgb(37 38 34 / 0.055);
-  --color-accent-fg: #a5500f;
-  --color-accent-icon: #e07a2b;
+  /* Text and icons that used to be orange are now charcoal and grey: orange is kept for
+     Ask Bob, voice, brand marks, the active nav marker and selected states (copper-* utilities). */
+  --color-accent-fg: #252622;
+  --color-accent-icon: #666862;
   --color-danger-fg: #b3322b;
   --color-warn-fg: #8f5e0e;
   --color-good-fg: #22704a;
@@ -233,7 +235,7 @@
   .card-surface {
     background: var(--color-card);
     border: 1px solid var(--color-line);
-    border-radius: var(--radius-2xl);
+    border-radius: var(--radius-lg);
   }
   .theme-dark .panel,
   .theme-dark .card-surface {
@@ -267,30 +269,30 @@
     color: var(--color-heading);
   }
   .t-name {
-    font-size: 16px;
+    font-size: 15px;
     line-height: 1.3;
     font-weight: 600;
     letter-spacing: -0.005em;
     color: var(--color-foreground);
   }
   .t-meta {
-    font-size: 14.5px;
+    font-size: 14px;
     line-height: 1.4;
     color: var(--color-subtle);
   }
   /* Financial figures: large, tight, tabular */
   .t-figure {
-    font-size: 32px;
+    font-size: 30px;
     line-height: 1.1;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
     color: var(--color-heading);
   }
   .t-figure-sm {
-    font-size: 24px;
+    font-size: 22px;
     line-height: 1.15;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.025em;
     font-variant-numeric: tabular-nums;
     color: var(--color-heading);
@@ -303,16 +305,16 @@
     border-radius: var(--radius-md);
   }
   .t-eyebrow {
-    font-size: 12.5px;
+    font-size: 11.5px;
     line-height: 1.2;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--color-subtle);
   }
   .card-copper {
-    background: linear-gradient(160deg, rgb(236 122 46 / 0.2), rgb(236 122 46 / 0.06) 60%, rgb(255 255 255 / 0.02));
-    border: 1px solid rgb(236 122 46 / 0.5);
+    background: var(--color-copper-50);
+    border: 1px solid rgb(233 130 50 / 0.35);
   }
   /* Charcoal scope: sidebar, Bob's orb panels. Same components, dark tokens. */
   .theme-dark {
@@ -329,7 +331,7 @@
     --color-field: #0f0f11;
     --color-message: rgb(255 255 255 / 0.03);
     --color-selected: #222226;
-    --color-primary: #f38735;
+    --color-primary: #e98232;
     --color-secondary: #2a2a2f;
     --color-secondary-foreground: #f6f3ef;
     --color-muted: #1c1c1f;
@@ -429,7 +431,7 @@
 }
 @media (hover: hover) {
   .row-open:hover .row-chevron {
-    color: var(--color-accent-icon);
+    color: var(--color-foreground);
     transform: translateX(2px);
   }
 }

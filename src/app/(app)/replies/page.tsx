@@ -558,7 +558,7 @@ function ReplyCard({
             readOnly={done || row.sending}
             onChange={(e) => onChange(e.target.value)}
             onBlur={onBlur}
-            className="block w-full resize-none overflow-hidden rounded-2xl bg-field px-4 py-3.5 text-[16px] leading-relaxed text-foreground shadow-[0_1px_2px_rgb(16_24_40/0.05)] outline-none ring-1 ring-input hover:ring-foreground/30 focus:ring-2 focus:ring-copper-500 read-only:bg-message read-only:text-muted-foreground read-only:shadow-none"
+            className="block w-full resize-none overflow-hidden rounded-2xl bg-field px-4 py-3.5 text-[16px] leading-relaxed text-foreground outline-none ring-1 ring-input hover:ring-foreground/30 focus:ring-2 focus:ring-copper-500 read-only:bg-message read-only:text-muted-foreground read-only:shadow-none"
           />
         </div>
 

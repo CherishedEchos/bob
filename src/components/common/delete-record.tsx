@@ -89,16 +89,16 @@ export function DeleteProjectDialog({ jobId, title, onClose }: { jobId: string; 
         ) : null}
         {error ? <p role="alert" className="mt-3 text-[14.5px] text-danger-fg">{error}</p> : null}
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" className="h-12 sm:h-11" onClick={onClose}>
+          <Button variant="secondary" className="h-12 sm:h-10" onClick={onClose}>
             Cancel
           </Button>
           {impact && !impact.financial ? (
-            <Button className="h-12 bg-destructive text-white hover:bg-destructive/90 sm:h-11" disabled={busy} onClick={() => void run("deleteProject")}>
+            <Button variant="danger" className="h-12 sm:h-10" disabled={busy} onClick={() => void run("deleteProject")}>
               <Trash2 /> {busy ? "Deleting…" : "Delete project"}
             </Button>
           ) : null}
           {impact?.financial ? (
-            <Button className="h-12 sm:h-11" disabled={busy} onClick={() => void run("archiveProject")}>
+            <Button className="h-12 sm:h-10" disabled={busy} onClick={() => void run("archiveProject")}>
               <Archive /> {busy ? "Archiving…" : "Archive project"}
             </Button>
           ) : null}
@@ -123,7 +123,7 @@ export function DeleteTenderDialog({ enquiryId, title, onClose, onDeleted }: { e
         </div>
         {error ? <p role="alert" className="mt-3 text-[14.5px] text-danger-fg">{error}</p> : null}
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" className="h-12 sm:h-11" onClick={onClose}>
+          <Button variant="secondary" className="h-12 sm:h-10" onClick={onClose}>
             Cancel
           </Button>
           <Button

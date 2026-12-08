@@ -259,7 +259,7 @@ function BookingCard({ b, today, expanded = false, changed, files, updates, onUp
             {when} · {formatTimeRange(b.startTime, b.endTime)}
             {changed ? <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[13px] font-semibold text-warn-fg">Changed</span> : null}
           </p>
-          <h3 className={cn("mt-0.5 font-bold leading-tight text-heading", expanded ? "text-[21px]" : "text-[17px]")}>{b.job.title}</h3>
+          <h3 className={cn("mt-0.5 font-semibold leading-tight text-heading", expanded ? "text-[21px]" : "text-[17px]")}>{b.job.title}</h3>
           <p className="mt-1 flex items-start gap-1.5 text-[15px] text-foreground" data-testid="mywork-site">
             <MapPin className="mt-0.5 size-4 shrink-0 text-accent-icon" aria-hidden />
             <span>
@@ -322,7 +322,7 @@ function EntryCard({ e, today, onToggle }: { e: MyEntry; today: string; onToggle
             </span>
           </button>
         ) : null}
-        <h3 className={cn("text-[17px] font-bold leading-tight text-heading", done && "font-normal text-muted-foreground line-through")}>{e.title}</h3>
+        <h3 className={cn("text-[17px] font-semibold leading-tight text-heading", done && "font-normal text-muted-foreground line-through")}>{e.title}</h3>
       </div>
       {e.job ? (
         <p className="mt-1 text-[15px] text-muted-foreground">

@@ -91,7 +91,7 @@ const money = async (p, q = '') => { await p.goto(BASE + '/invoices' + q); await
   // Bills & costs.
   await tabs.getByRole('tab', { name: /Bills & costs/ }).click();
   await p.getByRole('heading', { name: /Recorded project costs/ }).waitFor({ timeout: 20000 });
-  check('Bills & costs: bills and recorded costs', await p.getByRole('button', { name: /Add bill/ }).isVisible() && await p.getByRole('heading', { name: /Recorded project costs/ }).isVisible());
+  check('Bills & costs: bills and recorded costs', await p.getByRole('button', { name: /New bill|Add bill/ }).isVisible() && await p.getByRole('heading', { name: /Recorded project costs/ }).isVisible());
   await p.getByRole('button', { name: 'Add a cost' }).click();
   check('"Add a cost" opens the cost form', await p.getByLabel('Amount (£)').isVisible());
   await p.keyboard.press('Escape');

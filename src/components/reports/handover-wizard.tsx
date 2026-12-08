@@ -137,7 +137,7 @@ export function HandoverWorkspace({ job, askedStep }: { job: Job; askedStep?: nu
       <div className="mx-auto max-w-xl py-6">
         <JobStrip job={job} />
         <div className="mt-8 rounded-3xl bg-card p-6 ring-1 ring-line sm:p-8">
-          <div className="grid size-12 place-items-center rounded-2xl bg-selected text-accent-icon">
+          <div className="grid size-12 place-items-center rounded-lg bg-surface-3 text-subtle">
             <FileText className="size-6" aria-hidden />
           </div>
           <h1 className="mt-5 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-heading">Customer handover pack</h1>

@@ -466,7 +466,7 @@ function FollowUpSection({ org, owner, save }: { org: OrgConfig; owner: boolean;
               </button>
             ) : null}
             <div className="rounded-xl bg-surface-2 p-3.5">
-              <p className="text-[13.5px] font-semibold uppercase tracking-wide text-subtle">Preview (example customer)</p>
+              <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-subtle">Preview (example customer)</p>
               <p className="mt-1.5 text-[15px] font-semibold">{fillTemplate(subject, example, false)}</p>
               <p className="mt-1.5 whitespace-pre-wrap text-[15px] leading-relaxed">{fillTemplate(body, example, enabled)}</p>
             </div>
@@ -563,7 +563,7 @@ function BobSection({ org, owner, save }: { org: OrgConfig; owner: boolean; save
             <Textarea id="b-sign" value={signOff} onChange={(e) => setSignOff(e.target.value)} className="min-h-20" />
           </Field>
           <label className="flex items-center gap-2 text-[15px]">
-            <input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} className="size-4 accent-[#e4752f]" />
+            <input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} className="size-4 accent-[#d26f20]" />
             Speak Bob&apos;s replies to voice requests by default
           </label>
         </fieldset>
@@ -910,7 +910,7 @@ function RecentlyDeletedSection() {
       {!total ? <p className="text-[15px] text-muted-foreground">Projects and tenders you delete (and projects you archive) appear here, so they can be restored.</p> : null}
       {rd.projects.length ? (
         <>
-          <h3 className="mt-1 text-[13px] font-semibold uppercase tracking-[0.05em] text-subtle">Deleted projects</h3>
+          <h3 className="mt-1 text-[12px] font-medium uppercase tracking-[0.08em] text-subtle">Deleted projects</h3>
           <ul className="divide-y divide-line">
             {rd.projects.map((p) => (
               <Row key={p.id} id={p.id} title={p.title} sub={`${p.customerName} · deleted ${when(p.deletedAt)}${p.deletedBy ? ` by ${p.deletedBy}` : ""}`} op="restoreProject" label="Restore" />
@@ -920,7 +920,7 @@ function RecentlyDeletedSection() {
       ) : null}
       {rd.tenders.length ? (
         <>
-          <h3 className="mt-3 text-[13px] font-semibold uppercase tracking-[0.05em] text-subtle">Deleted tenders</h3>
+          <h3 className="mt-3 text-[12px] font-medium uppercase tracking-[0.08em] text-subtle">Deleted tenders</h3>
           <ul className="divide-y divide-line">
             {rd.tenders.map((t) => (
               <Row key={t.id} id={t.id} title={t.title} sub={`${t.customerName} · deleted ${when(t.deletedAt)}${t.deletedBy ? ` by ${t.deletedBy}` : ""}`} op="restoreTender" label="Restore" />
@@ -930,7 +930,7 @@ function RecentlyDeletedSection() {
       ) : null}
       {rd.archived.length ? (
         <>
-          <h3 className="mt-3 text-[13px] font-semibold uppercase tracking-[0.05em] text-subtle">Archived projects</h3>
+          <h3 className="mt-3 text-[12px] font-medium uppercase tracking-[0.08em] text-subtle">Archived projects</h3>
           <ul className="divide-y divide-line">
             {rd.archived.map((p) => (
               <Row key={p.id} id={p.id} title={p.title} sub={`${p.customerName} · archived ${when(p.archivedAt)}${p.archivedBy ? ` by ${p.archivedBy}` : ""}`} op="unarchiveProject" label="Unarchive" />

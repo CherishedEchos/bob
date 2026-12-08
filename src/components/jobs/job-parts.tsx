@@ -397,9 +397,10 @@ export function MaterialRow({
           {m.status === "ordered" && m.expectedDelivery ? <span>Delivery {relativeDayInline(m.expectedDelivery, today)}</span> : null}
         </span>
       </button>
-      <label className="row-secondary w-36 shrink-0">
+      <label className="row-secondary relative w-36 shrink-0">
         <span className="sr-only">Status for {m.item}</span>
-        <NativeSelect value={m.status} disabled={!write} onChange={(e) => onStatus(e.target.value as MaterialStatus)} className={cn("h-11 text-[15px] font-semibold", m.status === "to_order" ? "text-warn-fg" : m.status === "ordered" ? "text-info-fg" : "text-good-fg")}>
+        <span aria-hidden className={cn("pointer-events-none absolute left-3 top-1/2 z-10 size-[7px] -translate-y-1/2 rounded-full", m.status === "to_order" ? "bg-status-amber" : m.status === "ordered" ? "bg-status-blue" : "bg-status-green")} />
+        <NativeSelect value={m.status} disabled={!write} onChange={(e) => onStatus(e.target.value as MaterialStatus)} className="pl-7 font-medium">
           {(Object.keys(MATERIAL_STATUS_LABEL) as MaterialStatus[]).map((st) => (
             <option key={st} value={st}>
               {MATERIAL_STATUS_LABEL[st]}

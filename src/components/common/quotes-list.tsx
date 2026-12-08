@@ -43,7 +43,7 @@ export function QuotesList({ quotes }: { quotes: Quote[] }) {
                   setBusy(null);
                   toast(r.ok ? "Marked as sent" : "Couldn't update the quote", r.ok ? "success" : "error");
                 }}
-                className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[14.5px] font-medium text-accent-fg ring-1 ring-copper-500/40 hover:bg-copper-500/10 disabled:opacity-50"
+                className="mt-2 inline-flex h-10 items-center gap-1.5 rounded-md bg-card px-2.5 text-[14px] font-medium text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover disabled:opacity-45 lg:h-8"
               >
                 <Send className="size-3.5" /> I&apos;ve sent it — mark as sent
               </button>

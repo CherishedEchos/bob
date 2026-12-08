@@ -81,7 +81,7 @@ export function Menu({
   }, [open, phone]);
 
   const itemCls =
-    "flex min-h-12 w-full cursor-pointer items-center gap-3 px-4 text-left text-[15.5px] font-medium text-foreground outline-none transition hover:bg-raised-hover focus-visible:bg-raised-hover";
+    "mx-1 flex min-h-10 w-[calc(100%-0.5rem)] cursor-pointer items-center gap-2.5 rounded-[4px] px-3 text-left text-[14.5px] font-medium text-foreground outline-none transition-colors hover:bg-surface-3 focus-visible:bg-surface-3";
 
   return (
     <div ref={root} className="relative">
@@ -100,11 +100,11 @@ export function Menu({
       {phone ? (
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetContent side="bottom" title={label} className="max-h-[85dvh] gap-0 p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div className="px-5 pb-1 pt-4 text-[13px] font-semibold uppercase tracking-[0.06em] text-subtle">{label}</div>
+            <div className="px-5 pb-1 pt-4 text-[12px] font-medium uppercase tracking-[0.08em] text-subtle">{label}</div>
             <div role="menu" aria-label={label} className="flex-1 overflow-y-auto px-2">
               {items.map((it) => {
                 const Icon = it.icon;
-                const rowCls = "flex min-h-[52px] w-full cursor-pointer items-center gap-3.5 rounded-xl px-3 text-left text-[16px] font-medium text-foreground active:bg-surface-2";
+                const rowCls = "flex min-h-[52px] w-full cursor-pointer items-center gap-3.5 rounded-md px-3 text-left text-[16px] font-medium text-foreground active:bg-surface-2";
                 const content = (
                   <>
                     {Icon ? <Icon className="size-5 shrink-0 text-accent-icon" /> : null}
@@ -136,7 +136,7 @@ export function Menu({
               })}
             </div>
             <div className="px-4 pt-2">
-              <button type="button" onClick={() => setOpen(false)} className="flex h-12 w-full items-center justify-center rounded-xl bg-surface-2 text-[16px] font-semibold text-foreground">
+              <button type="button" onClick={() => setOpen(false)} className="flex h-12 w-full items-center justify-center rounded-md bg-surface-3 text-[16px] font-medium text-foreground">
                 Cancel
               </button>
             </div>
@@ -149,16 +149,16 @@ export function Menu({
           role="menu"
           aria-label={label}
           className={cn(
-            "absolute top-[calc(100%+6px)] z-40 w-64 overflow-hidden rounded-2xl bg-card py-1.5 shadow-[0_18px_48px_-12px_rgb(16_24_40/0.28)] ring-1 ring-line-strong",
+            "absolute top-[calc(100%+6px)] z-40 w-64 overflow-hidden rounded-lg bg-card py-1 shadow-[0_12px_32px_-12px_rgb(37_38_34/0.24)] ring-1 ring-line",
             align === "end" ? "right-0" : "left-0",
           )}
         >
           {items.map((it, idx) => {
             const Icon = it.icon;
-            const divider = it.destructive && idx > 0 ? <div role="separator" className="my-1.5 h-px bg-line" /> : null;
+            const divider = it.destructive && idx > 0 ? <div role="separator" className="my-1 h-px bg-line" /> : null;
             const content = (
               <>
-                {Icon ? <Icon className={cn("size-[18px] shrink-0", it.destructive ? "text-danger-fg" : "text-accent-icon")} /> : null}
+                {Icon ? <Icon className={cn("size-4 shrink-0", it.destructive ? "text-danger-fg" : "text-subtle")} /> : null}
                 <span className="min-w-0">
                   <span className="block">{it.label}</span>
                   {it.hint ? <span className="block text-[14px] font-normal text-muted-foreground">{it.hint}</span> : null}

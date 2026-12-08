@@ -77,7 +77,7 @@ export function LocationCard({ location: l, onEdit, showCustomer }: { location: 
   return (
     <section className="rounded-2xl bg-card p-4 ring-1 ring-line" aria-label={l.name}>
       <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper-500/10 text-accent-icon">
+        <span className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-3 text-subtle">
           <MapPin className="size-[18px]" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
@@ -108,7 +108,7 @@ export function LocationCard({ location: l, onEdit, showCustomer }: { location: 
       ) : null}
       {l.accessNotes ? <p className="mt-2 rounded-lg bg-surface-2 px-3 py-2 text-[14.5px]">{l.accessNotes}</p> : null}
       <div className="mt-3 border-t border-line pt-2">
-        <h4 className="text-[13px] font-semibold uppercase tracking-[0.05em] text-subtle">Projects here</h4>
+        <h4 className="text-[12px] font-medium uppercase tracking-[0.08em] text-subtle">Projects here</h4>
         {jobs.length || tenders.length ? (
           <ul className="mt-1 divide-y divide-line">
             {jobs.map((j) => (
@@ -203,7 +203,7 @@ export function LocationForm({ customerId, locationId }: { customerId?: string; 
       </Field>
       {liveHere ? (
         <label className="flex items-start gap-2 rounded-xl bg-surface-2 p-3 text-[14.5px]">
-          <input type="checkbox" checked={applyToLive} onChange={(e) => setApplyToLive(e.target.checked)} className="mt-1 size-4 accent-[#d4621a]" />
+          <input type="checkbox" checked={applyToLive} onChange={(e) => setApplyToLive(e.target.checked)} className="mt-1 size-4 accent-[#d26f20]" />
           <span>
             Also update the site details on the {liveHere} live project{liveHere === 1 ? "" : "s"} here. Completed projects always keep their original details.
           </span>
@@ -211,10 +211,10 @@ export function LocationForm({ customerId, locationId }: { customerId?: string; 
       ) : null}
       {errors._ ? <p role="alert" className="text-[14.5px] text-danger-fg">{errors._}</p> : null}
       <div className="flex gap-2">
-        <Button type="submit" disabled={busy} className="h-12 flex-1">
+        <Button type="submit" disabled={busy} className="h-12 flex-1 lg:h-10">
           {busy ? "Saving…" : existing ? "Save location" : "Add location"}
         </Button>
-        <Button type="button" variant="ghost" className="h-12" onClick={ui.closeForm}>
+        <Button type="button" variant="ghost" className="h-12 lg:h-10" onClick={ui.closeForm}>
           Cancel
         </Button>
       </div>
