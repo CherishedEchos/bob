@@ -5,19 +5,24 @@
  * free (and for which half of the day), leave, clashes, and work still needing
  * someone. Drag a block along a row to move it, or to another row to hand it
  * over; nothing is saved until the clash check passes or the planner confirms.
+ *
+ * The Unassigned row also shows scheduled live projects that nobody is allocated
+ * to (read from the project's own dates, labelled Unassigned), so a project is on
+ * the calendar whether or not anyone has been booked on it. Choosing one opens
+ * Allocate Resource for that project; it is never itself a booking.
  */
 import * as React from "react";
 import { AlertTriangle, Plus, UsersRound } from "lucide-react";
 import { formatDayLong } from "@/lib/dates";
-import { availability, byStartTime, layoutSegments, liveAbsence, personLabel, type Conflict } from "@/lib/diary";
+import { availability, byStartTime, layoutSegments, liveAbsence, personLabel, type Conflict, type PlannedProject } from "@/lib/diary";
 import { LABEL_W, dayShade } from "./shared";
 import { bookingEndDate } from "@/lib/schedule";
 import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PersonAvatar } from "@/components/common/people";
-import { BookingBlock, LeaveBlock, dayNum, dow, firstName, grabbedDay, shiftBetween } from "./shared";
+import { BookingBlock, LeaveBlock, UnassignedProjectBlock, dayNum, dow, firstName, grabbedDay, shiftBetween } from "./shared";
 
-type Item = { kind: "booking"; b: Booking } | { kind: "leave"; a: Absence };
+type Item = { kind: "booking"; b: Booking } | { kind: "leave"; a: Absence } | { kind: "project"; p: PlannedProject };
 type Drag = { id: string; from: string | null; grabbed: string };
 const UNASSIGNED = "__unassigned";
 const EVERYONE = "__everyone";
@@ -38,6 +43,8 @@ export function TeamView({
   embedded,
   cols: colsIn,
   showUnassigned = true,
+  unassignedProjects = [],
+  onProject,
   dense,
 }: {
   days: string[];
@@ -59,12 +66,17 @@ export function TeamView({
   showUnassigned?: boolean;
   /** Month: narrower columns, so blocks show one line. */
   dense?: boolean;
+  /** Scheduled live projects with nobody allocated in view (shown in the Unassigned row). */
+  unassignedProjects?: PlannedProject[];
+  /** Choosing an unassigned project (Allocate Resource for Admins, otherwise the project). */
+  onProject?: (p: PlannedProject, day: string) => void;
 }) {
   const [drag, setDrag] = React.useState<Drag | null>(null);
   const [over, setOver] = React.useState<string | null>(null);
   const cols = colsIn ?? days.map((d) => (isWeekend(d) ? "minmax(0,0.72fr)" : "minmax(0,1fr)")).join(" ");
   // A project allocation with nobody on it is unassigned; a calendar entry with nobody on it is for everyone.
   const unassigned = showUnassigned ? bookings.filter((b) => !b.personIds.length && !b.title) : [];
+  const openProjects = showUnassigned ? unassignedProjects : [];
   const everyone = showUnassigned ? bookings.filter((b) => !b.personIds.length && !!b.title) : [];
   const staff = team.filter((p) => p.kind === "employee");
   const subs = team.filter((p) => p.kind === "subcontractor");
@@ -73,8 +85,15 @@ export function TeamView({
   const rows = (
     <>
       {everyone.length ? <Row {...rowProps} rowId={EVERYONE} items={everyone.map((b) => ({ kind: "booking", b }))} label={<EveryoneLabel n={everyone.length} />} /> : null}
-      {unassigned.length ? (
-        <Row {...rowProps} rowId={UNASSIGNED} items={unassigned.map((b) => ({ kind: "booking", b }))} label={<UnassignedLabel n={unassigned.length} />} tone="unassigned" />
+      {unassigned.length || openProjects.length ? (
+        <Row
+          {...rowProps}
+          rowId={UNASSIGNED}
+          items={[...openProjects.map((p): Item => ({ kind: "project", p })), ...unassigned.map((b): Item => ({ kind: "booking", b }))]}
+          label={<UnassignedLabel n={unassigned.length} projects={openProjects.length} />}
+          tone="unassigned"
+          onProject={onProject}
+        />
       ) : null}
       {staff.length ? <GroupLabel count={staff.length}>Staff</GroupLabel> : null}
       {staff.map((p) => (
@@ -122,8 +141,11 @@ function itemsFor(personId: string, bookings: Booking[], absences: Absence[]): I
   ];
 }
 
-const range = (i: Item): [string, string] => (i.kind === "leave" ? [i.a.startDate, i.a.endDate] : [i.b.date, bookingEndDate(i.b)]);
-const order = (x: Item, y: Item) => (x.kind === "leave" ? -1 : y.kind === "leave" ? 1 : byStartTime(x.b, y.b));
+const range = (i: Item): [string, string] => (i.kind === "leave" ? [i.a.startDate, i.a.endDate] : i.kind === "project" ? [i.p.start, i.p.end] : [i.b.date, bookingEndDate(i.b)]);
+// Leave first, then unassigned projects (by start), then bookings by time.
+const rank = (i: Item) => (i.kind === "leave" ? 0 : i.kind === "project" ? 1 : 2);
+const order = (x: Item, y: Item) =>
+  rank(x) - rank(y) || (x.kind === "project" && y.kind === "project" ? x.p.start.localeCompare(y.p.start) : x.kind === "booking" && y.kind === "booking" ? byStartTime(x.b, y.b) : 0);
 const isWeekend = (d: string) => [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
 
 function GroupLabel({ children, count }: { children: React.ReactNode; count?: number }) {
@@ -166,7 +188,7 @@ function EveryoneLabel({ n }: { n: number }) {
   );
 }
 
-function UnassignedLabel({ n }: { n: number }) {
+function UnassignedLabel({ n, projects = 0 }: { n: number; projects?: number }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <span className="grid size-7 shrink-0 place-items-center rounded-full bg-warning/15 text-warn-fg">
@@ -175,7 +197,8 @@ function UnassignedLabel({ n }: { n: number }) {
       <span className="min-w-0">
         <span className="block truncate text-[13.5px] font-semibold leading-tight text-heading">Unassigned</span>
         <span className="block truncate text-[12px] leading-tight text-subtle">
-          {n} {n === 1 ? "booking" : "bookings"} · drag to assign
+          {[projects ? `${projects} ${projects === 1 ? "project" : "projects"}` : "", n ? `${n} ${n === 1 ? "booking" : "bookings"}` : ""].filter(Boolean).join(" · ")}
+          {n ? " · drag to assign" : ""}
         </span>
       </span>
     </span>
@@ -188,6 +211,7 @@ function Row({
   items,
   label,
   tone,
+  onProject,
   days,
   today,
   cols,
@@ -211,6 +235,7 @@ function Row({
   items: Item[];
   label: React.ReactNode;
   tone?: "unassigned";
+  onProject?: (p: PlannedProject, day: string) => void;
   days: string[];
   today: string;
   cols: string;
@@ -286,6 +311,19 @@ function Row({
         {segments.map((s) => {
           const it = s.item;
           const style = { gridColumn: `${s.col + 1} / span ${s.span}`, gridRow: s.lane + 1 };
+          if (it.kind === "project")
+            return (
+              <div key={`p-${it.p.job.id}-${s.col}`} className={cn("relative z-10 px-[3px] py-[2px]", drag && "pointer-events-none")} style={style}>
+                <UnassignedProjectBlock
+                  project={it.p}
+                  dense={dense}
+                  continuesBefore={s.continuesBefore}
+                  continuesAfter={s.continuesAfter}
+                  manage={manage}
+                  onOpen={() => onProject?.(it.p, s.startDay)}
+                />
+              </div>
+            );
           if (it.kind === "leave")
             return (
               <div key={`l-${it.a.id}-${s.col}`} className="relative z-10 px-[3px] py-[2px]" style={style}>

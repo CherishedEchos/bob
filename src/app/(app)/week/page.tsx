@@ -12,7 +12,9 @@
  *   Display: Team (people and their allocations) · Projects (planned project
  *            dates) · Combined (both, stacked on one aligned timeline)
  * Project dates and allocations stay separate records: a project appearing in
- * the calendar never books anyone. Phones get their own layout (MobilePlanner).
+ * the calendar never books anyone. Every scheduled live project appears whether
+ * or not anyone is allocated (Team view: in the Unassigned row); tenders and lost
+ * projects never do, nor do allocations left on them. Phones get their own layout (MobilePlanner).
  * Old links (?view=week|month|team) still work.
  */
 import * as React from "react";
@@ -21,7 +23,7 @@ import { CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, ListChecks, Noteb
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import { addDays, formatWeekRange, isDateKey, weekStart } from "@/lib/dates";
-import { DIARY_DISPLAYS, DIARY_PERIODS, diarySummary, findConflicts, fromLegacyView, isDiaryDisplay, isDiaryPeriod, isDiaryView, monthDays, monthWeeks, summaryParts, weekDays, type DiaryDisplay, type DiaryPeriod } from "@/lib/diary";
+import { DIARY_DISPLAYS, DIARY_PERIODS, diarySummary, findConflicts, fromLegacyView, isDiaryDisplay, isDiaryPeriod, isDiaryView, isOperationalBooking, monthDays, monthWeeks, plannedProjects, summaryParts, unassignedProjects, weekDays, type DiaryDisplay, type DiaryPeriod } from "@/lib/diary";
 import { Menu } from "@/components/ui/menu";
 import { bookingEndDate } from "@/lib/schedule";
 import type { Booking } from "@/lib/types";
@@ -155,14 +157,22 @@ function Diary() {
   const [from, to] = [days[0], days.at(-1)!];
 
   const active = data.people.filter((p) => !p.archivedAt);
+  // The operational calendar: everything except allocations / logistics for projects that are only tenders or were lost.
+  const calBookings = React.useMemo(() => data.bookings.filter((b) => isOperationalBooking(b, jobs)), [data.bookings, jobs]);
   const filtered = (b: Booking) => (personFilter === "unassigned" ? !b.personIds.length : !personFilter || b.personIds.includes(personFilter));
   const inRange = (b: Booking, a: string, z: string) => b.date <= z && bookingEndDate(b) >= a;
-  const visible = data.bookings.filter((b) => inRange(b, from, to) && filtered(b));
+  const visible = calBookings.filter((b) => inRange(b, from, to) && filtered(b));
   const teamShown = personFilter === "unassigned" ? [] : personFilter ? active.filter((p) => p.id === personFilter) : active;
   const leave = data.absences.filter((a) => !personFilter || personFilter === "unassigned" || a.personId === personFilter);
-  const conflicts = React.useMemo(() => findConflicts(data.bookings, data.absences, period === "month" ? from : allWeek[0], period === "month" ? to : allWeek[6]), [data.bookings, data.absences, from, to, allWeek, period]);
+  const conflicts = React.useMemo(() => findConflicts(calBookings, data.absences, period === "month" ? from : allWeek[0], period === "month" ? to : allWeek[6]), [calBookings, data.absences, from, to, allWeek, period]);
   const monthEnd = weeks.at(-1)!.filter((d) => d.slice(0, 7) === anchor.slice(0, 7)).at(-1)!;
-  const summary = diarySummary(data.bookings.filter(filtered), leave, jobs, period === "month" ? `${anchor.slice(0, 7)}-01` : allWeek[0], period === "month" ? monthEnd : allWeek[6]);
+  const [sumFrom, sumTo] = period === "month" ? [`${anchor.slice(0, 7)}-01`, monthEnd] : [allWeek[0], allWeek[6]];
+  // Scheduled projects count as sites and, with nobody on them, as unassigned (not when looking at one person's calendar).
+  const wholeTeam = !personFilter || personFilter === "unassigned";
+  const summary = diarySummary(calBookings.filter(filtered), leave, jobs, sumFrom, sumTo, {
+    scheduledJobs: wholeTeam ? plannedProjects(jobs.values(), sumFrom, sumTo).map((p) => p.job) : [],
+    unassignedProjects: wholeTeam ? unassignedProjects(jobs.values(), calBookings, sumFrom, sumTo).length : 0,
+  });
   const label = period === "month" ? monthLabel(anchor) : formatWeekRange(weekStart(anchor));
   const isCurrent = period === "month" ? anchor.slice(0, 7) === today.slice(0, 7) : todayInWeek;
 
@@ -177,6 +187,8 @@ function Diary() {
   const forPerson = (personId?: string) => (personId ? [personId] : personFilter && personFilter !== "unassigned" ? [personFilter] : undefined);
   /** Allocate Resource: people on a live project. */
   const add = (day?: string, personId?: string) => ui.openForm({ form: "booking", date: day ?? defaultDay, personIds: forPerson(personId) });
+  /** An unassigned project: Admins allocate people to it (from its first day in view); others open the project. */
+  const allocateTo = (jobId: string, day: string) => (manage ? ui.openForm({ form: "booking", jobId, date: day, focus: "people" }) : ui.openJob(jobId));
   /** + Add entry: anything else on the calendar (also what a tap on an empty slot opens). */
   const addEntry = (day?: string, personId?: string) => ui.openForm({ form: "entry", date: day ?? defaultDay, personIds: forPerson(personId) });
 
@@ -315,7 +327,7 @@ function Diary() {
           days={days}
           today={today}
           bookings={visible}
-          allBookings={data.bookings}
+          allBookings={calBookings}
           absences={data.absences}
           jobs={jobs}
           people={people}
@@ -325,6 +337,7 @@ function Diary() {
           showUnassigned={!personFilter || personFilter === "unassigned"}
           onOpen={openBooking}
           onOpenProject={(id) => ui.openJob(id)}
+          onAllocate={allocateTo}
           onAdd={addEntry}
           onMove={(id, o) => move(id, o)}
           onDay={(d) => (period === "month" ? setParams({ d: d === today ? null : d, period: "week" }) : goTo(d))}
@@ -339,7 +352,9 @@ function Diary() {
           anchor={anchor}
           today={today}
           weekDays={allWeek}
-          bookings={data.bookings.filter(filtered)}
+          bookings={calBookings.filter(filtered)}
+          allBookings={calBookings}
+          showUnassigned={!personFilter || personFilter === "unassigned"}
           absences={leave}
           jobs={jobs}
           team={teamShown}
@@ -347,6 +362,7 @@ function Diary() {
           onDay={(d) => goTo(d)}
           onOpen={openBooking}
           onJob={(id) => ui.openJob(id)}
+          onAllocate={allocateTo}
           onAdd={(d, personId) => addEntry(d, personId)}
         />
         <div className="mt-4">

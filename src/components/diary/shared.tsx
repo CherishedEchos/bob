@@ -16,7 +16,7 @@ import { ABSENCE_LABEL, PART_LABEL } from "@/lib/leave";
 import { useStore } from "@/lib/store/store";
 import { addDays, daysBetween, formatDayShort, formatTimeRange, weekStart } from "@/lib/dates";
 import { bookingDays, bookingLabel } from "@/lib/schedule";
-import { jobTown, monthWeeks, siteName, type DiaryView } from "@/lib/diary";
+import { jobTown, monthWeeks, siteName, type DiaryView, type PlannedProject } from "@/lib/diary";
 import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PeopleStack, jobTone } from "@/components/common/people";
@@ -451,6 +451,60 @@ export function DatePicker({ value, today, label, mode, onPick }: { value: strin
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * A scheduled live project with nobody allocated, in the Team view's Unassigned row:
+ * across its planned dates, in the project's colour (dashed, as a plan — not a
+ * booking), clearly labelled Unassigned. Admins open Allocate Resource for it.
+ */
+export function UnassignedProjectBlock({
+  project: p,
+  dense,
+  continuesBefore,
+  continuesAfter,
+  manage,
+  onOpen,
+}: {
+  project: PlannedProject;
+  dense?: boolean;
+  continuesBefore?: boolean;
+  continuesAfter?: boolean;
+  manage: boolean;
+  onOpen: () => void;
+}) {
+  const { data } = useStore();
+  const tone = jobTone(p.job.id);
+  const head = projectHeading(p.job, data.locations);
+  const dates = p.start === p.end ? formatDayShort(p.start) : `${formatDayShort(p.start)} – ${formatDayShort(p.end)}`;
+  const label = `${p.job.title}, ${p.job.customerName}${head.primary ? `, ${head.primary}` : ""}. Planned ${dates}. Unassigned — nobody allocated yet.${manage ? " Allocate people." : ""}`;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={label}
+      aria-label={label}
+      data-unassigned-project={p.job.id}
+      className={cn(
+        "@container relative flex h-full w-full min-w-0 flex-col justify-center overflow-hidden rounded-[5px] border border-dashed pl-3 pr-2 text-left transition-shadow hover:shadow-[0_1px_2px_rgb(17_17_17/0.06),0_2px_6px_-2px_rgb(17_17_17/0.08)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-copper-500",
+        dense ? "py-1" : "py-1.5",
+        tone.card,
+        continuesBefore && "rounded-l-none border-l-0",
+        continuesAfter && "rounded-r-none border-r-0",
+      )}
+      style={{ borderColor: "rgb(0 0 0 / 0.18)" }}
+    >
+      {continuesBefore ? null : <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", tone.bar)} />}
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-[1.25] @max-[40px]:sr-only", dense ? "text-[12px]" : "text-[12.5px]", tone.text)}>{head.primary}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded bg-white/90 px-1.5 py-px text-[11px] font-semibold text-warn-fg ring-1 ring-warning/40 @max-[110px]:px-1">
+          <AlertTriangle className="size-3" aria-hidden />
+          <span className="@max-[110px]:sr-only">Unassigned</span>
+        </span>
+      </span>
+      {dense ? null : <span className={cn("block truncate text-[12px] leading-[1.3] opacity-80 @max-[60px]:sr-only", tone.text)}>{head.secondary ?? p.job.title}</span>}
+    </button>
   );
 }
 

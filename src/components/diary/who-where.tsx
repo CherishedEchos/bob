@@ -8,9 +8,10 @@
  */
 import { useStore } from "@/lib/store/store";
 import * as React from "react";
-import { CalendarPlus, ChevronRight, Clock, MapPin, Navigation } from "lucide-react";
-import { formatTimeRange } from "@/lib/dates";
-import { byStartTime, liveAbsence } from "@/lib/diary";
+import { AlertTriangle, CalendarPlus, ChevronRight, Clock, MapPin, Navigation, Recycle, Truck } from "lucide-react";
+import { formatDayShort, formatTimeRange } from "@/lib/dates";
+import { byStartTime, liveAbsence, type PlannedProject } from "@/lib/diary";
+import { LOGISTICS_LABEL } from "@/lib/logistics";
 import { ABSENCE_LABEL, PART_LABEL } from "@/lib/leave";
 import { bookingDays, bookingEndDate } from "@/lib/schedule";
 import type { Absence, Booking, Job, Person } from "@/lib/types";
@@ -34,6 +35,8 @@ export function WhoWhere({
   onOpen,
   onJob,
   onAdd,
+  unassignedProjects = [],
+  onAllocate,
 }: {
   days: string[];
   today: string;
@@ -47,6 +50,9 @@ export function WhoWhere({
   onOpen: (b: Booking) => void;
   onJob: (jobId: string) => void;
   onAdd: (day: string, personId?: string) => void;
+  /** Scheduled projects running this day with nobody allocated (listed under Unassigned). */
+  unassignedProjects?: PlannedProject[];
+  onAllocate?: (jobId: string, day: string) => void;
 }) {
   const onDayList = bookings.filter((b) => b.date <= day && bookingEndDate(b) >= day).sort(byStartTime);
   const off = absences.filter((a) => liveAbsence(a) && a.startDate <= day && a.endDate >= day);
@@ -116,10 +122,15 @@ export function WhoWhere({
         <p className="rounded-xl border border-dashed border-line-strong px-4 py-4 text-[15.5px] text-muted-foreground">Nobody is booked {day === today ? "today" : "this day"}.</p>
       )}
 
-      {unassigned.length ? (
+      {unassigned.length || unassignedProjects.length ? (
         <div>
           <h3 className="mb-1.5 px-0.5 text-[14px] font-semibold uppercase tracking-[0.04em] text-warn-fg">Unassigned</h3>
           <ul className="flex flex-col gap-2">
+            {unassignedProjects.map((p) => (
+              <li key={p.job.id}>
+                <UnassignedProjectRow p={p} manage={manage} onOpen={() => (onAllocate ? onAllocate(p.job.id, day) : onJob(p.job.id))} />
+              </li>
+            ))}
             {unassigned.map((b) => (
               <li key={b.id} className="overflow-hidden rounded-xl bg-card ring-1 ring-warning/40">
                 <PlaceRow booking={b} day={day} job={jobs.get(b.jobId)} withPeople={[]} onOpen={() => onOpen(b)} onJob={() => onJob(b.jobId)} />
@@ -175,7 +186,7 @@ function PlaceRow({ booking: b, day, job, withPeople, onOpen, onJob }: { booking
   const span = bookingDays(b);
   return (
     <div className="border-t border-line first:border-t-0">
-      <button type="button" onClick={onOpen} className="relative block w-full py-3 pl-[54px] pr-4 text-left" aria-label={`Booking: ${job?.title ?? "job"}, ${formatTimeRange(b.startTime, b.endTime)}`}>
+      <button type="button" onClick={onOpen} className="relative block w-full py-3 pl-[54px] pr-4 text-left" aria-label={`${b.kind ? `${LOGISTICS_LABEL[b.kind]}: ` : "Booking: "}${job?.title ?? "job"}, ${formatTimeRange(b.startTime, b.endTime)}`}>
         <span aria-hidden className={cn("absolute bottom-3 left-[29px] top-3 w-1 rounded-full", jobTone(b.jobId).bar)} />
         <span className="flex items-center gap-1.5 text-[14.5px] font-semibold tabular text-foreground/80">
           <Clock className="size-4 text-subtle" aria-hidden /> {formatTimeRange(b.startTime, b.endTime)}
@@ -188,6 +199,11 @@ function PlaceRow({ booking: b, day, job, withPeople, onOpen, onJob }: { booking
           </>
         ) : (
           <>
+            {b.kind ? (
+              <span className="mt-1 flex items-center gap-1.5 text-[14px] font-semibold text-muted-foreground" data-logistics={b.kind}>
+                {b.kind === "delivery" ? <Truck className="size-4" aria-hidden /> : <Recycle className="size-4" aria-hidden />} {LOGISTICS_LABEL[b.kind]}
+              </span>
+            ) : null}
             <span className="mt-0.5 block text-[17.5px] font-bold leading-snug text-heading">{projectHeading(job, data.locations).primary}</span>
             <span className="block text-[15px] text-muted-foreground">{[projectHeading(job, data.locations).secondary, job?.customerName].filter(Boolean).join(" · ")}</span>
           </>
@@ -213,5 +229,25 @@ function PlaceRow({ booking: b, day, job, withPeople, onOpen, onJob }: { booking
         </button>
       </div>
     </div>
+  );
+}
+
+/** A scheduled project with nobody allocated, on a phone: name, dates, Unassigned; Admins allocate from here. */
+function UnassignedProjectRow({ p, manage, onOpen }: { p: PlannedProject; manage: boolean; onOpen: () => void }) {
+  const { data } = useStore();
+  const head = projectHeading(p.job, data.locations);
+  return (
+    <button type="button" onClick={onOpen} data-unassigned-project={p.job.id} className="relative block w-full overflow-hidden rounded-xl border border-dashed border-black/15 bg-card py-3 pl-[54px] pr-4 text-left ring-1 ring-warning/40">
+      <span aria-hidden className={cn("absolute bottom-3 left-[29px] top-3 w-1 rounded-full", jobTone(p.job.id).bar)} />
+      <span className="flex items-center gap-1.5 text-[14px] font-semibold text-warn-fg">
+        <AlertTriangle className="size-4" aria-hidden /> Unassigned project
+      </span>
+      <span className="mt-0.5 block text-[17.5px] font-bold leading-snug text-heading">{head.primary}</span>
+      <span className="block text-[15px] text-muted-foreground">{[head.secondary, p.job.customerName].filter(Boolean).join(" · ")}</span>
+      <span className="mt-1 flex items-center justify-between gap-2 text-[14px] text-subtle">
+        <span>Planned {p.start === p.end ? formatDayShort(p.start) : `${formatDayShort(p.start)} – ${formatDayShort(p.end)}`}</span>
+        {manage ? <span className="font-semibold text-accent-fg">Allocate</span> : <ChevronRight className="size-4" aria-hidden />}
+      </span>
+    </button>
   );
 }

@@ -8,7 +8,12 @@
  *  - Project schedule: each live project across its PLANNED start → finish
  *    dates, read straight from the project (nothing is copied into the calendar,
  *    so nothing can be duplicated and no one's time is reserved). Dashed
- *    outline = planned; projects with nobody allocated in view say so in words.
+ *    outline = planned; projects with nobody allocated in view are labelled
+ *    Unassigned. Every scheduled live project shows, allocated or not; its
+ *    deliveries and waste collections are marked on its row. Live projects
+ *    without dates are listed under "Unscheduled projects".
+ *  - Team view (display "team"): scheduled projects with nobody allocated also
+ *    appear in the Unassigned row, so the default view never hides a project.
  *  - Team allocation: the existing team rows (people down the side, their real
  *    allocations, leave, free days and clashes), unchanged.
  *
@@ -23,6 +28,8 @@ import { logisticsEnabled } from "@/lib/logistics";
 import { addDays, formatDayLong, formatDayShort } from "@/lib/dates";
 import { calendarDays } from "@/lib/extensions";
 import { allocatedIn, layoutSegments, plannedProjects, undatedLiveProjects, type Conflict, type DiaryDisplay, type DiaryPeriod, type PlannedProject } from "@/lib/diary";
+import { LOGISTICS_SHORT } from "@/lib/logistics";
+import { bookingEndDate } from "@/lib/schedule";
 import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { jobTone } from "@/components/common/people";
@@ -49,6 +56,7 @@ export function PlanningTimeline({
   showUnassigned,
   onOpen,
   onOpenProject,
+  onAllocate,
   onAdd,
   onMove,
   onDay,
@@ -72,6 +80,8 @@ export function PlanningTimeline({
   showUnassigned: boolean;
   onOpen: (b: Booking) => void;
   onOpenProject: (jobId: string) => void;
+  /** An unassigned project chosen in the Team view (Allocate Resource for Admins). */
+  onAllocate: (jobId: string, day: string) => void;
   onAdd: (day: string, personId?: string) => void;
   onMove: (bookingId: string, opts: { shift: number; from: string | null; to: string | null }) => void;
   onDay: (day: string) => void;
@@ -90,6 +100,11 @@ export function PlanningTimeline({
   const showTeam = display !== "projects";
   const projects = plannedProjects(jobs.values(), days[0], days[days.length - 1]);
   const undated = showProjects ? undatedLiveProjects(jobs.values()) : [];
+  const [from, to] = [days[0], days[days.length - 1]];
+  // Team view only: projects with nobody allocated join the Unassigned row (in Combined they are already in the schedule above).
+  const openProjects = display === "team" ? projects.filter((p) => !allocatedIn(p.job.id, allBookings, from, to)) : [];
+  const logisticsFor = (jobId: string) => allBookings.filter((b) => b.jobId === jobId && b.kind && b.date <= to && bookingEndDate(b) >= from);
+  const [showUndated, setShowUndated] = React.useState(false);
 
   return (
     <section aria-label="Calendar" data-calendar-scroll className="flex min-h-[420px] flex-col overflow-hidden rounded-lg bg-card ring-1 ring-line" style={height ? { height } : { maxHeight: "calc(100dvh - 190px)" }}>
@@ -101,23 +116,32 @@ export function PlanningTimeline({
           <>
             {display === "combined" ? <SectionLabel icon={CalendarRange} title="Project schedule" hint="Planned dates — not a booking" open={open.projects} count={projects.length} onToggle={() => setOpen((o) => ({ ...o, projects: !o.projects }))} /> : null}
             {display === "combined" && !open.projects ? null : projects.length ? (
-              projects.map((p) => <ProjectRow key={p.job.id} p={p} days={days} today={today} cols={cols} month={month} allocated={allocatedIn(p.job.id, allBookings, days[0], days[days.length - 1])} onOpen={() => onOpenProject(p.job.id)} />)
+              projects.map((p) => <ProjectRow key={p.job.id} p={p} days={days} today={today} cols={cols} month={month} allocated={allocatedIn(p.job.id, allBookings, from, to)} logistics={logisticsFor(p.job.id)} onOpen={() => onOpenProject(p.job.id)} onOpenBooking={onOpen} />)
             ) : (
               <p className="sticky left-0 w-max border-b border-grid px-4 py-3.5 text-[14px] text-muted-foreground">No live projects planned {month ? "this month" : "this week"}. Projects appear here from their start and finish dates.</p>
             )}
             {undated.length && !(display === "combined" && !open.projects) ? (
-              <p className="sticky left-0 w-max max-w-[min(100%,900px)] border-b border-grid px-4 py-2 text-[13px] text-subtle">
-                {undated.length} live {undated.length === 1 ? "project has" : "projects have"} no planned dates yet:{" "}
-                {undated.slice(0, 4).map((j, i) => (
-                  <React.Fragment key={j.id}>
-                    {i ? ", " : ""}
-                    <button type="button" onClick={() => onOpenProject(j.id)} className="font-medium text-foreground underline-offset-2 hover:underline">
-                      {j.title}
-                    </button>
-                  </React.Fragment>
-                ))}
-                {undated.length > 4 ? ` and ${undated.length - 4} more` : ""}
-              </p>
+              <div className="border-b border-grid bg-surface-2/50" data-unscheduled>
+                <button type="button" onClick={() => setShowUndated((v) => !v)} aria-expanded={showUndated} className="sticky left-0 flex h-9 items-center gap-2 px-4 text-left hover:text-heading">
+                  <ChevronDown className={cn("size-3.5 text-subtle transition-transform", !showUndated && "-rotate-90")} aria-hidden />
+                  <span className="text-[12.5px] font-semibold text-heading">Unscheduled projects</span>
+                  <span className="tabular rounded bg-surface-3 px-1.5 text-[11.5px] font-medium leading-[18px] text-muted-foreground">{undated.length}</span>
+                  <span className="text-[12.5px] text-subtle">Live, with no start date yet — add dates to place them on the calendar</span>
+                </button>
+                {showUndated ? (
+                  <ul className="sticky left-0 flex w-max max-w-[min(100%,1100px)] flex-wrap gap-1.5 px-4 pb-2.5">
+                    {undated.map((j) => (
+                      <li key={j.id}>
+                        <button type="button" onClick={() => onOpenProject(j.id)} className="inline-flex h-8 max-w-[320px] items-center gap-2 rounded-md bg-card px-2.5 text-left text-[13px] ring-1 ring-line-strong hover:bg-surface-2">
+                          <span aria-hidden className={cn("h-4 w-[3px] shrink-0 rounded-full", jobTone(j.id).dot)} />
+                          <span className="truncate font-medium text-heading">{j.title}</span>
+                          <span className="truncate text-subtle">{j.customerName}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
             ) : null}
           </>
         ) : null}
@@ -138,6 +162,8 @@ export function PlanningTimeline({
               conflicts={conflicts}
               manage={manage}
               showUnassigned={showUnassigned}
+              unassignedProjects={openProjects}
+              onProject={(p, day) => onAllocate(p.job.id, day)}
               onOpen={onOpen}
               onAdd={onAdd}
               onMove={onMove}
@@ -194,7 +220,7 @@ function SectionLabel({ title, hint, icon: Icon, open, count, onToggle }: { titl
 }
 
 /** One project across its planned dates. The name is written on the bar — colour is only a second cue. */
-function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: PlannedProject; days: string[]; today: string; cols: string; month: boolean; allocated: boolean; onOpen: () => void }) {
+function ProjectRow({ p, days, today, cols, month, allocated, logistics, onOpen, onOpenBooking }: { p: PlannedProject; days: string[]; today: string; cols: string; month: boolean; allocated: boolean; logistics: Booking[]; onOpen: () => void; onOpenBooking: (b: Booking) => void }) {
   const { data } = useStore();
   const tone = jobTone(p.job.id);
   // An extended project is drawn as its original plan plus a hatched extension (from the day after the original finish).
@@ -205,7 +231,9 @@ function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: Pla
   const dates = p.start === p.end ? formatDayShort(p.start) : `${formatDayShort(p.start)} – ${formatDayShort(p.end)}`;
   const town = jobTown(p.job);
   const head = projectHeading(p.job, data.locations);
-  const label = `${town ? `${town}: ` : ""}${p.job.title}, ${p.job.customerName}. Planned ${dates}${p.originalEnd ? ` (extended from ${formatDayShort(p.originalEnd)})` : ""}.${allocated ? "" : " No one allocated in this period."}`;
+  const label = `${town ? `${town}: ` : ""}${p.job.title}, ${p.job.customerName}. Planned ${dates}${p.originalEnd ? ` (extended from ${formatDayShort(p.originalEnd)})` : ""}.${allocated ? "" : " Unassigned — nobody allocated in this period."}`;
+  // Deliveries / collections on this project, marked on a slim second line of the row (in view only).
+  const marks = logistics.map((b) => ({ b, col: days.indexOf(b.date < days[0] ? days[0] : b.date) })).filter((m) => m.col >= 0);
   return (
     <div className="group/row grid border-b border-grid" style={{ gridTemplateColumns: `${LABEL_W}px ${cols}` }}>
       <button type="button" onClick={onOpen} title={`${head.primary}${head.secondary ? ` · ${head.secondary}` : ""} · ${p.job.customerName}`} className="sticky left-0 z-20 flex min-w-0 items-center gap-2.5 border-r border-line bg-card px-4 py-1.5 text-left transition-colors hover:bg-[color-mix(in_srgb,var(--color-card),black_2%)]" aria-label={`Open ${p.job.title}`}>
@@ -215,9 +243,9 @@ function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: Pla
           <span className="block truncate text-[12px] leading-tight text-subtle">{head.secondary ? `${head.secondary} · ${p.job.customerName}` : p.job.customerName}</span>
         </span>
       </button>
-      <div className="relative grid" style={{ gridColumn: `2 / span ${days.length}`, gridTemplateColumns: cols, gridTemplateRows: month ? "minmax(38px, auto)" : "minmax(42px, auto)" }}>
+      <div className="relative grid" style={{ gridColumn: `2 / span ${days.length}`, gridTemplateColumns: cols, gridTemplateRows: `${month ? "minmax(38px, auto)" : "minmax(42px, auto)"}${marks.length ? " 24px" : ""}` }}>
         {days.map((d, i) => (
-          <div key={d} style={{ gridColumn: i + 1, gridRow: 1 }} className={cn("border-l border-grid first:border-l-0", month && isMonday(d) && "border-l-line", dayShade(d, today))} />
+          <div key={d} style={{ gridColumn: i + 1, gridRow: "1 / -1" }} className={cn("border-l border-grid first:border-l-0", month && isMonday(d) && "border-l-line", dayShade(d, today))} />
         ))}
         {seg.map((s) =>
           s.item.kind === "ext" ? (
@@ -256,13 +284,38 @@ function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: Pla
               {allocated ? null : (
                 <span className="inline-flex shrink-0 items-center gap-1 rounded bg-white/85 px-1.5 py-px text-[11px] font-semibold text-warn-fg ring-1 ring-warning/40 @max-[150px]:px-1">
                   <AlertTriangle className="size-3" aria-hidden />
-                  <span className="@max-[150px]:sr-only">No one allocated</span>
+                  <span className="@max-[150px]:sr-only">Unassigned</span>
                 </span>
               )}
             </button>
           </div>
           ),
         )}
+        {marks.map(({ b, col }) => {
+          const Icon = b.kind === "delivery" ? Truck : Recycle;
+          const nobody = !b.personIds.length;
+          const who = b.personIds.map((id) => data.people.find((x) => x.id === id)?.name.split(" ")[0]).filter(Boolean).join(", ");
+          const text = `${LOGISTICS_SHORT[b.kind!]} ${formatDayShort(b.date)}${b.startTime ? ` ${b.startTime}` : ""}: ${nobody ? "Unassigned" : who}`;
+          return (
+            <div key={b.id} className="relative z-10 min-w-0 px-[3px] pb-[3px]" style={{ gridColumn: `${col + 1} / span 1`, gridRow: 2 }}>
+              <button
+                type="button"
+                onClick={() => onOpenBooking(b)}
+                data-logistics-mark={b.kind}
+                title={`${p.job.title} — ${text}`}
+                aria-label={`${p.job.title}: ${text}`}
+                className={cn(
+                  "@container flex h-full w-full min-w-0 items-center gap-1 rounded-[4px] px-1.5 text-left text-[11px] font-semibold ring-1",
+                  nobody ? "bg-[#fffaf0] text-warn-fg ring-[#ecd29c]" : "bg-card text-foreground ring-line-strong",
+                )}
+              >
+                <span aria-hidden className={cn("h-3 w-[2px] shrink-0 rounded-full", tone.bar)} />
+                <Icon className="size-3 shrink-0" aria-hidden />
+                <span className="truncate @max-[56px]:sr-only">{LOGISTICS_SHORT[b.kind!]}{nobody ? " · Unassigned" : who ? ` · ${who}` : ""}</span>
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -279,8 +332,13 @@ function Key({ display }: { display: DiaryDisplay }) {
             <span className={cn(sw, "border border-dashed border-black/25 bg-surface-3")} /> Planned project dates
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <AlertTriangle className="size-3 text-warn-fg" /> No one allocated
+            <AlertTriangle className="size-3 text-warn-fg" /> Unassigned
           </span>
+          {display === "projects" && logisticsEnabled(org) ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Truck className="size-3" aria-hidden /> Delivery · <Recycle className="size-3" aria-hidden /> Collection, under its project
+            </span>
+          ) : null}
         </>
       ) : null}
       {display !== "projects" ? (
