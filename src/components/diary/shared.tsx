@@ -317,7 +317,7 @@ export const shiftBetween = (from: string, to: string) => daysBetween(from, to);
 /** A compact segmented control (Calendar period and display). */
 export function Segmented<T extends string>({ label, value, options, onChange, className }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("flex h-11 items-center rounded-lg bg-surface-3 p-[3px] lg:h-9", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("flex h-[50px] items-center gap-0.5 rounded-md bg-surface-3 p-[3px] lg:h-9", className)}>
       {options.map((v) => (
         <button
           key={v.value}
@@ -326,8 +326,8 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
           aria-checked={value === v.value}
           onClick={() => onChange(v.value)}
           className={cn(
-            "h-full flex-1 rounded-[6px] px-3 text-[14.5px] font-medium transition-colors lg:text-[13.5px]",
-            value === v.value ? "bg-card text-heading shadow-[0_1px_2px_rgb(17_17_17/0.08),0_0_0_1px_rgb(17_17_17/0.05)]" : "text-muted-foreground hover:text-heading",
+            "h-full flex-1 rounded-[3px] px-3 text-[14.5px] font-medium transition-colors lg:text-[13.5px]",
+            value === v.value ? "bg-card text-heading shadow-[0_0_0_1px_rgb(37_38_34/0.08)]" : "text-muted-foreground hover:text-heading",
           )}
         >
           {v.label}
@@ -372,7 +372,7 @@ export function DatePicker({ value, today, label, mode, onPick }: { value: strin
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="flex h-11 min-w-0 items-center gap-1.5 rounded-lg px-2 text-[16px] font-semibold tracking-[-0.012em] text-heading transition-colors hover:bg-surface-3 lg:h-9 lg:px-2.5 lg:text-[15.5px] max-sm:text-[15.5px]"
+        className="flex h-11 min-w-0 items-center gap-1.5 rounded-md px-2 text-[15.5px] font-semibold tracking-[-0.012em] text-heading transition-colors hover:bg-surface-3 lg:h-9 lg:px-2.5 lg:text-[15px]"
       >
         <CalendarDays aria-hidden className="hidden size-4 shrink-0 text-subtle sm:block" />
         <span className="tabular whitespace-nowrap" aria-live="polite">
@@ -417,7 +417,7 @@ export function DatePicker({ value, today, label, mode, onPick }: { value: strin
                         "tabular m-0.5 grid h-8 place-items-center rounded-md text-[13px] transition-colors hover:bg-surface-3",
                         other ? "text-subtle/60" : "text-foreground",
                         d === today && "font-semibold text-copper-600",
-                        d === value && "bg-copper-500 font-semibold text-white hover:bg-copper-600",
+                        d === value && "bg-copper-500 font-semibold text-charcoal hover:bg-[#ee8f45]",
                       )}
                     >
                       {dayNum(d)}
@@ -485,11 +485,11 @@ export function AskBobDiaryBar({ compact, inline }: { compact?: boolean; /** Des
           ask(text);
         }}
         className={cn(
-          "flex items-center gap-1 bg-card ring-1 transition-shadow focus-within:ring-copper-500/50 focus-within:shadow-[0_0_0_3px_rgb(243_135_53/0.12)]",
-          inline ? "h-9 rounded-lg pl-[3px] pr-1 ring-line-strong" : "h-11 rounded-full pl-1 pr-1.5 ring-line",
+          "flex items-center gap-1 bg-card ring-1 transition-shadow focus-within:ring-copper-500/50",
+          inline ? "h-9 rounded-md pl-[3px] pr-1 ring-inset ring-line-strong hover:ring-copper-500/40" : "h-[52px] rounded-md pl-1 pr-1.5 ring-inset ring-line-strong lg:h-11",
         )}
       >
-        <button type="button" onClick={talk} aria-label="Talk to Bob" className={cn("grid shrink-0 place-items-center bg-copper-500 text-white transition hover:bg-copper-600", inline ? "size-[30px] rounded-[6px]" : "size-9 rounded-full")}>
+        <button type="button" onClick={talk} aria-label="Talk to Bob" className={cn("grid shrink-0 place-items-center bg-copper-500 text-charcoal transition hover:bg-[#ee8f45]", inline ? "size-[30px] rounded-[3px]" : "size-11 rounded-[4px] lg:size-9")}>
           <Mic className={inline ? "size-4" : "size-[18px]"} strokeWidth={2.2} aria-hidden />
         </button>
         <input
@@ -502,15 +502,15 @@ export function AskBobDiaryBar({ compact, inline }: { compact?: boolean; /** Des
           className={cn("h-full min-w-0 flex-1 bg-transparent px-2 text-foreground outline-none placeholder:text-subtle", inline ? "text-[14px]" : "text-[15px]")}
         />
         {text.trim() ? (
-          <button type="submit" className={cn("shrink-0 bg-heading px-3 text-[13.5px] font-semibold text-background", inline ? "h-7 rounded-md" : "h-8 rounded-full")}>
+          <button type="submit" className={cn("shrink-0 bg-copper-500 px-3 text-[13.5px] font-medium text-charcoal hover:bg-[#ee8f45]", inline ? "h-7 rounded-[3px]" : "h-8 rounded-[4px]")}>
             Ask
           </button>
         ) : null}
       </form>
       {focused && !text ? (
-        <div className="absolute left-0 right-0 top-full z-30 mt-1.5 flex flex-wrap gap-1.5 rounded-xl bg-popover p-2 shadow-[var(--shadow-lg)] ring-1 ring-line">
+        <div className="absolute left-0 right-0 top-full z-30 mt-1.5 flex flex-wrap gap-1.5 rounded-lg bg-popover p-2 shadow-[var(--shadow-lg)] ring-1 ring-line">
           {DIARY_PROMPTS.map((t) => (
-            <button key={t} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ask(t)} className="h-8 rounded-full bg-surface-2 px-3 text-[13.5px] font-medium text-foreground hover:bg-surface-3">
+            <button key={t} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ask(t)} className="h-8 rounded-md bg-surface-2 px-2.5 text-[13.5px] font-medium text-foreground ring-1 ring-inset ring-line hover:ring-copper-500/40">
               {t}
             </button>
           ))}

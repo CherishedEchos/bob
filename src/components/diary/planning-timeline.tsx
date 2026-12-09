@@ -167,7 +167,7 @@ function Header({ days, today, cols, month, fit, label, onDay }: { days: string[
               className={cn("flex w-full transition-colors hover:bg-surface-3", month ? "h-[46px] flex-col items-center justify-center gap-0.5" : "h-[46px] items-center gap-2 px-3")}
             >
               <span className={cn("font-medium uppercase tracking-[0.06em]", month ? "text-[10.5px]" : "text-[11.5px]", isToday ? "text-copper-700" : weekend ? "text-subtle/80" : "text-subtle")}>{fit ? dow(d, "narrow") : month ? dow(d).slice(0, 2) : dow(d)}</span>
-              <span className={cn("tabular grid place-items-center rounded-md font-semibold", fit ? "h-[22px] min-w-[20px] px-0.5 text-[12.5px]" : month ? "h-[22px] min-w-[22px] px-1 text-[13px]" : "h-6 min-w-6 px-1 text-[15px]", isToday ? "bg-copper-500 text-white" : weekend ? "text-muted-foreground" : "text-heading")}>{dayNum(d)}</span>
+              <span className={cn("tabular grid place-items-center rounded-md font-semibold", fit ? "h-[22px] min-w-[20px] px-0.5 text-[12.5px]" : month ? "h-[22px] min-w-[22px] px-1 text-[13px]" : "h-6 min-w-6 px-1 text-[15px]", isToday ? "bg-copper-500 text-charcoal" : weekend ? "text-muted-foreground" : "text-heading")}>{dayNum(d)}</span>
               {isToday ? <span className="sr-only">(today)</span> : null}
             </button>
             {isToday ? <span aria-hidden className="absolute inset-x-0 bottom-[-1px] h-[2px] bg-copper-500" /> : null}

@@ -222,8 +222,9 @@ function Diary() {
         triggerClassName={cls}
         trigger={
           <>
-            <Plus className="size-[18px]" aria-hidden /> {short ? <span className="sm:hidden">Add</span> : null}
+            {short ? <span className="sm:hidden">Add</span> : null}
             <span className={short ? "hidden sm:inline" : undefined}>Add to calendar</span>
+            <Plus aria-hidden strokeWidth={2} className="-mr-0.5 opacity-70" />
           </>
         }
       />
@@ -247,15 +248,15 @@ function Diary() {
     </label>
   );
   const navButtons = (
-    <div className="flex h-11 shrink-0 items-center rounded-lg bg-card ring-1 ring-line-strong lg:h-9">
-      <button type="button" aria-label={period === "month" ? "Previous month" : "Previous week"} onClick={() => step(-1)} className="grid h-full w-10 place-items-center rounded-l-lg text-muted-foreground hover:bg-surface-2 hover:text-foreground sm:w-11 lg:w-9">
-        <ChevronLeft className="size-[18px]" aria-hidden />
+    <div className="flex h-11 shrink-0 items-center rounded-md bg-card ring-1 ring-inset ring-line-strong lg:h-9">
+      <button type="button" aria-label={period === "month" ? "Previous month" : "Previous week"} onClick={() => step(-1)} className="grid h-full w-11 place-items-center rounded-l-md text-muted-foreground hover:bg-surface-2 hover:text-foreground lg:w-9">
+        <ChevronLeft className="size-[18px]" strokeWidth={1.8} aria-hidden />
       </button>
       <button type="button" onClick={() => goTo(null)} aria-pressed={isCurrent} className={cn("h-full border-x border-line px-3 text-[14.5px] font-medium sm:px-3.5 lg:px-3 lg:text-[13.5px]", isCurrent ? "text-copper-700" : "text-foreground hover:bg-surface-2")}>
         Today
       </button>
-      <button type="button" aria-label={period === "month" ? "Next month" : "Next week"} onClick={() => step(1)} className="grid h-full w-10 place-items-center rounded-r-lg text-muted-foreground hover:bg-surface-2 hover:text-foreground sm:w-11 lg:w-9">
-        <ChevronRight className="size-[18px]" aria-hidden />
+      <button type="button" aria-label={period === "month" ? "Next month" : "Next week"} onClick={() => step(1)} className="grid h-full w-11 place-items-center rounded-r-md text-muted-foreground hover:bg-surface-2 hover:text-foreground lg:w-9">
+        <ChevronRight className="size-[18px]" strokeWidth={1.8} aria-hidden />
       </button>
     </div>
   );
@@ -265,7 +266,7 @@ function Diary() {
       {/* Header: title and today's picture on the left; Ask Bob and Add on the right (desktop). */}
       <header className="flex items-center gap-3 lg:items-end lg:gap-5">
         <div className="min-w-0 flex-1">
-          <h1 className="text-[24px] font-bold leading-tight tracking-[-0.02em] text-heading lg:text-[22px]">Calendar</h1>
+          <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-heading lg:text-[22px]">Calendar</h1>
           <p className="mt-0.5 hidden truncate text-[13.5px] text-subtle sm:block">{summaryLine}</p>
         </div>
         <div className="hidden w-[min(360px,32vw)] lg:block">
@@ -293,7 +294,7 @@ function Diary() {
           <div className="hidden lg:block">
             <Menu
               label="View settings"
-              triggerClassName="grid size-9 place-items-center rounded-lg text-subtle ring-1 ring-line-strong transition-colors hover:bg-surface-3 hover:text-foreground"
+              triggerClassName="grid size-9 place-items-center rounded-md bg-card text-subtle ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:text-foreground"
               trigger={<Settings2 className="size-4" aria-hidden />}
               items={[
                 ...(period === "month" ? [{ label: monthFit === "fit" ? "Scroll month" : "Fit month", hint: monthFit === "fit" ? "The whole month fits on screen" : "Show the whole month at once", onSelect: () => saveMonthFit(monthFit === "fit" ? "scroll" : "fit") }] : []),

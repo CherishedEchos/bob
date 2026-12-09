@@ -2,13 +2,14 @@
 
 import { ScheduleTaskButton } from "@/components/tasks/schedule-task-button";
 import * as React from "react";
-import { AlarmClock, Check, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { AlarmClock, Check, ChevronRight, Trash2 } from "lucide-react";
 import { NativeSelect } from "@/components/ui/input";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import type { Task } from "@/lib/types";
 import { addDaysKey, cn, daysFromToday, formatDateKey } from "@/lib/utils";
-import { EmptyState, ListPanel, pageActionClass } from "@/components/common/bits";
+import { EmptyState, ListPanel, NewLabel, pageActionClass } from "@/components/common/bits";
+import { PageTabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toaster";
 
 type View = "today" | "upcoming" | "completed";
@@ -54,31 +55,17 @@ export default function TasksPage() {
       <div className="mb-4 flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="t-page">Tasks</h1>
-          <p className="t-meta mt-0.5 lg:text-[15px]">{open.length ? `${open.length} to do · ${overdue.length + today.length} today or overdue` : "Nothing to do — say “Bob, remind me to…” to add one"}</p>
+          <p className="t-meta mt-0.5">{open.length ? `${open.length} to do · ${overdue.length + today.length} today or overdue` : "Nothing to do — say “Bob, remind me to…” to add one"}</p>
         </div>
         {can("tasks.write") ? (
           <button type="button" onClick={() => ui.openForm({ form: "reminder", dueDate: addDaysKey(1) })} className={pageActionClass}>
-            <Plus className="size-[18px]" aria-hidden /> Add task
+            <NewLabel>New task</NewLabel>
           </button>
         ) : null}
       </div>
+      <PageTabs label="Tasks" className="mb-3" value={view} onChange={setView} items={tabs.map((t) => ({ value: t.value, label: t.label, count: t.count || undefined }))} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Tasks" className="flex rounded-xl bg-surface-3 p-1">
-          {tabs.map((t) => (
-            <button
-              key={t.value}
-              type="button"
-              role="tab"
-              aria-selected={view === t.value}
-              onClick={() => setView(t.value)}
-              className={cn("flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[15px] font-medium transition", view === t.value ? "bg-card text-heading shadow-[var(--shadow-xs)]" : "text-subtle hover:text-foreground")}
-            >
-              {t.label}
-              {t.count ? <span className="tabular text-[13px] text-subtle">{t.count}</span> : null}
-            </button>
-          ))}
-        </div>
-        <label className="ml-auto w-[180px]">
+        <label className="w-full sm:w-[180px]">
           <span className="sr-only">For</span>
           <NativeSelect value={who} onChange={(e) => setWho(e.target.value)}>
             <option value="">Everyone</option>

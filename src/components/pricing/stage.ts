@@ -28,6 +28,8 @@ export function tenderStatusOf(e: Pick<Enquiry, "id" | "status">, quotes: Pick<Q
 }
 export const TENDER_LABEL: Record<TenderStatus, string> = { to_visit: "Site visit", to_price: "To price", priced: "Priced", lost: "Lost" };
 export const TENDER_TONE: Record<TenderStatus, string> = { to_visit: "bg-sky-50 text-sky-800", to_price: "bg-amber-50 text-amber-800", priced: "bg-emerald-50 text-emerald-800", lost: "bg-surface-3 text-muted-foreground" };
+/** Dot colour for the dot-and-label status (visual only). */
+export const TENDER_DOT: Record<TenderStatus, "blue" | "amber" | "green" | "neutral"> = { to_visit: "blue", to_price: "amber", priced: "green", lost: "neutral" };
 
 /** The four tabs: To price covers everything still being priced (site visits included). */
 export type TenderTab = "all" | "to_price" | "priced" | "lost";

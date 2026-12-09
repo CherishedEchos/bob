@@ -1,14 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Search, Users } from "lucide-react";
+import { Search, Users } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import { ENQUIRY_STATUS_LABEL, JOB_STATUS_LABEL, invoiceBalance, isActiveJob, needsReply, wantsCallback } from "@/lib/derive";
 import type { Snapshot } from "@/lib/types";
 import { gbp, timeAgo, todayKey } from "@/lib/utils";
 import { relativeDayInline } from "@/lib/dates";
-import { EmptyState, ListRow, StatusText, Tabs, pageSecondaryClass } from "@/components/common/bits";
+import { EmptyState, ListRow, NewLabel, StatusText, Tabs, pageActionClass } from "@/components/common/bits";
 import { Input } from "@/components/ui/input";
 import { PersonAvatar } from "@/components/common/people";
 
@@ -29,11 +29,11 @@ export default function CustomersPage() {
       <div className="mb-4 flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="t-page">Customers</h1>
-          <p className="t-meta mt-1">{data.customers.length} customers</p>
+          <p className="t-meta mt-0.5">{data.customers.length} customers</p>
         </div>
         {can("customers.write") ? (
-          <button type="button" onClick={() => ui.openForm({ form: "customer" })} className={pageSecondaryClass}>
-            <Plus className="size-[18px]" aria-hidden /> Add customer
+          <button type="button" onClick={() => ui.openForm({ form: "customer" })} className={pageActionClass}>
+            <NewLabel>New customer</NewLabel>
           </button>
         ) : null}
       </div>
@@ -48,9 +48,9 @@ export default function CustomersPage() {
           { value: "commercial", label: "Commercial", count: count("commercial") },
         ]}
       />
-      <div className="relative mb-3">
-        <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle" />
-        <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, town, phone or email" aria-label="Search customers" className="pl-10" />
+      <div className="relative mb-3 sm:max-w-[360px]">
+        <Search aria-hidden strokeWidth={1.8} className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
+        <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, town, phone or email" aria-label="Search customers" className="pl-9" />
       </div>
       {list.length ? (
         <ul className="panel divide-y divide-line overflow-hidden">

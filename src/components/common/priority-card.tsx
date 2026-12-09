@@ -86,7 +86,7 @@ export function PriorityRow({ item, onAskBob, onNavigate }: { item: PriorityItem
   return (
     <div className="flex items-center gap-3 px-3 py-3 sm:px-4">
       <button onClick={open} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-copper-500/12 text-accent-icon ring-1 ring-copper-500/25">
+        <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-3 text-subtle">
           <Icon className="size-[18px]" />
         </span>
         <span className="min-w-0">
@@ -97,7 +97,7 @@ export function PriorityRow({ item, onAskBob, onNavigate }: { item: PriorityItem
       <button
         onClick={() => void action.run()}
         disabled={busy}
-        className="flex h-11 shrink-0 items-center gap-1 rounded-lg px-3 text-[15px] font-medium text-accent-fg ring-1 ring-copper-500/35 transition hover:bg-copper-500/12 disabled:opacity-50"
+        className="flex h-11 shrink-0 items-center gap-1 rounded-md bg-card px-3 text-[14.5px] font-medium text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#c4c1b8] disabled:opacity-45 lg:h-9 lg:text-[14px]"
       >
         {item.kind === "task" ? <Check className="size-4" /> : null}
         <span className="hidden sm:inline">{action.label}</span>
@@ -114,7 +114,7 @@ export function PriorityCard({ item, onAskBob, onNavigate }: { item: PriorityIte
   return (
     <div className="card-surface flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center">
       <button onClick={open} className="flex min-w-0 flex-1 items-start gap-3 text-left">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-copper-500/12 text-accent-icon ring-1 ring-copper-500/25">
+        <span className="grid size-11 shrink-0 place-items-center rounded-md bg-surface-3 text-subtle">
           <Icon className="size-5" />
         </span>
         <span className="min-w-0">

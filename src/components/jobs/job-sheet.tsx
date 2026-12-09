@@ -19,7 +19,7 @@ import { AlarmClock, Camera, Download, FileArchive, Loader2, Mail, CalendarPlus,
 import type { JobTab } from "@/lib/store/ui";
 import { jobFinancials, projectValue, valueLabel, type JobFinancials } from "@/lib/job-financials";
 import { JobCover, jobCovers } from "@/components/jobs/job-cover";
-import { JOB_STATUS_STYLE } from "@/components/jobs/job-status";
+import { JOB_TONE, STATUS_DOT } from "@/components/common/status";
 import { JobCrew, JobMaterials, JobSchedule, JobTasks, SharedInstructions } from "./job-parts";
 import { ProjectSchedulePanel } from "./extend-project";
 import { useStore } from "@/lib/store/store";
@@ -188,15 +188,15 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
       </Link>
 
       {/* The job at a glance: what, who, where, status, when — and how to update it. */}
-      <header className="rounded-2xl bg-card ring-1 ring-line">
+      <header className="rounded-lg bg-card ring-1 ring-line">
         <div className="flex flex-col gap-4 p-4 sm:p-6 xl:flex-row xl:items-start">
           <div className="flex min-w-0 flex-1 gap-4">
             <JobCover job={j} file={covers.get(j.id)} className="hidden h-[92px] w-[124px] shrink-0 rounded-lg ring-1 ring-line sm:block" small />
             <div className="min-w-0 flex-1">
               <StatusControl job={j} />
-              <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-heading sm:text-[30px]">{j.title}</h1>
-              <div className="mt-1.5 flex flex-col gap-1 text-[15.5px] text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
-                <button className="flex items-center gap-1.5 self-start font-semibold text-foreground hover:text-accent-fg" onClick={() => ui.openCustomer(j.customerId)}>
+              <h1 className="mt-2.5 text-[24px] font-semibold leading-tight tracking-[-0.022em] text-heading sm:text-[26px]">{j.title}</h1>
+              <div className="mt-1.5 flex flex-col gap-1 text-[15px] text-muted-foreground lg:text-[14.5px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
+                <button className="flex items-center gap-1.5 self-start font-medium text-foreground underline-offset-4 hover:underline" onClick={() => ui.openCustomer(j.customerId)}>
                   <UserRound className="size-4 text-subtle" aria-hidden /> {j.customerName}
                 </button>
                 <span className="flex min-w-0 items-start gap-1.5">
@@ -233,7 +233,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
             <Menu
               label="More actions"
               items={[{ label: "Add task", icon: AlarmClock, onSelect: reminder }, ...more]}
-              triggerClassName="flex h-11 w-full items-center justify-center sm:w-auto gap-1.5 rounded-lg bg-card px-4 text-[15px] font-semibold text-foreground ring-1 ring-line-strong transition-colors hover:bg-raised-hover"
+              triggerClassName="flex h-11 w-full items-center justify-center gap-1.5 rounded-md bg-card px-3.5 text-[15px] font-medium text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#c4c1b8] sm:w-auto lg:h-9 lg:text-[14px]"
               trigger={
                 <>
                   <MoreHorizontal className="size-4" aria-hidden /> More
@@ -244,7 +244,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
           </div>
         </div>
         {quick.length ? (
-          <div className="grid grid-cols-2 gap-2 rounded-b-2xl border-t border-line bg-[#fbf8f4] px-4 py-3 sm:flex sm:flex-wrap sm:px-6" aria-label="Quick actions">
+          <div className="grid grid-cols-2 gap-2 rounded-b-lg border-t border-line px-4 py-3 sm:flex sm:flex-wrap sm:px-6" aria-label="Quick actions">
             {quick}
           </div>
         ) : null}
@@ -263,7 +263,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
               setTimeout(() => document.getElementById("job-tabpanel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
             }}
             className={cn(
-              "flex h-12 items-center justify-between gap-2 rounded-lg px-3.5 text-left text-[15px] font-semibold ring-1 transition-colors",
+              "flex h-12 items-center justify-between gap-2 rounded-md px-3.5 text-left text-[15px] font-medium ring-1 ring-inset transition-colors",
               tab === t.value ? "bg-selected text-accent-fg ring-copper-500/50" : "bg-card text-foreground ring-line-strong",
               t.value === "handover" && tabs.length % 2 === 1 && "col-span-2",
             )}
@@ -284,12 +284,12 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
             aria-controls="job-tabpanel"
             onClick={() => setTab(t.value)}
             className={cn(
-              "relative flex h-12 shrink-0 items-center gap-1.5 px-3.5 text-[15.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              tab === t.value ? "font-semibold text-heading after:absolute after:inset-x-3 after:bottom-[-1px] after:h-[3px] after:rounded-full after:bg-copper-500" : "text-subtle hover:text-foreground",
+              "relative flex h-11 shrink-0 items-center gap-1.5 px-3 text-[14.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              tab === t.value ? "text-heading after:absolute after:inset-x-3 after:bottom-[-1px] after:h-[2px] after:bg-charcoal" : "text-subtle hover:text-foreground",
             )}
           >
             {t.label}
-            {t.count ? <span className="tabular text-[13.5px] text-subtle">{t.count}</span> : null}
+            {t.count ? <span className="tabular text-[13px] text-subtle">{t.count}</span> : null}
           </button>
         ))}
       </div>
@@ -423,7 +423,7 @@ function ProjectMoneyLine({ fin, jobId }: { fin: JobFinancials; jobId: string })
         <div className="text-[13px] font-medium text-subtle">Costs to date</div>
         <div className="text-[18px] font-semibold tabular text-heading">{fin.costs.total ? gbp(fin.costs.total) : "None recorded"}</div>
       </div>
-      <Link href={`/invoices?project=${encodeURIComponent(jobId)}`} className="ml-auto text-[14.5px] font-medium text-accent-fg hover:text-copper-700">
+      <Link href={`/invoices?project=${encodeURIComponent(jobId)}`} className="ml-auto text-[14.5px] font-medium text-accent-fg hover:text-heading">
         View project finances →
       </Link>
     </section>
@@ -630,7 +630,7 @@ function StatusControl({ job: j }: { job: Job }) {
           const res = await actions.setJobStatus(j.id, st);
           toast(res.ok ? `Status: ${JOB_STATUS_LABEL[st]}` : Object.values(res.errors)[0] ?? "Couldn't update", res.ok ? "success" : "error");
         }}
-        className={cn("h-9 cursor-pointer appearance-none rounded-lg pl-3 text-[15px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default", editable ? "pr-8" : "pr-3", JOB_STATUS_STYLE[j.status])}
+        className={cn("h-10 cursor-pointer appearance-none rounded-md bg-card pl-7 text-[14.5px] font-medium text-foreground outline-none ring-1 ring-inset ring-line-strong transition-colors hover:ring-[#c4c1b8] focus-visible:ring-2 focus-visible:ring-copper-500/70 disabled:cursor-default disabled:ring-line lg:h-8 lg:text-[13.5px]", editable ? "pr-8" : "pr-3")}
       >
         {JOB_STATUSES.map((st) => (
           <option key={st} value={st}>
@@ -638,7 +638,8 @@ function StatusControl({ job: j }: { job: Job }) {
           </option>
         ))}
       </select>
-      {editable ? <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 opacity-80" /> : null}
+      <span aria-hidden className={cn("pointer-events-none absolute left-3 top-1/2 size-[7px] -translate-y-1/2 rounded-full", STATUS_DOT[JOB_TONE[j.status]])} />
+      {editable ? <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-subtle" /> : null}
     </label>
   );
 }

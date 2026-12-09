@@ -11,7 +11,7 @@ import type { ActionView } from "@/lib/bob/types";
 import type { Invoice } from "@/lib/types";
 import { invoiceBalance, invoiceStatusLabel, isInvoiceOutstanding, isInvoiceOverdue, jobsAwaitingDeposit } from "@/lib/derive";
 import { cn, daysFromToday, formatDateInline, gbp, timeAgo, todayKey } from "@/lib/utils";
-import { DemoNote, EmptyState, ListPanel, ListRow, PageHeader, StatCard, StatusText, Tabs, pageActionClass, pageSecondaryClass } from "@/components/common/bits";
+import { DemoNote, EmptyState, ListPanel, ListRow, NewLabel, PageHeader, StatCard, StatusText, Tabs, pageActionClass, pageSecondaryClass } from "@/components/common/bits";
 import { Button } from "@/components/ui/button";
 import { MoneyRow } from "@/components/common/bits";
 import { CommercialOverview, ProjectCommercialProfile } from "@/components/money/commercial";
@@ -92,8 +92,9 @@ function InvoicesInner() {
             ) : null}
             {view !== "bills" && can("invoices.draft") ? (
               <button type="button" onClick={() => ui.openForm({ form: "invoice" })} className={pageActionClass}>
-                <Plus className="size-[17px]" aria-hidden /> <span className="hidden sm:inline">Create invoice</span>
+                <span className="hidden sm:inline">New invoice</span>
                 <span className="sm:hidden">Invoice</span>
+                <Plus aria-hidden strokeWidth={2} className="-mr-0.5 opacity-70" />
               </button>
             ) : null}
           </>
@@ -158,6 +159,7 @@ function InvoicesInner() {
       <div className="flex flex-col gap-3">
         <Tabs
           label="Invoices"
+          variant="segmented"
           className="self-start"
           value={filter}
           onChange={setFilter}
@@ -172,7 +174,7 @@ function InvoicesInner() {
 
         {list.length ? (
           <div className="panel overflow-hidden">
-            <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.6fr)_140px_120px_130px_24px] gap-4 border-b border-line bg-[#faf9f6] px-5 py-2 text-[13px] font-medium text-subtle lg:grid">
+            <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.6fr)_140px_120px_130px_24px] gap-4 border-b border-line px-5 py-2.5 text-[12.5px] font-medium text-subtle lg:grid">
               <span>Customer</span>
               <span>Project</span>
               <span>Status</span>
@@ -244,10 +246,10 @@ function BillsView() {
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[15px] text-subtle">What the business owes suppliers and subcontractors.</p>
+        <p className="text-[14px] text-subtle">What the business owes suppliers and subcontractors.</p>
         {can("payments.record") ? (
           <button type="button" onClick={() => ui.openForm({ form: "bill" })} className={pageActionClass}>
-            <Plus className="size-[17px]" aria-hidden /> Add bill
+            <NewLabel>New bill</NewLabel>
           </button>
         ) : null}
       </div>
@@ -539,7 +541,7 @@ function CostsList() {
         </h2>
         {can("expenses.write") ? (
           <button type="button" onClick={() => ui.openForm({ form: "expense" })} className={pageSecondaryClass}>
-            <Plus className="size-4 text-subtle" aria-hidden /> Add a cost
+            Add a cost
           </button>
         ) : null}
       </div>

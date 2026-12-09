@@ -1,5 +1,5 @@
 import { Flag, Mail, Phone, Globe, PenLine } from "lucide-react";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Badge, type BadgeTone, type BadgeVariant } from "@/components/ui/badge";
 import {
   ENQUIRY_STATUS_LABEL,
   JOB_STATUS_LABEL,
@@ -20,14 +20,28 @@ const ENQUIRY_TONE: Record<EnquiryStatus, BadgeTone> = {
   lost: "neutral",
 };
 
-const JOB_TONE: Record<JobStatus, BadgeTone> = {
+/** One colour story for project status across Bob: amber in progress, blue booked in, green completed, grey not started. */
+export const JOB_TONE: Record<JobStatus, BadgeTone> = {
   quoted: "neutral",
-  awaiting_deposit: "amber",
+  awaiting_deposit: "pending",
   scheduled: "blue",
-  in_progress: "green",
+  in_progress: "amber",
   snagging: "violet",
-  completed: "neutral",
-  lost: "neutral",
+  completed: "green",
+  lost: "closed",
+};
+
+/** The status dot on its own (for controls such as the project status picker). */
+export const STATUS_DOT: Record<BadgeTone, string> = {
+  neutral: "bg-status-grey",
+  copper: "bg-status-orange",
+  green: "bg-status-green",
+  amber: "bg-status-amber",
+  pending: "ring-[1.5px] ring-inset ring-status-amber",
+  red: "bg-status-red",
+  blue: "bg-status-blue",
+  violet: "bg-status-violet",
+  closed: "ring-[1.5px] ring-inset ring-status-grey",
 };
 
 export function EnquiryStatusBadge({ status, className }: { status: EnquiryStatus; className?: string }) {
@@ -38,9 +52,9 @@ export function EnquiryStatusBadge({ status, className }: { status: EnquiryStatu
   );
 }
 
-export function JobStatusBadge({ status, className }: { status: JobStatus; className?: string }) {
+export function JobStatusBadge({ status, className, variant }: { status: JobStatus; className?: string; variant?: BadgeVariant }) {
   return (
-    <Badge tone={JOB_TONE[status]} className={className}>
+    <Badge tone={JOB_TONE[status]} variant={variant} className={className}>
       {JOB_STATUS_LABEL[status]}
     </Badge>
   );

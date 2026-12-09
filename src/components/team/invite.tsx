@@ -149,7 +149,7 @@ export function InviteSomeone({ open, onClose, onOpenPerson }: { open: boolean; 
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
       <SheetContent title="Invite someone" description="They'll get their own sign-in and see the work they're booked on.">
         <div className="flex-1 overflow-y-auto px-5 pb-8 pt-6 sm:px-6">
-          <h2 className="pr-12 text-[22px] font-bold tracking-tight">Invite someone</h2>
+          <h2 className="pr-12 text-[22px] font-semibold tracking-tight">Invite someone</h2>
           <p className="mt-1 text-[15px] text-muted-foreground">They get their own sign-in. Subcontractors and staff see only the projects they&apos;re booked on.</p>
           {sent ? (
             <>
@@ -248,7 +248,7 @@ export function InviteSomeone({ open, onClose, onOpenPerson }: { open: boolean; 
                   {errors._}
                 </p>
               ) : null}
-              <Button type="submit" disabled={busy || already?.state === "accepted"} className="h-12">
+              <Button type="submit" disabled={busy || already?.state === "accepted"} className="h-12 lg:h-10">
                 <Send /> {busy ? "Sending…" : "Send invite"}
               </Button>
               <p className="text-[13.5px] text-subtle">The invite names {data.org.name} and you. The link works once and expires after 7 days.</p>

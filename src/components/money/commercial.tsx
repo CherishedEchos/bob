@@ -15,6 +15,7 @@ import Link from "next/link";
 import { ArrowLeft, Search } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { jobFinancials, projectValue, valueLabel, type JobFinancials } from "@/lib/job-financials";
+import { JobStatusBadge } from "@/components/common/status";
 import { JOB_STATUS_LABEL, invoiceBalance, invoiceStatusLabel, isInvoiceOutstanding } from "@/lib/derive";
 import { cn, formatDateKey, gbp } from "@/lib/utils";
 import { EmptyState, Tabs } from "@/components/common/bits";
@@ -92,6 +93,7 @@ export function CommercialOverview() {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <Tabs
           label="Projects to show"
+          variant="segmented"
           className="self-start"
           value={scope}
           onChange={setScope}
@@ -104,11 +106,11 @@ export function CommercialOverview() {
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-[13px] text-subtle">
             From
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" className="mt-0.5 h-10 w-[150px]" />
+            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" className="mt-0.5 w-[150px]" />
           </label>
           <label className="text-[13px] text-subtle">
             To
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" className="mt-0.5 h-10 w-[150px]" />
+            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" className="mt-0.5 w-[150px]" />
           </label>
           <div className="relative w-full sm:w-64">
             <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
@@ -119,7 +121,7 @@ export function CommercialOverview() {
 
       {list.length ? (
         <div className="panel overflow-hidden">
-          <div className="hidden grid-cols-[minmax(0,2fr)_100px_140px_120px_115px_110px_100px_minmax(0,1.3fr)] gap-3 border-b border-line bg-[#faf9f6] px-5 py-2 text-[13px] font-medium text-subtle lg:grid">
+          <div className="hidden grid-cols-[minmax(0,2fr)_148px_130px_120px_115px_100px_96px_minmax(0,1.2fr)] gap-3 border-b border-line px-5 py-2.5 text-[12.5px] font-medium text-subtle lg:grid">
             <span>Project</span>
             <span>Status</span>
             <span className="text-right">Total agreed value</span>
@@ -135,13 +137,13 @@ export function CommercialOverview() {
                 <Link
                   href={`/invoices?project=${encodeURIComponent(job.id)}`}
                   aria-label={`Open commercial profile: ${job.title}`}
-                  className="grid grid-cols-2 gap-x-3 gap-y-1 px-5 py-3 hover:bg-surface-2 lg:grid-cols-[minmax(0,2fr)_100px_140px_120px_115px_110px_100px_minmax(0,1.3fr)] lg:items-center"
+                  className="grid grid-cols-2 gap-x-3 gap-y-1 px-5 py-3 hover:bg-surface-2 lg:grid-cols-[minmax(0,2fr)_148px_130px_120px_115px_100px_96px_minmax(0,1.2fr)] lg:items-center"
                 >
                   <span className="col-span-2 min-w-0 lg:col-span-1">
                     <span className="block truncate text-[15px] font-medium text-heading">{job.title}</span>
                     <span className="block truncate text-[13.5px] text-subtle">{job.customerName}</span>
                   </span>
-                  <span className="text-[14px] text-subtle">{JOB_STATUS_LABEL[job.status]}</span>
+                  <JobStatusBadge status={job.status} />
                   <Cell
                     label="Total agreed value"
                     value={

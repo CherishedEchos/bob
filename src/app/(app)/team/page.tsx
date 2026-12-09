@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { HolidaysView, PersonLeave } from "@/components/team/leave";
 import { FreshInvite, InviteSomeone, InviteStatusLine, type SentInvite } from "@/components/team/invite";
-import { Archive, CalendarDays, CalendarOff, CalendarPlus, KeyRound, Link2, Mail, Pencil, Phone, RefreshCw, Search, Send, ShieldOff, Trash2, UserPlus, Users } from "lucide-react";
+import { Archive, CalendarDays, CalendarOff, CalendarPlus, KeyRound, Link2, Mail, Pencil, Phone, RefreshCw, Search, ShieldOff, Trash2, UserPlus, Users } from "lucide-react";
 import { ACCESS_NAME, AccessChoice, asAccessLevel, type AccessLevel } from "@/components/team/access-choice";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
@@ -85,10 +85,10 @@ function TeamInner() {
           manage && view === "people" ? (
             <>
               <button type="button" className={pageSecondaryClass} onClick={() => ui.openForm({ form: "person" })}>
-                <UserPlus className="size-[17px] text-subtle" aria-hidden /> Add person
+                Add person
               </button>
               <button type="button" className={pageActionClass} onClick={() => setInviting(true)}>
-                <Send className="size-[17px]" aria-hidden /> Invite someone
+                Invite someone
               </button>
             </>
           ) : null
@@ -134,6 +134,7 @@ function TeamInner() {
         </div>
         <Tabs
           label="Team filter"
+          variant="segmented"
           value={filter}
           onChange={setFilter}
           options={[
@@ -249,11 +250,11 @@ function TeamTable({ people, today, week, manage, onOpen }: { people: Person[]; 
   const jobs = new Map(data.jobs.map((j) => [j.id, j]));
   const access = new Map(data.access.map((a) => [a.personId, a]));
   const cols = manage ? "grid-cols-[minmax(0,1.5fr)_minmax(0,1.8fr)_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1.1fr)_120px]" : "grid-cols-[minmax(0,1.5fr)_minmax(0,1.8fr)_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1.1fr)]";
-  const head = "text-[13px] font-medium text-subtle";
+  const head = "text-[12.5px] font-medium text-subtle";
   const where = (jobId: string) => `${jobs.get(jobId)?.title ?? "Job"}${jobs.get(jobId)?.location ? `, ${jobs.get(jobId)?.location}` : ""}`;
   return (
     <div className="panel hidden overflow-hidden xl:block">
-      <div className={cn("grid items-center gap-4 border-b border-line bg-[#faf9f6] px-5 py-2", cols)}>
+      <div className={cn("grid items-center gap-4 border-b border-line px-5 py-2.5", cols)}>
         <span className={head}>Person</span>
         <span className={head}>Today</span>
         <span className={head}>Next booking</span>
@@ -396,7 +397,7 @@ function PersonSheet({ personId, onClose }: { personId: string | null; onClose: 
           <div className="flex items-center gap-3 pr-12">
             <Avatar person={p} />
             <div className="min-w-0">
-              <h2 className="text-[22px] font-bold leading-tight tracking-tight">{p.name}</h2>
+              <h2 className="text-[22px] font-semibold leading-tight tracking-tight">{p.name}</h2>
               <p className="text-[15px] text-muted-foreground">
                 {p.kind === "subcontractor" ? "Subcontractor" : "Employee"}
                 {p.trade ? ` · ${p.trade}` : ""}

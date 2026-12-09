@@ -78,7 +78,7 @@ export function WelcomeModal() {
       <SheetContent side="bottom" title={`Welcome to Bob, ${first}`} className="flex max-h-[96dvh] flex-col gap-0 p-0 sm:max-h-[90dvh]" onOpenAutoFocus={(e) => e.preventDefault()}>
         <div className="overflow-y-auto px-5 pb-1 pt-5 sm:px-7 sm:pt-8">
           <BobLogo height={20} tone="dark" title="Bob" />
-          <h2 className="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-heading sm:text-[28px]">Welcome to Bob, {first}.</h2>
+          <h2 className="mt-4 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-heading sm:text-[28px]">Welcome to Bob, {first}.</h2>
           <p className="mt-1.5 text-[15.5px] leading-normal sm:text-[16px] sm:leading-relaxed text-muted-foreground">
             Bob is here to help you run {business}, spend less time on admin and get on with the work that matters.
           </p>
@@ -90,7 +90,7 @@ export function WelcomeModal() {
                   onClick={() => finish(p.go)}
                   className="flex w-full items-center gap-3 rounded-2xl bg-card px-3.5 py-2.5 sm:gap-3.5 text-left sm:px-4 sm:py-3.5 ring-1 ring-line transition-colors hover:bg-surface-2 active:bg-surface-3"
                 >
-                  <span className={cn("grid size-9 shrink-0 sm:size-10 place-items-center rounded-xl", p.done ? "bg-emerald-500/10 text-good-fg" : "bg-copper-500/10 text-accent-icon")}>
+                  <span className={cn("grid size-9 shrink-0 sm:size-10 place-items-center rounded-xl", p.done ? "bg-emerald-500/10 text-good-fg" : "bg-surface-3 text-subtle")}>
                     <p.icon className="size-5" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">

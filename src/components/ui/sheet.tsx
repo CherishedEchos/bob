@@ -27,13 +27,13 @@ export function SheetContent({
 }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[rgb(16_24_40/0.42)] backdrop-blur-[2px]" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[rgb(37_38_34/0.36)]" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed z-50 flex flex-col bg-card shadow-[0_24px_64px_-16px_rgb(16_24_40/0.35)] outline-none ring-1 ring-line-strong",
+          "fixed z-50 flex flex-col bg-card shadow-[0_16px_48px_-16px_rgb(37_38_34/0.28)] outline-none ring-1 ring-line",
           side === "right" &&
-            "inset-y-0 right-0 w-full sm:w-[540px] sm:rounded-l-3xl",
-          side === "bottom" && "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-3xl sm:left-1/2 sm:bottom-6 sm:w-[520px] sm:-translate-x-1/2 sm:rounded-3xl",
+            "inset-y-0 right-0 w-full sm:w-[540px] sm:rounded-l-lg",
+          side === "bottom" && "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-2xl sm:left-1/2 sm:bottom-6 sm:w-[520px] sm:-translate-x-1/2 sm:rounded-lg",
           className,
         )}
         {...props}
@@ -46,10 +46,10 @@ export function SheetContent({
         )}
         {children}
         <DialogPrimitive.Close
-          className="absolute right-4 top-4 grid size-10 place-items-center rounded-full bg-card text-muted-foreground ring-1 ring-line-strong transition hover:bg-raised-hover hover:text-foreground"
+          className="absolute right-3 top-3 grid size-11 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-surface-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:size-9"
           aria-label="Close"
         >
-          <X className="size-5" />
+          <X className="size-[18px]" strokeWidth={1.8} />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
@@ -66,26 +66,26 @@ export function DialogContent({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { title: string; description?: string }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-[60] bg-[rgb(16_24_40/0.42)] backdrop-blur-[2px]" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-[60] bg-[rgb(37_38_34/0.36)]" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed inset-x-0 bottom-0 z-[60] max-h-[92dvh] overflow-y-auto rounded-t-3xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_24px_64px_-16px_rgb(16_24_40/0.35)] outline-none ring-1 ring-line-strong sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(480px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:p-6",
+          "fixed inset-x-0 bottom-0 z-[60] max-h-[92dvh] overflow-y-auto rounded-t-2xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_16px_48px_-16px_rgb(37_38_34/0.28)] outline-none ring-1 ring-line sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(480px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:p-6",
           className,
         )}
         {...props}
       >
         <div className="mb-5 pr-10">
-          <DialogPrimitive.Title className="text-lg font-semibold tracking-tight">{title}</DialogPrimitive.Title>
-          <DialogPrimitive.Description className={cn("mt-1 text-sm text-muted-foreground", !description && "sr-only")}>
+          <DialogPrimitive.Title className="text-[17px] font-semibold tracking-[-0.012em] text-heading">{title}</DialogPrimitive.Title>
+          <DialogPrimitive.Description className={cn("mt-1 text-[14px] text-muted-foreground", !description && "sr-only")}>
             {description ?? title}
           </DialogPrimitive.Description>
         </div>
         {children}
         <DialogPrimitive.Close
-          className="absolute right-4 top-4 grid size-10 place-items-center rounded-full text-muted-foreground transition hover:bg-surface-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-3 top-3 grid size-11 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-surface-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:size-9"
           aria-label="Close"
         >
-          <X className="size-5" />
+          <X className="size-[18px]" strokeWidth={1.8} />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>

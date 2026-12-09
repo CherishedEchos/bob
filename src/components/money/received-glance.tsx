@@ -91,7 +91,7 @@ export function ReceivedAndGlance() {
             <span className="text-[15px] font-semibold tabular text-heading" data-testid="received-total">{gbp(total)}</span>
             <label>
               <span className="sr-only">Received period</span>
-              <select value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label="Received period" className="h-7 rounded-md bg-card px-1.5 text-[13.5px] font-medium text-foreground ring-1 ring-line-strong outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <select value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label="Received period" className="h-11 rounded-md bg-card px-1.5 lg:h-7 text-[13.5px] font-medium text-foreground ring-1 ring-line-strong outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {PERIODS.map((p) => (
                   <option key={p.value} value={p.value}>{p.label}</option>
                 ))}
@@ -115,7 +115,7 @@ export function ReceivedAndGlance() {
         <ul className="divide-y divide-line">
           {lines.map((l) => (
             <li key={l.label}>
-              <Link href={l.href} className="flex items-center justify-between gap-3 py-1.5 text-[14.5px] hover:text-accent-fg">
+              <Link href={l.href} className="flex min-h-11 items-center justify-between gap-3 py-1.5 text-[14.5px] hover:text-heading lg:min-h-0">
                 <span className="min-w-0 truncate">{l.label}</span>
                 <span className={cn("flex shrink-0 items-center gap-1 tabular font-medium", l.tone)}>
                   {gbp(l.value)}

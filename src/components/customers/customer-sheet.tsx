@@ -53,8 +53,8 @@ function CustomerDetail({ id }: { id: string }) {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-5 pb-5 pt-6 sm:px-6">
-        {c.kind ? <p className="mb-1 text-[13.5px] font-semibold uppercase tracking-[0.05em] text-subtle">{c.kind === "commercial" ? "Commercial customer" : "Domestic customer"}</p> : null}
-        <h2 className="pr-12 text-[24px] font-bold leading-tight tracking-tight">{c.name}</h2>
+        {c.kind ? <p className="mb-1 text-[12px] font-medium uppercase tracking-[0.08em] text-subtle">{c.kind === "commercial" ? "Commercial customer" : "Domestic customer"}</p> : null}
+        <h2 className="pr-12 text-[24px] font-semibold leading-tight tracking-tight">{c.name}</h2>
         {c.kind === "commercial" && c.contactName ? <p className="mt-1 text-[15.5px] text-foreground">Main contact: <span className="font-semibold">{c.contactName}</span></p> : null}
         {c.town || c.address ? (
           <p className="mt-1 flex items-center gap-1 text-[15px] text-muted-foreground">

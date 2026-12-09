@@ -48,7 +48,7 @@ export function ExtrasPanel({ job }: { job: Job }) {
         {[
           { label: "Base contract value", value: sum.original, cls: "text-heading", empty: !sum.original },
           { label: "Approved extras", value: sum.approved, cls: "text-heading", prefix: "+ " },
-          { label: "Total agreed value", value: sum.revised, cls: "text-heading font-bold", strong: true, empty: !sum.revised },
+          { label: "Total agreed value", value: sum.revised, cls: "text-heading font-semibold", strong: true, empty: !sum.revised },
         ].map((c, i) => (
           <div key={c.label} className={i ? "border-t border-line px-5 py-4 sm:border-l sm:border-t-0" : "px-5 py-4"}>
             <div className="text-[14px] font-medium text-subtle">{c.label}</div>
@@ -221,7 +221,7 @@ function ExtraRow({ extra: x, write }: { extra: Variation; write: boolean }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span className="text-[16px] font-semibold text-heading">{x.description}</span>
-            <span className={`tabular text-[17px] font-bold ${x.status === "declined" ? "text-muted-foreground line-through" : ""}`}>{gbp(x.amount)}</span>
+            <span className={`tabular text-[17px] font-semibold ${x.status === "declined" ? "text-muted-foreground line-through" : ""}`}>{gbp(x.amount)}</span>
           </div>
           {x.note ? <p className="mt-0.5 text-[15px] text-foreground/90">{x.note}</p> : null}
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14.5px] text-muted-foreground">
@@ -387,7 +387,7 @@ function RemoveExtraDialog({ extra: x, onClose }: { extra: Variation; onClose: (
         </div>
         {error ? <p role="alert" className="mt-3 text-[14.5px] text-danger-fg">{error}</p> : null}
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" className="h-12 sm:h-11" onClick={onClose}>
+          <Button variant="secondary" className="h-12 sm:h-10" onClick={onClose}>
             Cancel
           </Button>
           <Button

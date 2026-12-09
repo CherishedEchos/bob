@@ -71,7 +71,7 @@ function BigButton({ children, onClick, disabled, variant = "primary", className
       disabled={disabled}
       className={cn(
         "inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl px-5 text-[16px] font-semibold transition focus-visible:outline-none focus-visible:ring-[3px] disabled:cursor-default disabled:opacity-55 [&_svg]:size-5",
-        variant === "primary" && "bg-copper-500 text-white shadow-[0_1px_2px_rgb(0_0_0/0.12)] hover:bg-copper-600 focus-visible:ring-copper-500/35",
+        variant === "primary" && "bg-copper-500 text-charcoal shadow-[0_1px_2px_rgb(0_0_0/0.12)] hover:bg-[#ee8f45] focus-visible:ring-copper-500/35",
         variant === "secondary" && "bg-card text-foreground ring-1 ring-line-strong hover:bg-surface-2 focus-visible:ring-copper-500/30",
         variant === "ghost" && "text-muted-foreground hover:bg-surface-2 hover:text-foreground focus-visible:ring-copper-500/30",
         className,
@@ -137,7 +137,7 @@ export function HandoverWorkspace({ job, askedStep }: { job: Job; askedStep?: nu
       <div className="mx-auto max-w-xl py-6">
         <JobStrip job={job} />
         <div className="mt-8 rounded-3xl bg-card p-6 ring-1 ring-line sm:p-8">
-          <div className="grid size-12 place-items-center rounded-2xl bg-selected text-accent-icon">
+          <div className="grid size-12 place-items-center rounded-lg bg-surface-3 text-subtle">
             <FileText className="size-6" aria-hidden />
           </div>
           <h1 className="mt-5 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-heading">Customer handover pack</h1>
@@ -501,7 +501,7 @@ function StepPhotos({ job, files, sel, content, editSel, edit }: { job: Job; fil
                         className={cn("relative block w-full overflow-hidden rounded-2xl ring-[3px] transition focus-visible:outline-none focus-visible:ring-copper-400", on ? "ring-copper-500" : "ring-transparent")}
                       >
                         <img src={fileUrl(f.id, { thumb: f.hasThumb })} alt="" loading="lazy" className={cn("aspect-[4/3] w-full bg-surface-2 object-cover transition", !on && "opacity-70")} />
-                        <span className={cn("absolute left-2.5 top-2.5 grid size-8 place-items-center rounded-full ring-2 transition", on ? "bg-copper-500 text-white ring-white" : "bg-black/35 text-transparent ring-white/80")}>
+                        <span className={cn("absolute left-2.5 top-2.5 grid size-8 place-items-center rounded-full ring-2 transition", on ? "bg-copper-500 text-charcoal ring-white" : "bg-black/35 text-transparent ring-white/80")}>
                           <Check className="size-5" strokeWidth={3} aria-hidden />
                         </span>
                         {isCover ? <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/60 px-2.5 py-1 text-[13.5px] font-semibold text-white">Cover photo</span> : null}

@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   AlertTriangle, ClipboardList,
   AudioLines, BookOpen, Building2, CalendarDays, House, LayoutGrid, Check, CheckSquare, ChevronLeft, ChevronsUpDown, FlaskConical, Package, Store, UsersRound, HardHat, History, Inbox, LogOut,
-  Gauge, ChevronRight, MapPin, Mic, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Users,
+  Gauge, MapPin, Mic, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Users,
 } from "lucide-react";
 import { StoreProvider, api, useStore } from "@/lib/store/store";
 import { UIProvider, useUI } from "@/lib/store/ui";
@@ -231,7 +231,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
               ) : (
                 <span className="flex items-center gap-2.5">
                   <OrgLogo org={org} size={36} />
-                  <span className="truncate text-[17px] font-bold text-heading">{org.shortName}</span>
+                  <span className="truncate text-[17px] font-semibold text-heading">{org.shortName}</span>
                 </span>
               )}
               {/* Fixed, whole-pixel sizes so the small Bob mark lands on the pixel grid and stays crisp. */}
@@ -263,10 +263,10 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
           const items = g.items.filter((i) => !i.perm || can(i.perm));
           if (!items.length) return null;
           return (
-            <div key={gi} className={cn(gi > 0 && "mt-[22px]")}>
-              {g.label && !collapsed ? <div className="mb-2 px-3 text-[12px] font-semibold uppercase tracking-[0.07em] text-subtle/90">{g.label}</div> : null}
+            <div key={gi} className={cn(gi > 0 && "mt-5")}>
+              {g.label && !collapsed ? <div className="mb-1.5 px-3 text-[11.5px] font-medium uppercase tracking-[0.08em] text-subtle/85">{g.label}</div> : null}
               {g.label && collapsed ? <div className="mx-auto mb-2.5 h-px w-6 bg-line-strong" /> : null}
-              <div className="space-y-0.5">
+              <div className="space-y-px">
                 {items.map((item) => (
                   <SideLink key={item.href} item={item} active={isActive(pathname, item.href)} count={item.badge ? counts[item.badge] : 0} collapsed={collapsed} />
                 ))}
@@ -274,7 +274,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
             </div>
           );
         })}
-        <div className="mt-4 space-y-0.5">
+        <div className="mt-4 space-y-px">
           <SideLink item={{ href: "/settings", label: "Settings", icon: Settings }} active={isActive(pathname, "/settings")} count={0} collapsed={collapsed} />
         </div>
       </nav>
@@ -297,9 +297,9 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
 }
 
 /**
- * Ask Bob in the sidebar: a quiet, pale-orange card with Bob's waveform, so it
- * stands apart from the navigation (and from the selected page) without
- * shouting. Opens Bob beside the page, so Bob knows what's on screen.
+ * Ask Bob in the sidebar: a white row with Bob's orange waveform mark, so it
+ * stands apart from the navigation without looking like an advert. Opens Bob
+ * beside the page, so Bob knows what's on screen.
  */
 function AskBobSideButton({ collapsed, active }: { collapsed: boolean; active: boolean }) {
   const ui = useUI();
@@ -311,21 +311,19 @@ function AskBobSideButton({ collapsed, active }: { collapsed: boolean; active: b
       aria-label={label}
       title={collapsed ? label : undefined}
       className={cn(
-        "group flex w-full items-center rounded-xl border text-left transition-[background-color,border-color] duration-200 ease-out",
-        "border-[#F5D9C2] bg-[#FDF5EE] hover:border-[#EFC29E] hover:bg-[#FCEEE2]",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper-500/40",
-        collapsed ? "h-11 justify-center" : "h-[50px] gap-3 pl-3 pr-2.5",
-        active && "border-[#EBB48A] bg-[#FCEADB]",
+        "group flex w-full items-center rounded-md bg-card text-left ring-1 ring-inset ring-line transition-[box-shadow,background-color] duration-150",
+        "hover:ring-copper-500/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper-500/60",
+        collapsed ? "h-11 justify-center" : "h-11 gap-2.5 pl-2 pr-3",
+        active && "ring-copper-500/60",
       )}
     >
-      <AudioLines className="size-5 shrink-0 text-copper-500" strokeWidth={2} aria-hidden />
+      <span className="grid size-7 shrink-0 place-items-center rounded-[4px] bg-copper-500 text-charcoal">
+        <AudioLines className="size-4" strokeWidth={2.2} aria-hidden />
+      </span>
       {collapsed ? null : (
         <>
-          <span className="min-w-0 flex-1 leading-tight">
-            <span className="block text-[15px] font-semibold text-heading">Ask Bob</span>
-            <span className="block truncate text-[12.5px] text-muted-foreground">Your assistant</span>
-          </span>
-          <ChevronRight className="size-4 shrink-0 text-copper-500/60 transition-transform duration-200 ease-out group-hover:translate-x-0.5" strokeWidth={2} aria-hidden />
+          <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-heading">Ask Bob</span>
+          <span className="text-[12.5px] text-subtle transition-colors group-hover:text-accent-fg">Assistant</span>
         </>
       )}
     </button>
@@ -339,19 +337,19 @@ function SideLink({ item, active, count, collapsed }: { item: NavItem; active: b
       aria-current={active ? "page" : undefined}
       title={collapsed ? item.label : undefined}
       className={cn(
-        "group relative flex h-10 items-center rounded-lg text-[15px] font-medium transition-colors duration-150",
-        collapsed ? "justify-center" : "gap-3 pl-3 pr-2.5",
-        active ? "bg-nav-active font-semibold text-heading" : "text-muted-foreground hover:bg-nav-hover hover:text-heading",
+        "group relative flex h-9 items-center rounded-md text-[14.5px] font-medium transition-colors duration-150",
+        collapsed ? "justify-center" : "gap-2.5 pl-3 pr-2",
+        active ? "bg-nav-active text-heading" : "text-muted-foreground hover:bg-nav-hover hover:text-heading",
       )}
     >
-      {active ? <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-copper-500" /> : null}
-      <item.icon className={cn("size-5 shrink-0", active ? "text-copper-600" : "text-subtle group-hover:text-foreground")} strokeWidth={1.8} />
+      {active ? <span aria-hidden className="absolute inset-y-2 left-0 w-[2px] rounded-r-[1px] bg-copper-500" /> : null}
+      <item.icon className={cn("size-[18px] shrink-0", active ? "text-heading" : "text-subtle group-hover:text-foreground")} strokeWidth={1.75} />
       {collapsed ? null : <span className="flex-1 truncate">{item.label}</span>}
       {count ? (
         collapsed ? (
           <span className="absolute right-2 top-2 size-2 rounded-full bg-copper-500" aria-label={`${count} waiting`} />
         ) : (
-          <span className={cn("tabular grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[12.5px] font-semibold", active ? "bg-copper-500 text-white" : "bg-copper-500/12 text-accent-fg")}>{count}</span>
+          <span className="tabular min-w-5 text-right text-[12.5px] font-medium text-subtle">{count}</span>
         )
       ) : null}
     </Link>
@@ -573,7 +571,7 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
         <div className="space-y-2.5">
           {groups.map((g) => (
             <section key={g.label} aria-label={g.label}>
-              <div className="mb-1 px-0.5 text-[11.5px] font-semibold uppercase tracking-[0.07em] text-subtle">{g.label}</div>
+              <div className="mb-1 px-0.5 text-[12px] font-medium uppercase tracking-[0.08em] text-subtle">{g.label}</div>
               <div className="grid grid-cols-4 gap-1.5">
                 {g.items.map((l) => {
                   const active = isActive(pathname, l.href);
@@ -584,13 +582,13 @@ function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
                       onClick={() => onOpenChange(false)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "relative flex h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-[11.5px] font-medium tracking-[-0.01em] ring-1 transition active:scale-[0.97] min-[380px]:px-1 min-[380px]:text-[12.5px] min-[380px]:tracking-normal",
-                        active ? "bg-copper-500/10 text-accent-fg ring-copper-500/40" : "bg-card text-foreground ring-line shadow-[var(--shadow-xs)]",
+                        "relative flex h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-[11.5px] font-medium tracking-[-0.01em] ring-1 transition-colors min-[380px]:px-1 min-[380px]:text-[12.5px] min-[380px]:tracking-normal",
+                        active ? "bg-copper-500/10 text-accent-fg ring-copper-500/40" : "bg-card text-foreground ring-line",
                       )}
                     >
                       <l.icon className={cn("size-5 shrink-0", active ? "text-accent-icon" : "text-foreground/70")} />
                       <span className="max-w-full truncate">{l.label}</span>
-                      {l.count ? <span className="tabular absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-copper-500 px-1.5 text-[12px] font-semibold text-white">{l.count}</span> : null}
+                      {l.count ? <span className="tabular absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-copper-500 px-1.5 text-[12px] font-semibold text-charcoal">{l.count}</span> : null}
                     </Link>
                   );
                 })}
@@ -641,7 +639,7 @@ function BottomNav() {
       >
         <span className="relative">
           <Icon className="size-5" strokeWidth={active ? 2 : 1.7} />
-          {count ? <span className="tabular absolute -right-2 -top-1.5 grid h-[16px] min-w-[16px] place-items-center rounded-full bg-copper-500 px-1 text-[10px] font-semibold text-white ring-2 ring-sidebar">{count}</span> : null}
+          {count ? <span className="tabular absolute -right-2 -top-1.5 grid h-[16px] min-w-[16px] place-items-center rounded-full bg-copper-500 px-1 text-[10px] font-semibold text-charcoal ring-2 ring-sidebar">{count}</span> : null}
         </span>
         {label}
       </Link>
@@ -649,16 +647,16 @@ function BottomNav() {
   };
   return (
     <nav aria-label="Main" className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 pb-[max(8px,env(safe-area-inset-bottom))] lg:hidden">
-      <div className="pointer-events-auto relative mx-auto grid h-[58px] max-w-md grid-cols-5 rounded-[22px] bg-sidebar/95 shadow-[0_8px_24px_-8px_rgb(0_0_0/0.4),0_0_0_1px_rgb(255_255_255/0.06)_inset] backdrop-blur-xl">
+      <div className="pointer-events-auto relative mx-auto grid h-[58px] max-w-md grid-cols-5 rounded-[16px] bg-sidebar/95 shadow-[0_8px_24px_-8px_rgb(0_0_0/0.4),0_0_0_1px_rgb(255_255_255/0.06)_inset] backdrop-blur-xl">
         {side("/home", "Home", House)}
         {side("/week", "Calendar", CalendarDays)}
         <div className="relative flex items-center justify-center">
           <Link
             href="/assistant?listen=1"
             aria-label="Ask Bob — tap to talk"
-            className="relative -mt-6 grid size-[56px] place-items-center rounded-full bg-gradient-to-b from-[#f9a25c] to-[#ea7424] text-white shadow-[0_0_0_4px_#19191b,0_5px_12px_rgb(243_135_53/0.22)] transition active:scale-95"
+            className="relative -mt-6 grid size-[56px] place-items-center rounded-full bg-copper-500 text-charcoal shadow-[0_0_0_4px_#19191b] transition-colors active:bg-[#ee8f45]"
           >
-            <span aria-hidden className="absolute inset-0 rounded-full ring-1 ring-white/25 motion-safe:animate-breathe" />
+            <span aria-hidden className="absolute inset-0 rounded-full ring-1 ring-white/20 motion-safe:animate-breathe" />
             <Mic className="size-6" strokeWidth={2} />
           </Link>
         </div>

@@ -185,7 +185,7 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
         <legend className="mb-1.5 text-[15px] font-medium text-foreground/90">Time</legend>
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex h-12 items-center gap-2 rounded-xl px-3 text-[15px] ring-1 ring-line-strong">
-            <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="size-4 accent-[#d4621a]" /> All day
+            <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="size-4 accent-[#d26f20]" /> All day
           </label>
           {!allDay ? (
             <>
@@ -704,7 +704,7 @@ function BookingSummary({ bookingId }: { bookingId: string }) {
   const crew = b.personIds.map((id) => data.people.find((p) => p.id === id)?.name).filter(Boolean);
   return (
     <div className="rounded-xl bg-surface-2 p-3.5" data-testid="booking-summary">
-      <button type="button" onClick={() => ui.openJob(job.id)} className="text-left text-[17px] font-bold leading-snug text-heading hover:text-accent-fg">
+      <button type="button" onClick={() => ui.openJob(job.id)} className="text-left text-[17px] font-semibold leading-snug text-heading hover:text-accent-fg">
         {job.title}
       </button>
       <p className="text-[15px] text-muted-foreground">{job.customerName}</p>

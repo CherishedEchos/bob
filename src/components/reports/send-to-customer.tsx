@@ -167,7 +167,7 @@ export function SendToCustomer({ job, onClose }: { job: Job; onClose: () => void
 
       {c.mailbox.connected ? (
         <div className="mt-5">
-          <button type="button" disabled={!!busy || !!c.alreadySent} onClick={() => void run(false)} className={cn(btn, "w-full bg-copper-500 text-white hover:bg-copper-600")}>
+          <button type="button" disabled={!!busy || !!c.alreadySent} onClick={() => void run(false)} className={cn(btn, "w-full bg-copper-500 text-charcoal hover:bg-[#ee8f45]")}>
             {busy === "send" ? <Loader2 className="animate-spin" /> : <Send />} {c.mailbox.simulated ? "Approve & send (demo)" : "Approve & send"}
           </button>
           <p className="mt-2 text-[14px] text-subtle">
@@ -181,7 +181,7 @@ export function SendToCustomer({ job, onClose }: { job: Job; onClose: () => void
         <div className="mt-5">
           <p className="mb-3 rounded-xl bg-surface-2 px-4 py-3 text-[15px] text-muted-foreground">No email account is connected, so Bob doesn&apos;t send it. Save the draft, then send it from your own email with the PDF attached.</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <button type="button" disabled={!!busy} onClick={() => void run(true)} className={cn(btn, "bg-copper-500 text-white hover:bg-copper-600")}>
+            <button type="button" disabled={!!busy} onClick={() => void run(true)} className={cn(btn, "bg-copper-500 text-charcoal hover:bg-[#ee8f45]")}>
               {busy === "draft" ? <Loader2 className="animate-spin" /> : <Check />} {draft ? "Update draft" : "Save draft"}
             </button>
             <a href={mailto} className={cn(btn, "bg-card text-foreground ring-1 ring-line-strong hover:bg-surface-2")}>
