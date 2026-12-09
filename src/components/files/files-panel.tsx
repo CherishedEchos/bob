@@ -11,7 +11,7 @@ import * as React from "react";
 import { ChevronLeft, ChevronRight, Download, FileImage, FileText, History, ImageOff, PlayCircle, MoreHorizontal, Pencil, Search, Trash2, Upload } from "lucide-react";
 import type { FileCategory, JobFile } from "@/lib/types";
 import { api, useStore } from "@/lib/store/store";
-import { CATEGORY_LABEL, CATEGORY_SINGULAR, extOf, fileUrl, formatBytes } from "@/lib/files/upload";
+import { ACCEPT, CATEGORY_LABEL, CATEGORY_SINGULAR, extOf, fileUrl, formatBytes } from "@/lib/files/upload";
 import { cn, formatDateKey, timeAgo } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
@@ -33,7 +33,7 @@ export function groupRevisions(files: JobFile[]): { current: JobFile; history: J
   });
 }
 
-export function FilesPanel({ jobId, enquiryId, compact = false, only, allowVideo = false }: { jobId?: string; enquiryId?: string; compact?: boolean; only?: FileCategory[]; allowVideo?: boolean }) {
+export function FilesPanel({ jobId, enquiryId, compact = false, only, allowVideo = false, library = false }: { jobId?: string; enquiryId?: string; compact?: boolean; only?: FileCategory[]; allowVideo?: boolean; library?: boolean }) {
   const { data, refresh, can, user } = useStore();
   const all = data.files.filter((f) => (jobId ? f.jobId === jobId : f.enquiryId === enquiryId && !f.jobId) && !f.deletedAt && (!only || only.includes(f.category)));
   const ORDER = only ? ALL_ORDER.filter((c) => only.includes(c)) : ALL_ORDER;
@@ -46,6 +46,7 @@ export function FilesPanel({ jobId, enquiryId, compact = false, only, allowVideo
   const [editing, setEditing] = React.useState<JobFile | null>(null);
   const [deleting, setDeleting] = React.useState<JobFile | null>(null);
   const [openHistory, setOpenHistory] = React.useState<Set<string>>(new Set());
+  const [view, setView] = React.useState<"grid" | "list">("grid");
   const manager = user.role === "owner" || user.role === "office";
   const canUpload = can("notes.write");
 
@@ -73,6 +74,184 @@ export function FilesPanel({ jobId, enquiryId, compact = false, only, allowVideo
       ...(manager || mine ? [{ label: "Delete", icon: Trash2, onSelect: () => setDeleting(f) }] : []),
     ];
   };
+
+  const dialogs = (
+    <>
+      {picked ? (
+        <UploadQueue
+          target={{ jobId, enquiryId }}
+          files={picked}
+          defaultCategory={filter === "all" ? "progress" : filter}
+          onClose={() => setPicked(null)}
+          onSaved={async (saved) => {
+            await refresh();
+            toast(`${saved.length} file${saved.length === 1 ? "" : "s"} saved`, "success");
+          }}
+        />
+      ) : null}
+      {revisionOf ? (
+        <RevisionPicker
+          file={revisionOf}
+          onClose={() => setRevisionOf(null)}
+          onSaved={async () => {
+            await refresh();
+            toast("New revision saved — it's now the current version", "success");
+          }}
+          target={{ jobId, enquiryId }}
+        />
+      ) : null}
+      {viewing ? <FileViewer list={viewing.list} index={viewing.index} onIndex={(i) => setViewing({ ...viewing, index: i })} onClose={() => setViewing(null)} /> : null}
+      {editing ? <EditFile file={editing} onClose={() => setEditing(null)} onSaved={refresh} /> : null}
+      {deleting ? <DeleteFile file={deleting} inHandover={data.handovers.some((h) => h.items.some((i) => i.fileId === deleting.id))} onClose={() => setDeleting(null)} onDone={refresh} /> : null}
+    </>
+  );
+
+  if (library) {
+    const isMedia = (c: FileCategory) => c === "progress" || c === "completion";
+    const docs = groups.filter((g) => !isMedia(g.current.category));
+    const media = groups.filter((g) => isMedia(g.current.category));
+    const toggleHistory = (id: string) => setOpenHistory((st) => { const n = new Set(st); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+    const openDoc = (f: JobFile) => (f.previewable ? open(f) : window.open(fileUrl(f.id, { download: true }), "_blank", "noopener"));
+    const chip = (value: Filter, label: string, n: number) => (
+      <button
+        key={value}
+        type="button"
+        aria-pressed={filter === value}
+        onClick={() => setFilter(value)}
+        className={cn(
+          "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13.5px] font-medium transition-colors",
+          filter === value ? "bg-charcoal text-white" : "bg-card text-muted-foreground ring-1 ring-inset ring-line hover:text-heading hover:ring-line-strong",
+        )}
+      >
+        {label}
+        <span className={cn("tabular text-[12.5px]", filter === value ? "text-white/70" : "text-subtle")}>{n}</span>
+      </button>
+    );
+    const docRows = (gs: typeof groups) => (
+      <ul className="divide-y divide-line">
+        {gs.map(({ current: f, history }) => (
+          <li key={f.id}>
+            <LibraryRow file={f} current={f.category === "drawing" && history.length > 0} revisions={history.length} onOpen={() => openDoc(f)} menu={actionsFor(f, true)}>
+              {history.length ? (
+                <button type="button" aria-expanded={openHistory.has(f.groupId)} onClick={() => toggleHistory(f.groupId)} className="mt-0.5 inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-[13px] font-semibold text-muted-foreground hover:bg-surface-3 hover:text-heading">
+                  <History className="size-3.5" aria-hidden /> {openHistory.has(f.groupId) ? "Hide" : "Show"} {history.length} earlier revision{history.length === 1 ? "" : "s"}
+                </button>
+              ) : null}
+            </LibraryRow>
+            {openHistory.has(f.groupId) ? (
+              <ul className="border-t border-line bg-surface-2" aria-label={`Earlier revisions of ${f.title ?? f.filename}`}>
+                {history.map((h) => (
+                  <li key={h.id} className="border-b border-line last:border-0">
+                    <LibraryRow file={h} superseded onOpen={() => (h.previewable ? setViewing({ list: [h], index: 0 }) : window.open(fileUrl(h.id, { download: true }), "_blank", "noopener"))} menu={actionsFor(h, false)} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    );
+    const head = (title: string, n: number) => (
+      <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-2 text-[12.5px] font-semibold text-subtle sm:px-5">
+        <span className="text-heading">{title}</span> <span className="tabular font-medium">{n}</span>
+        {title === "Documents" ? (
+          <span className="ml-auto hidden w-[240px] grid-cols-[110px_1fr] gap-3 font-medium sm:grid" aria-hidden>
+            <span>Uploaded</span>
+            <span>By</span>
+          </span>
+        ) : null}
+        {title === "Documents" ? <span className="hidden w-[76px] sm:block" aria-hidden /> : null}
+      </div>
+    );
+    return (
+      <div className="overflow-hidden rounded-lg bg-card ring-1 ring-line" data-testid="file-library">
+        {/* Toolbar: Upload, search, category filters, grid/list. */}
+        <div className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:px-5">
+          <div className="flex items-center gap-2">
+            {all.length ? (
+              <div className="relative min-w-0 flex-1 sm:max-w-[320px]">
+                <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
+                <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search files" aria-label="Search files" className="h-10 pl-9 lg:h-9" />
+              </div>
+            ) : (
+              <p className="min-w-0 flex-1 text-[14.5px] text-muted-foreground">Drawings, documents, photos and videos for this project.</p>
+            )}
+            {all.length && media.length + docs.length ? (
+              <div className="ml-auto hidden items-center rounded-md p-0.5 ring-1 ring-inset ring-line sm:flex" role="group" aria-label="View">
+                {(["grid", "list"] as const).map((v) => (
+                  <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn("h-8 rounded-[5px] px-2.5 text-[13px] font-medium", view === v ? "bg-surface-3 text-heading" : "text-subtle hover:text-heading")}>
+                    {v === "grid" ? "Grid" : "List"}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {canUpload ? <LibraryUpload allowVideo={allowVideo} onPick={setPicked} /> : null}
+          </div>
+          {all.length ? (
+            <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter by category">
+              {chip("all", "All", groupRevisions(all).length)}
+              {ORDER.filter((c) => counts[c]).map((c) => chip(c, CATEGORY_LABEL[c], counts[c]))}
+            </div>
+          ) : null}
+        </div>
+
+        {!all.length ? (
+          <div className="flex items-center gap-3 px-4 py-5 sm:px-5" data-testid="files-empty">
+            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-2 text-subtle ring-1 ring-inset ring-line">
+              <FileText className="size-4" />
+            </span>
+            <span className="text-[14.5px] text-muted-foreground">
+              {canUpload ? "No files yet. Upload drawings, quotes and documents, or photos and short videos from site — on a phone you can use the camera." : "Files added by the team will show here."}
+            </span>
+          </div>
+        ) : !groups.length ? (
+          <p className="px-4 py-5 text-[14.5px] text-muted-foreground sm:px-5">No files match. Try a different search or filter.</p>
+        ) : (
+          <>
+            {docs.length ? (
+              <section aria-label="Documents">
+                {head("Documents", docs.length)}
+                {docRows(docs)}
+              </section>
+            ) : null}
+            {media.length ? (
+              <section aria-label="Photos and videos" className={cn(docs.length && "border-t border-line")}>
+                {head("Photos & videos", media.length)}
+                {view === "list" ? (
+                  docRows(media)
+                ) : (
+                  <ul className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 sm:grid-cols-3 sm:px-5 lg:grid-cols-4 xl:grid-cols-5">
+                    {media.map(({ current: f }) => (
+                      <li key={f.id} className="group relative min-w-0">
+                        <button type="button" onClick={() => open(f)} className="relative block w-full overflow-hidden rounded-md ring-1 ring-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`View ${f.title ?? f.filename}`}>
+                          <Thumb file={f} className="aspect-[4/3] w-full transition-transform duration-300 group-hover:scale-[1.02]" />
+                          {f.mimeType.startsWith("video/") ? (
+                            <span aria-hidden className="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-[11.5px] font-semibold text-white">
+                              <PlayCircle className="size-3" /> Video
+                            </span>
+                          ) : null}
+                        </button>
+                        <div className="mt-1.5 flex items-start gap-1">
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-[13.5px] font-medium text-heading">{f.title ?? f.description ?? f.filename}</div>
+                            <div className="truncate text-[12.5px] text-subtle">
+                              {f.uploadedBy} · {formatDateKey(f.createdAt.slice(0, 10))}
+                            </div>
+                          </div>
+                          <FileMenu items={actionsFor(f, true)} name={f.title ?? f.filename} small />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ) : null}
+          </>
+        )}
+        {dialogs}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -108,11 +287,10 @@ export function FilesPanel({ jobId, enquiryId, compact = false, only, allowVideo
       </div>
 
       {!all.length ? (
-        <div className="mt-4 rounded-2xl border border-dashed border-line-strong px-5 py-8 text-center">
-          <FileImage className="mx-auto size-7 text-subtle" aria-hidden />
-          <p className="mt-2 text-[15.5px] font-semibold text-heading">No files yet</p>
-          <p className="mx-auto mt-1 max-w-md text-[15px] text-muted-foreground">
-            {canUpload ? "Add drawings, progress photos and documents. On a phone you can take a photo straight from the camera." : "Files added by the team will show here."}
+        <div className="mt-3 flex items-center gap-3 rounded-lg bg-card px-4 py-3.5 ring-1 ring-line">
+          <FileImage className="size-5 shrink-0 text-subtle" aria-hidden />
+          <p className="text-[14.5px] text-muted-foreground">
+            {canUpload ? "No files yet. Add drawings, progress photos and documents — on a phone you can take a photo straight from the camera." : "No files yet. Files added by the team will show here."}
           </p>
         </div>
       ) : !groups.length ? (
@@ -177,42 +355,17 @@ export function FilesPanel({ jobId, enquiryId, compact = false, only, allowVideo
         </div>
       )}
 
-      {picked ? (
-        <UploadQueue
-          target={{ jobId, enquiryId }}
-          files={picked}
-          defaultCategory={filter === "all" ? "progress" : filter}
-          onClose={() => setPicked(null)}
-          onSaved={async (saved) => {
-            await refresh();
-            toast(`${saved.length} file${saved.length === 1 ? "" : "s"} saved`, "success");
-          }}
-        />
-      ) : null}
-      {revisionOf ? (
-        <RevisionPicker
-          file={revisionOf}
-          onClose={() => setRevisionOf(null)}
-          onSaved={async () => {
-            await refresh();
-            toast("New revision saved — it's now the current version", "success");
-          }}
-          target={{ jobId, enquiryId }}
-        />
-      ) : null}
-      {viewing ? <FileViewer list={viewing.list} index={viewing.index} onIndex={(i) => setViewing({ ...viewing, index: i })} onClose={() => setViewing(null)} /> : null}
-      {editing ? <EditFile file={editing} onClose={() => setEditing(null)} onSaved={refresh} /> : null}
-      {deleting ? <DeleteFile file={deleting} inHandover={data.handovers.some((h) => h.items.some((i) => i.fileId === deleting.id))} onClose={() => setDeleting(null)} onDone={refresh} /> : null}
+      {dialogs}
     </div>
   );
 }
 
-function FileMenu({ items, name }: { items: MenuItem[]; name: string }) {
+function FileMenu({ items, name, small }: { items: MenuItem[]; name: string; small?: boolean }) {
   return (
     <Menu
       label={`Actions for ${name}`}
       items={items}
-      triggerClassName="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-surface-3 hover:text-foreground"
+      triggerClassName={cn("grid shrink-0 place-items-center rounded-md text-subtle hover:bg-surface-3 hover:text-heading", small ? "-mr-1.5 -mt-1 size-8" : "size-9")}
       trigger={<MoreHorizontal className="size-5" aria-hidden />}
     />
   );
@@ -261,6 +414,86 @@ function FileRow({ file: f, current, superseded, revisions = 0, onOpen, menu, ch
       </a>
       <FileMenu items={menu} name={f.title ?? f.filename} />
     </div>
+  );
+}
+
+/** A document row in the library: type, name, details, date, uploader, download and ⋯. */
+function LibraryRow({ file: f, current, superseded, revisions = 0, onOpen, menu, children }: { file: JobFile; current?: boolean; superseded?: boolean; revisions?: number; onOpen: () => void; menu: MenuItem[]; children?: React.ReactNode }) {
+  const ext = extOf(f.filename).slice(0, 4).toUpperCase() || "FILE";
+  const media = f.mimeType.startsWith("image/") || f.mimeType.startsWith("video/");
+  return (
+    <div className="flex items-start gap-3 px-4 py-2.5 sm:items-center sm:px-5">
+      <button type="button" onClick={onOpen} className="shrink-0 overflow-hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${f.previewable ? "View" : "Download"} ${f.title ?? f.filename}`}>
+        {media ? (
+          <Thumb file={f} className="size-10 rounded-md ring-1 ring-inset ring-line" />
+        ) : (
+          <span className={cn("grid size-10 place-items-center rounded-md text-[10.5px] font-bold tracking-wide ring-1 ring-inset", ext === "PDF" ? "bg-red-500/[0.07] text-danger-fg ring-red-500/15" : ext === "DWG" || ext === "DXF" ? "bg-sky-500/[0.08] text-info-fg ring-sky-500/15" : "bg-surface-2 text-muted-foreground ring-line")}>
+            {ext}
+          </span>
+        )}
+      </button>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <button type="button" onClick={onOpen} className="min-w-0 truncate text-left text-[14.5px] font-medium text-heading hover:underline hover:underline-offset-4">
+            {f.title ?? f.filename}
+          </button>
+          {f.revision ? <span className="rounded bg-surface-3 px-1.5 text-[12px] font-semibold leading-5 text-heading">{f.revision}</span> : null}
+          {current ? <span className="rounded bg-emerald-500/12 px-1.5 text-[12px] font-semibold leading-5 text-good-fg">Current{revisions ? ` · ${revisions + 1} versions` : ""}</span> : null}
+          {superseded ? <span className="rounded bg-surface-3 px-1.5 text-[12px] font-medium leading-5 text-muted-foreground">Superseded</span> : null}
+          {f.visibility === "office" ? <span className="rounded bg-surface-3 px-1.5 text-[12px] font-medium leading-5 text-muted-foreground">Office only</span> : null}
+        </div>
+        <div className="truncate text-[13px] text-subtle">
+          {f.title ? `${f.filename} · ` : ""}
+          {CATEGORY_SINGULAR[f.category]} · {formatBytes(f.bytes)}
+          <span className="sm:hidden"> · {formatDateKey(f.createdAt.slice(0, 10))} · {f.uploadedBy}</span>
+        </div>
+        {f.description ? <p className="mt-0.5 line-clamp-2 text-[13.5px] text-muted-foreground">{f.description}</p> : null}
+        {children}
+      </div>
+      <span className="hidden w-[240px] shrink-0 grid-cols-[110px_1fr] gap-3 text-[13.5px] sm:grid">
+        <span className="tabular text-foreground" title={timeAgo(f.createdAt)}>{formatDateKey(f.createdAt.slice(0, 10))}</span>
+        <span className="truncate text-muted-foreground">{f.uploadedBy}</span>
+      </span>
+      <span className="flex shrink-0 items-center justify-end gap-0.5 sm:w-[76px]">
+        <a href={fileUrl(f.id, { download: true })} className="hidden size-9 place-items-center rounded-md text-subtle hover:bg-surface-3 hover:text-heading sm:grid" aria-label={`Download ${f.title ?? f.filename}`}>
+          <Download className="size-4" aria-hidden />
+        </a>
+        <FileMenu items={menu} name={f.title ?? f.filename} />
+      </span>
+    </div>
+  );
+}
+
+/** The library's one Upload button (charcoal); on phones it also offers the camera. */
+function LibraryUpload({ onPick, allowVideo }: { onPick: (files: File[]) => void; allowVideo?: boolean }) {
+  const id = React.useId();
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const list = [...(e.target.files ?? [])];
+    e.target.value = "";
+    if (list.length) onPick(list);
+  };
+  const items: MenuItem[] = [
+    { label: "Upload files", icon: Upload, hint: "Drawings, documents, photos, videos", htmlFor: `${id}-files` },
+    { label: "Take photo", icon: FileImage, htmlFor: `${id}-camera` },
+    ...(allowVideo ? [{ label: "Record video", icon: PlayCircle, htmlFor: `${id}-video` }] : []),
+  ];
+  return (
+    <>
+      <label htmlFor={`${id}-files`} className="hidden h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-charcoal px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-charcoal-hover focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 sm:inline-flex">
+        <Upload className="size-4" aria-hidden /> Upload
+      </label>
+      <span className="sm:hidden">
+        <Menu
+          label="Upload"
+          items={items}
+          triggerClassName="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-charcoal px-3.5 text-[14.5px] font-semibold text-white"
+          trigger={<><Upload className="size-4" aria-hidden /> Upload</>}
+        />
+      </span>
+      <input id={`${id}-files`} type="file" multiple accept={ACCEPT} className="sr-only" tabIndex={-1} onChange={pick} />
+      <input id={`${id}-camera`} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} onChange={pick} />
+      {allowVideo ? <input id={`${id}-video`} type="file" accept="video/*" capture="environment" className="sr-only" tabIndex={-1} onChange={pick} /> : null}
+    </>
   );
 }
 

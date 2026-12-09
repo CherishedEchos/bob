@@ -50,28 +50,43 @@ export function ExtrasPanel({ job, startAdding }: { job: Job; startAdding?: numb
     <div className="flex flex-col gap-5">
       <section aria-label="Agreed price with extras" className="panel grid grid-cols-1 overflow-hidden sm:grid-cols-3">
         {[
-          { label: "Base contract value", value: sum.original, cls: "text-heading", empty: !sum.original },
+          { label: "Original agreed value", value: sum.original, cls: "text-heading", empty: !sum.original },
           { label: "Approved extras", value: sum.approved, cls: "text-heading", prefix: "+ " },
           { label: "Total agreed value", value: sum.revised, cls: "text-heading font-semibold", strong: true, empty: !sum.revised },
         ].map((c, i) => (
           <div key={c.label} className={i ? "border-t border-line px-5 py-4 sm:border-l sm:border-t-0" : "px-5 py-4"}>
-            <div className="text-[14px] font-medium text-subtle">{c.label}</div>
+            <div className="text-[13.5px] font-medium text-muted-foreground">{c.label}</div>
             <div className={`mt-0.5 tabular ${c.strong ? "text-[30px]" : "text-[24px]"} font-semibold leading-tight ${c.cls}`} data-testid={c.strong ? "revised-total" : undefined}>
               {c.empty ? <span className="text-[20px] text-warn-fg">Not recorded</span> : <>{c.prefix ?? ""}{gbp(c.value)}</>}
             </div>
-            {c.label === "Base contract value" && c.empty && sum.approved ? <div className="mt-0.5 text-[13px] text-warn-fg">Base price not recorded</div> : null}
+            {c.label === "Original agreed value" && c.empty && sum.approved ? <div className="mt-0.5 text-[13px] text-warn-fg">Base price not recorded</div> : null}
           </div>
         ))}
       </section>
       {sum.proposed ? (
-        <p className="-mt-2 px-1 text-[15px] text-warn-fg" data-testid="proposed-total">
+        <p className="-mt-2 flex items-center gap-2 px-1 text-[14.5px] text-warn-fg" data-testid="proposed-total">
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-amber-500" />
           {gbp(sum.proposed)} proposed and waiting for the customer — not in the total until you record their approval.
         </p>
       ) : null}
 
       <section className="panel overflow-hidden" aria-labelledby={`extras-${job.id}`}>
-        <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-4 sm:px-6">
-          <h2 id={`extras-${job.id}`} className="t-section">Extras</h2>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+          <div className="min-w-0">
+            <h2 id={`extras-${job.id}`} className="t-section flex items-center gap-2">
+              Extras
+              {list.length ? <span className="min-w-5 rounded-full bg-surface-3 px-1.5 text-center text-[12px] font-semibold leading-5 tabular text-heading">{list.length}</span> : null}
+            </h2>
+            <p className="mt-0.5 text-[14px] text-muted-foreground">
+              {list.length
+                ? [
+                    list.filter((x) => x.status === "approved").length ? `${list.filter((x) => x.status === "approved").length} approved` : null,
+                    list.filter((x) => x.status === "proposed").length ? `${list.filter((x) => x.status === "proposed").length} awaiting approval` : null,
+                    list.filter((x) => x.status === "declined").length ? `${list.filter((x) => x.status === "declined").length} declined` : null,
+                  ].filter(Boolean).join(" · ")
+                : "Extra work agreed with the customer on top of the original price."}
+            </p>
+          </div>
           {write && !adding ? (
             <Button size="sm" onClick={() => setAdding(true)}>
               <Plus /> Add an extra
@@ -86,7 +101,7 @@ export function ExtrasPanel({ job, startAdding }: { job: Job; startAdding?: numb
             ))}
           </ul>
         ) : !adding ? (
-          <p className="px-5 py-5 text-[15px] text-muted-foreground sm:px-6">No extras yet. Add one when extra work comes up — e.g. &ldquo;Additional oak shelving — £450&rdquo;.</p>
+          <p className="px-5 py-5 text-[14.5px] text-muted-foreground sm:px-6">No extras yet. Add one when extra work comes up, e.g. &ldquo;Additional threshold strips, £45&rdquo;. Proposed extras stay out of the total until the customer approves.</p>
         ) : null}
         {write ? <RemovedExtras jobId={job.id} count={list.length} /> : null}
         <p className="border-t border-line px-5 py-3 text-[13.5px] text-subtle sm:px-6">

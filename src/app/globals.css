@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /*
- * Bob design tokens — architectural, warm and restrained.
- * Warm off-white canvas, white surfaces, warm charcoal type and actions, hairline borders.
+ * Bob design tokens — architectural, cool-neutral and restrained.
+ * Near-white canvas (#F8F9FA), white surfaces, charcoal (#202124) type and actions, hairline cool-grey borders.
  * Orange (#E98232) is Bob's accent: Ask Bob, voice, the active nav marker and small brand touches.
  * Primary actions are charcoal. Semantic names follow shadcn/ui conventions.
  */
@@ -10,16 +10,16 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  /* Light workspace: warm off-white canvas, white panels, near-black type, muted grey meta.
+  /* Light workspace: near-white canvas, white panels, near-black type, muted grey meta.
      Dark tokens live in .theme-dark (Ask Bob, the phone tab bar, toasts). */
-  --color-background: #f6f5f1;
-  --color-foreground: #252622;
-  --color-heading: #1f201c;
+  --color-background: #f8f9fa;
+  --color-foreground: #202124;
+  --color-heading: #17181a;
 
   /* Primary actions: warm charcoal. */
-  --color-charcoal: #252622;
-  --color-charcoal-hover: #3a3b36;
-  --color-charcoal-active: #141512;
+  --color-charcoal: #202124;
+  --color-charcoal-hover: #34373b;
+  --color-charcoal-active: #111214;
 
   /* Charcoal ramp (used by the dark scopes) */
   --color-ink-950: #0c0c0e;
@@ -32,16 +32,16 @@
 
   --color-card: #ffffff;
   --color-raised: #ffffff;
-  --color-raised-hover: #f7f6f2;
-  --color-card-foreground: #1a1a1a;
+  --color-raised-hover: #f6f7f8;
+  --color-card-foreground: #202124;
   --color-popover: #ffffff;
-  --color-popover-foreground: #1a1a1a;
+  --color-popover-foreground: #202124;
   /* Text fields: white and visibly editable. */
   --color-field: #ffffff;
   /* Quoted customer messages: light grey, clearly not editable. */
-  --color-message: #f4f3ef;
+  --color-message: #f3f4f6;
   /* Selected rows: pale orange tint plus a slim orange accent. */
-  --color-selected: #faf1e8;
+  --color-selected: #f1f3f5;
 
   --color-copper-50: #fdf5ee;
   --color-copper-100: #fbe7d5;
@@ -57,48 +57,48 @@
   --color-brand: #e98232;
   --color-sidebar: #19191b;
   /* Light desktop navigation */
-  --color-nav: #fbfaf7;
-  --color-nav-hover: rgb(37 38 34 / 0.04);
-  --color-nav-active: rgb(37 38 34 / 0.065);
+  --color-nav: #fcfcfd;
+  --color-nav-hover: rgb(32 33 36 / 0.04);
+  --color-nav-active: rgb(32 33 36 / 0.065);
   --color-primary-foreground: #ffffff;
-  --color-secondary: #f4f3ef;
-  --color-secondary-foreground: #252622;
-  --color-muted: #f4f3ef;
-  --color-muted-foreground: #4b4c47;
-  --color-subtle: #666862;
-  --color-accent: #f4f3ef;
-  --color-accent-foreground: #1a1a1a;
+  --color-secondary: #f1f3f5;
+  --color-secondary-foreground: #202124;
+  --color-muted: #f1f3f5;
+  --color-muted-foreground: #4b5057;
+  --color-subtle: #6b7178;
+  --color-accent: #f1f3f5;
+  --color-accent-foreground: #202124;
   --color-destructive: #d23f36;
   --color-success: #2f8a5b;
   --color-warning: #d18a1c;
   --color-info: #4f6bd8;
 
   /* Semantic helpers */
-  --color-line: #e3e1db;
-  --color-line-strong: #d3d0c8;
+  --color-line: #e6e8eb;
+  --color-line-strong: #d4d8dd;
   /* Calendar grid lines: lighter than other dividers, so a busy diary stays calm. */
-  --color-grid: #f1ede7;
-  --color-surface-2: rgb(37 38 34 / 0.03);
-  --color-surface-3: rgb(37 38 34 / 0.055);
+  --color-grid: #eff1f3;
+  --color-surface-2: rgb(32 33 36 / 0.03);
+  --color-surface-3: rgb(32 33 36 / 0.055);
   /* Text and icons that used to be orange are now charcoal and grey: orange is kept for
      Ask Bob, voice, brand marks, the active nav marker and selected states (copper-* utilities). */
-  --color-accent-fg: #252622;
-  --color-accent-icon: #666862;
+  --color-accent-fg: #202124;
+  --color-accent-icon: #6b7178;
   --color-danger-fg: #b3322b;
   --color-warn-fg: #8f5e0e;
   --color-good-fg: #22704a;
   --color-info-fg: #3a52b5;
   --color-violet-fg: #5b3fc4;
 
-  --color-border: #e3e1db;
-  --color-input: #d3d0c8;
+  --color-border: #e6e8eb;
+  --color-input: #d4d8dd;
   --color-ring: #e98232;
 
   /* Status dots: a small coloured dot beside a word (never colour alone). */
   --color-status-amber: #d09113;
   --color-status-blue: #4a6fd1;
   --color-status-green: #2f8a5b;
-  --color-status-grey: #9b9c95;
+  --color-status-grey: #9aa0a6;
   --color-status-red: #d23f36;
   --color-status-violet: #7d61d6;
   --color-status-orange: #e98232;

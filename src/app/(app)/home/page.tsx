@@ -123,7 +123,7 @@ export default function HomePage() {
         </div>
         {/* Desktop only: on phones the orange microphone in the bottom bar is the way to Bob (the briefing is still available there). */}
         <div className="hidden shrink-0 gap-2 lg:flex">
-          <button type="button" onClick={hearBriefing} className="flex h-10 items-center justify-center gap-2 rounded-md bg-card px-3.5 text-[14.5px] font-medium text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#c4c1b8]">
+          <button type="button" onClick={hearBriefing} className="flex h-10 items-center justify-center gap-2 rounded-md bg-card px-3.5 text-[14.5px] font-medium text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#b9bfc6]">
             <Play className="size-4 text-copper-500" strokeWidth={2} aria-hidden /> <span className="sm:hidden">Hear briefing</span>
             <span className="hidden sm:inline">Hear today&apos;s briefing</span>
           </button>

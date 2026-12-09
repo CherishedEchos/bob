@@ -340,7 +340,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
           onClick={() => onChange(v.value)}
           className={cn(
             "h-full flex-1 rounded-[3px] px-3 text-[14.5px] font-medium transition-colors lg:text-[13.5px]",
-            value === v.value ? "bg-card text-heading shadow-[0_0_0_1px_rgb(37_38_34/0.08)]" : "text-muted-foreground hover:text-heading",
+            value === v.value ? "bg-card text-heading shadow-[0_0_0_1px_rgb(32_33_36/0.08)]" : "text-muted-foreground hover:text-heading",
           )}
         >
           {v.label}

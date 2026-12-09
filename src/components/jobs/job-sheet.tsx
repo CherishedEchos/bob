@@ -19,7 +19,8 @@ import { PackageCheck } from "lucide-react";
 import { ChevronRight, Download, FileArchive, Hammer, Loader2, Lock, Mail, Pencil, PoundSterling, ReceiptText, Trash2 } from "lucide-react";
 import type { JobTab } from "@/lib/store/ui";
 import { jobFinancials, projectValue, valueLabel, type JobFinancials } from "@/lib/job-financials";
-import { JobMaterials, JobSchedule, JobTasks, SharedInstructions } from "./job-parts";
+import { JobSchedule, SharedInstructions } from "./job-parts";
+import { ProjectMaterials, ProjectTasks } from "./project-work";
 import { ProjectSchedulePanel } from "./extend-project";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
@@ -123,31 +124,31 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     { value: "schedule", label: "Team & schedule", short: "Team" },
     { value: "materials", label: "Tasks & materials", short: "Tasks", count: openCount || undefined },
     { value: "documents", label: "Files", short: "Files" },
-    ...(money ? [{ value: "extras" as const, label: "Commercial", short: "Commercial", count: data.variations.filter((v) => v.jobId === j.id && v.status === "proposed" && !v.deletedAt).length || undefined }] : []),
+    ...(money ? [{ value: "extras" as const, label: "Commercial & extras", short: "Commercial", count: data.variations.filter((v) => v.jobId === j.id && v.status === "proposed" && !v.deletedAt).length || undefined }] : []),
   ];
   const invoice = () => ui.openForm({ form: "invoice", customerId: j.customerId, jobId: j.id });
   const payment = () => ui.openForm({ form: "payment", jobId: j.id });
 
   return (
     <div className="mx-auto w-full max-w-[1280px]">
-      <ProjectHeader job={j} onSection={setTab} onAddExtra={onAddExtra} dates={dates} setDates={setDates} handover={lateStage || hStatus !== "not_started" ? handover : undefined} />
+      <ProjectHeader job={j} onSection={setTab} onAddExtra={onAddExtra} dates={dates} setDates={setDates} handover={handover} />
       <SectionNav sections={sections} value={tab} onChange={setTab} />
 
       <div id="job-tabpanel" role="tabpanel" style={{ scrollMarginTop: 72 }} aria-labelledby={`tab-${tab}`} className="mt-6 pb-10">
         {tab === "overview" ? <ProjectOverview job={j} onSection={setTab} handoverStarted={hStatus !== "not_started"} handover={handover} onEditDates={() => setDates(true)} /> : null}
 
         {tab === "updates" ? (
-          <div className="max-w-3xl">
+          <div className="max-w-3xl rounded-lg bg-card px-4 py-5 ring-1 ring-line sm:px-6">
             <Block title="Activity" action={<AddUpdateButton job={j} label="Add update" variant="secondary" size="sm" />}>
-              <p className="mb-5 text-[14.5px] text-subtle">Updates and photos from site, newest first. Dictate with the keyboard&apos;s microphone.</p>
+              <p className="mb-5 text-[14px] text-muted-foreground">Updates and photos from site, newest first. Dictate with the keyboard&apos;s microphone.</p>
               <UpdatesTimeline job={j} withPhotos />
             </Block>
           </div>
         ) : null}
 
         {tab === "schedule" ? (
-          <div className="grid gap-x-12 gap-y-9 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="flex min-w-0 flex-col gap-9">
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
+            <div className="min-w-0 divide-y divide-line rounded-lg bg-card ring-1 ring-line [&>section]:px-4 [&>section]:py-5 sm:[&>section]:px-6">
               <Block title="Project dates">
                 <ProjectSchedulePanel job={j} />
               </Block>
@@ -159,17 +160,17 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
                   </div>
                 </Block>
               ) : null}
-              <div className="rounded-lg ring-1 ring-line [&>section]:border-t-0">
+              <div className="[&>section]:border-t-0">
                 <Fold title="All calendar bookings" summary="Times, notes, calendar entries and past days">
                   <JobSchedule job={j} hideAllocate />
                 </Fold>
               </div>
             </div>
-            <aside className="flex min-w-0 flex-col gap-8 lg:border-l lg:border-line lg:pl-8">
-              <Block title="Site">
+            <aside className="min-w-0 divide-y divide-line rounded-lg bg-card ring-1 ring-line">
+              <Block title="Site" className="px-4 py-4 sm:px-5">
                 <ProjectSite job={j} />
               </Block>
-              <div className="-mx-5 sm:-mx-6 [&>section]:border-t-0 [&>section]:pt-0">
+              <div className="[&>section]:border-t-0 [&>section]:px-4 sm:[&>section]:px-5">
                 <SharedInstructions job={j} showAddress={false} />
               </div>
             </aside>
@@ -177,88 +178,99 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
         ) : null}
 
         {tab === "materials" ? (
-          <div className="grid gap-x-12 gap-y-9 lg:grid-cols-2">
-            <Block title="Tasks">
-              <div className="-mx-5 sm:-mx-6 [&>section]:pt-0">
-                <JobTasks job={j} />
-              </div>
-            </Block>
-            <Block title="Materials">
-              <div className="-mx-5 sm:-mx-6 [&>section]:pt-0">
-                <JobMaterials job={j} />
-              </div>
-            </Block>
+          <div className="flex max-w-5xl flex-col gap-5">
+            <ProjectTasks job={j} />
+            <ProjectMaterials job={j} />
           </div>
         ) : null}
 
         {tab === "documents" ? (
-          <div className="flex max-w-5xl flex-col gap-10">
+          <div className="flex max-w-5xl flex-col gap-6">
             {manager && (lateStage || hStatus !== "not_started" || initialTab === "handover" || initialTab === "report") ? <HandoverSummary job={j} status={hStatus} /> : null}
-            <Block title="Documents">
-              <FilesPanel jobId={j.id} only={["drawing", "other"]} />
-            </Block>
-            <Block title="Photos & videos">
-              <FilesPanel jobId={j.id} only={["progress", "completion"]} allowVideo />
-            </Block>
             {manager && !(lateStage || hStatus !== "not_started" || initialTab === "handover" || initialTab === "report") ? (
-              <Block title="Customer handover">
-                <p className="text-[15px] text-muted-foreground">
-                  A branded report for {j.customerName} with photos, what was done and the documents — usually made at snagging or completion.{" "}
-                  <Link href={`/jobs/${encodeURIComponent(j.id)}/handover`} className="font-semibold text-accent-fg hover:underline">
-                    Create handover report
-                  </Link>
-                </p>
-              </Block>
+              <section aria-label="Customer handover" className="flex flex-col gap-3 rounded-lg bg-card px-4 py-3.5 ring-1 ring-line sm:flex-row sm:items-center sm:px-5">
+                <span className="flex min-w-0 flex-1 items-center gap-3">
+                  <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-2 text-subtle ring-1 ring-inset ring-line">
+                    <PackageCheck className="size-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[14.5px] font-semibold text-heading">Customer handover</span>
+                    <span className="block text-[13.5px] text-muted-foreground">A branded report for {j.customerName} with photos, the work done and documents. Usually made at snagging or completion.</span>
+                  </span>
+                </span>
+                <Link href={`/jobs/${encodeURIComponent(j.id)}/handover`} className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md bg-card px-3.5 text-[14px] font-semibold text-heading ring-1 ring-inset ring-line-strong hover:bg-raised-hover sm:h-9">
+                  Create handover
+                </Link>
+              </section>
             ) : null}
+            <FilesPanel jobId={j.id} library allowVideo />
             {manager ? (
-              <Block title="Internal notes" label="Internal notes" action={<span className="inline-flex items-center gap-1 text-[13px] font-medium text-subtle"><Lock className="size-3.5" aria-hidden /> Office only</span>}>
+              <section aria-label="Internal notes" className="rounded-lg bg-card px-4 py-4 ring-1 ring-line sm:px-5">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h2 className="text-[15.5px] font-semibold tracking-[-0.01em] text-heading">Internal notes</h2>
+                  <span className="inline-flex items-center gap-1 text-[13px] font-medium text-subtle"><Lock className="size-3.5" aria-hidden /> Office only</span>
+                </div>
                 <NotesPanel notes={j.notes} onAdd={(t) => actions.addJobNote(j.id, t)} />
-              </Block>
+              </section>
             ) : null}
           </div>
         ) : null}
 
         {tab === "extras" && money ? (
-          <div className="flex flex-col gap-8">
-            {/* The agreed value is shown once, at the top of Extras below; full finances live in Money. */}
-            <div className="flex flex-wrap items-center gap-2">
-              {can("payments.record") && fin.outstanding > 0 && j.status !== "quoted" ? (
-                <Button size="sm" variant="secondary" onClick={payment}>
-                  <PoundSterling /> {f.depositOutstanding > 0 ? "Record deposit" : "Record payment"}
-                </Button>
-              ) : null}
-              {can("invoices.draft") ? (
-                <Button size="sm" variant="secondary" onClick={invoice}>
-                  <ReceiptText /> Create invoice draft
-                </Button>
-              ) : null}
-              {can("expenses.write") ? (
-                <Button size="sm" variant="secondary" onClick={() => ui.openForm({ form: "expense", jobId: j.id })}>
-                  <Hammer /> Add a cost
-                </Button>
-              ) : null}
-              <Link href={`/invoices?project=${encodeURIComponent(j.id)}`} className="ml-auto inline-flex h-9 items-center text-[14.5px] font-semibold text-accent-fg hover:text-heading">
-                Payments, invoices &amp; costs in Money →
-              </Link>
-            </div>
+          <div className="flex max-w-5xl flex-col gap-6">
+            {/* Agreed value, then Extras (add, edit, approve, remove), then invoices and payments. */}
             <ExtrasPanel job={j} startAdding={addExtra} />
-            {invoices.length ? (
-              <Block title="Quotes and invoices">
+            <section className="panel overflow-hidden" aria-label="Invoices and payments">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+                <div className="min-w-0">
+                  <h2 className="t-section">Invoices &amp; payments</h2>
+                  <p className="mt-0.5 text-[14px] text-muted-foreground">
+                    {fin.received ? `${gbp(fin.received)} received` : "No payments recorded yet"}
+                    {fin.received && fin.outstanding > 0 && j.quotedValue > 0 ? ` · ${gbp(fin.outstanding)} still to come` : ""}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {can("invoices.draft") ? (
+                    <Button size="sm" variant="secondary" onClick={invoice}>
+                      <ReceiptText /> Create invoice draft
+                    </Button>
+                  ) : null}
+                  {can("payments.record") && fin.outstanding > 0 && j.status !== "quoted" ? (
+                    <Button size="sm" variant="secondary" onClick={payment}>
+                      <PoundSterling /> {f.depositOutstanding > 0 ? "Record deposit" : "Record payment"}
+                    </Button>
+                  ) : null}
+                  {can("expenses.write") ? (
+                    <Button size="sm" variant="ghost" onClick={() => ui.openForm({ form: "expense", jobId: j.id })}>
+                      <Hammer /> Add a cost
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+              {invoices.length ? (
                 <ul className="divide-y divide-line">
                   {invoices.map((i) => (
                     <li key={i.id}>
-                      <Link href={`/invoices?open=${i.id}`} className="flex items-center justify-between gap-3 py-2.5 hover:text-accent-fg">
-                        <span className="flex items-center gap-2 text-[15px] font-medium">
-                          <ReceiptText className="size-4 text-subtle" aria-hidden /> {i.number ?? i.draftRef}
-                          <span className="text-[14px] font-normal text-subtle">{invoiceStatusLabel(i)}</span>
+                      <Link href={`/invoices?open=${i.id}`} className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-raised-hover sm:px-6">
+                        <span className="flex min-w-0 items-center gap-2.5 text-[15px] font-medium text-heading">
+                          <ReceiptText className="size-4 shrink-0 text-subtle" aria-hidden />
+                          <span className="truncate">{i.number ?? i.draftRef}</span>
+                          <span className="shrink-0 rounded-full bg-surface-3 px-2 py-0.5 text-[12.5px] font-medium text-muted-foreground">{invoiceStatusLabel(i)}</span>
                         </span>
-                        <span className="tabular text-[15px] font-semibold">{gbp(i.total)}</span>
+                        <span className="tabular text-[15px] font-semibold text-heading">{gbp(i.total)}</span>
                       </Link>
                     </li>
                   ))}
                 </ul>
-              </Block>
-            ) : null}
+              ) : (
+                <p className="px-5 py-4 text-[14.5px] text-muted-foreground sm:px-6">No invoices on this project yet.</p>
+              )}
+              <div className="border-t border-line px-5 py-3 sm:px-6">
+                <Link href={`/invoices?project=${encodeURIComponent(j.id)}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-heading hover:underline">
+                  Payments, invoices &amp; costs in Money <ChevronRight className="size-4" aria-hidden />
+                </Link>
+              </div>
+            </section>
           </div>
         ) : null}
       </div>

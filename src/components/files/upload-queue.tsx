@@ -41,18 +41,18 @@ export function UploadButtons({ onPick, allowCamera = true, allowVideo = false, 
   };
   return (
     <div className={cn("flex flex-wrap gap-2", className)}>
-      <label htmlFor={`${id}-files`} className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-[15px] font-semibold text-charcoal shadow-[0_1px_2px_rgb(16_24_40/0.12)] transition hover:bg-[#ee8f45] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+      <label htmlFor={`${id}-files`} className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-charcoal px-4 text-[15px] font-semibold text-white transition-colors hover:bg-charcoal-hover focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 lg:h-9 lg:text-[14px]">
         <Upload className="size-[18px]" aria-hidden /> {primaryLabel}
         <input id={`${id}-files`} type="file" multiple accept={ACCEPT} className="sr-only" onChange={pick} />
       </label>
       {allowCamera ? (
-        <label htmlFor={`${id}-camera`} className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-card px-4 text-[15px] font-semibold text-foreground ring-1 ring-line-strong transition hover:bg-raised-hover focus-within:ring-2 focus-within:ring-ring sm:hidden">
+        <label htmlFor={`${id}-camera`} className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-card px-4 text-[15px] font-semibold text-foreground ring-1 ring-inset ring-line-strong transition hover:bg-raised-hover focus-within:ring-2 focus-within:ring-ring sm:hidden">
           <Camera className="size-[18px]" aria-hidden /> Take photo
           <input id={`${id}-camera`} type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick} />
         </label>
       ) : null}
       {allowVideo ? (
-        <label htmlFor={`${id}-video`} className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-card px-4 text-[15px] font-semibold text-foreground ring-1 ring-line-strong transition hover:bg-raised-hover focus-within:ring-2 focus-within:ring-ring sm:hidden">
+        <label htmlFor={`${id}-video`} className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-card px-4 text-[15px] font-semibold text-foreground ring-1 ring-inset ring-line-strong transition hover:bg-raised-hover focus-within:ring-2 focus-within:ring-ring sm:hidden">
           <Video className="size-[18px]" aria-hidden /> Record video
           <input id={`${id}-video`} type="file" accept="video/*" capture="environment" className="sr-only" onChange={pick} />
         </label>

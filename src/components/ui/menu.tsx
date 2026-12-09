@@ -149,7 +149,7 @@ export function Menu({
           role="menu"
           aria-label={label}
           className={cn(
-            "absolute top-[calc(100%+6px)] z-40 w-64 overflow-hidden rounded-lg bg-card py-1 shadow-[0_12px_32px_-12px_rgb(37_38_34/0.24)] ring-1 ring-line",
+            "absolute top-[calc(100%+6px)] z-40 w-64 overflow-hidden rounded-lg bg-card py-1 shadow-[0_12px_32px_-12px_rgb(32_33_36/0.24)] ring-1 ring-line",
             align === "end" ? "right-0" : "left-0",
           )}
         >

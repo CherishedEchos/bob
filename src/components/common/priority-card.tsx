@@ -97,7 +97,7 @@ export function PriorityRow({ item, onAskBob, onNavigate }: { item: PriorityItem
       <button
         onClick={() => void action.run()}
         disabled={busy}
-        className="flex h-11 shrink-0 items-center gap-1 rounded-md bg-card px-3 text-[14.5px] font-medium text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#c4c1b8] disabled:opacity-45 lg:h-9 lg:text-[14px]"
+        className="flex h-11 shrink-0 items-center gap-1 rounded-md bg-card px-3 text-[14.5px] font-medium text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#b9bfc6] disabled:opacity-45 lg:h-9 lg:text-[14px]"
       >
         {item.kind === "task" ? <Check className="size-4" /> : null}
         <span className="hidden sm:inline">{action.label}</span>

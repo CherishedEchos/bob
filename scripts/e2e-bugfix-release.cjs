@@ -99,7 +99,7 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   if (penshurst) check('3 Base price not recorded shows "Not recorded", never £0', /Not recorded|base price not recorded/i.test(moneyRow));
   await p.goto(`${BASE}/jobs/${vjob.id}`); await p.getByTestId('total-agreed-value').waitFor();
   const pg = await p.locator('main').innerText();
-  check('3 Project page: Base contract value / Approved extras / Total agreed value', ['Base contract value', 'Approved extras', 'Total agreed value'].every((t) => pg.includes(t)));
+  check('3 Project page: Original agreed value / Approved extras / Total agreed value', ['Original agreed value', 'Approved extras', 'Total agreed value'].every((t) => pg.includes(t)));
   await shot(p, 'rel-3-project-values-desktop');
   await p.goto(`${BASE}/invoices`); await p.getByRole('region', { name: 'At a glance' }).waitFor({ timeout: 60000 }).catch(() => {});
   const money = await p.locator('main').innerText();

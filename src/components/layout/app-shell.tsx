@@ -385,7 +385,7 @@ export function Avatar({ name, size = 32, className }: { name: string; size?: nu
   return (
     <span
       aria-hidden
-      className={cn("grid shrink-0 place-items-center rounded-full bg-copper-500/15 font-semibold text-[#8a4a12]", className)}
+      className={cn("grid shrink-0 place-items-center rounded-full bg-[#e8eaed] font-semibold text-[#3c4043]", className)}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
     >
       {initials}
