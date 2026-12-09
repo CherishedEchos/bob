@@ -226,3 +226,72 @@ export function ExtendDialog({ job: j, currentEnd, onClose }: { job: Job; curren
     </Dialog>
   );
 }
+
+/**
+ * Correct the project's dates (for genuine mistakes). Same save and wording as the
+ * schedule panel's Edit dates; extending the project has its own dialog so the original plan is kept.
+ * Never changes anyone's allocations.
+ */
+export function EditDatesDialog({ job: j, onClose, onExtend }: { job: Job; onClose: () => void; onExtend?: () => void }) {
+  const { actions } = useStore();
+  const [start, setStart] = React.useState(j.startDate ?? "");
+  const [end, setEnd] = React.useState(j.endDate ?? "");
+  const [error, setError] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const save = async () => {
+    if (start && end && end < start) return setError("The completion date can't be before the start.");
+    setBusy(true);
+    const res = await actions.updateJob(j.id, { startDate: start || null, endDate: end || null });
+    setBusy(false);
+    if (!res.ok) return setError(Object.values(res.errors)[0] ?? "Couldn't save the dates");
+    toast(j.startDate ? "Dates corrected" : "Dates saved", "success");
+    onClose();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title={j.startDate ? "Edit dates" : "Add dates"} description={`${j.title} · ${j.customerName}`}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Start date" htmlFor="dates-start">
+              <Input id="dates-start" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+            </Field>
+            <Field label="Completion date" htmlFor="dates-end">
+              <Input id="dates-end" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
+            </Field>
+          </div>
+          {j.startDate ? (
+            <p className="text-[13.5px] text-subtle">
+              For correcting a mistake. Team allocations stay as they are.
+              {onExtend ? (
+                <>
+                  {" "}If the work is taking longer,{" "}
+                  <button type="button" className="font-semibold text-accent-fg hover:underline" onClick={onExtend}>
+                    extend the project
+                  </button>{" "}
+                  instead so the original plan is kept.
+                </>
+              ) : null}
+            </p>
+          ) : (
+            <p className="text-[13.5px] text-subtle">The project shows on the calendar across these dates. Allocating people never changes them.</p>
+          )}
+          {error ? <p role="alert" className="text-[14.5px] text-danger-fg">{error}</p> : null}
+          <div className="flex gap-2">
+            <Button type="submit" disabled={busy} className="h-12 flex-1 lg:h-10">
+              <Check /> {busy ? "Saving…" : "Save dates"}
+            </Button>
+            <Button type="button" variant="ghost" className="h-12 lg:h-10" onClick={onClose}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

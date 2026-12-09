@@ -1,39 +1,35 @@
 "use client";
 
 import { ProjectLogisticsPanel } from "./logistics";
-import { ProjectTeamPanel } from "./project-team";
 import { ProjectSite } from "@/components/locations/locations";
+import { logisticsEnabled } from "@/lib/logistics";
+import { Block, ProjectHeader, ProjectOverview, SectionNav, TeamList, type ProjectSection } from "./project-page";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Job } from "@/lib/types";
 import { FilesPanel } from "@/components/files/files-panel";
 import { AddUpdateButton, UpdatesTimeline } from "@/components/updates/updates-timeline";
-import { byEntryDateDesc } from "@/lib/diary-date";
 import { HANDOVER_STATUS_LABEL, downloadFile, handoverStatus, isFinished, longDate, publishedVersion, type HandoverStatus } from "@/components/reports/handover-wizard";
 import { fileUrl } from "@/lib/files/upload";
 import { FollowUpTrail, SendToCustomer } from "@/components/reports/send-to-customer";
 import { ExtrasPanel } from "@/components/jobs/variations";
-import { DeleteProjectDialog } from "@/components/common/delete-record";
 
 import * as React from "react";
 import { PackageCheck } from "lucide-react";
-import { AlarmClock, Camera, Download, FileArchive, Loader2, Mail, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Lock, Hammer, Inbox, MapPin, MoreHorizontal, Navigation, Package, Pencil, Phone, PoundSterling, ReceiptText, Trash2, UserRound, UsersRound } from "lucide-react";
+import { ChevronRight, Download, FileArchive, Hammer, Loader2, Lock, Mail, Pencil, PoundSterling, ReceiptText, Trash2 } from "lucide-react";
 import type { JobTab } from "@/lib/store/ui";
 import { jobFinancials, projectValue, valueLabel, type JobFinancials } from "@/lib/job-financials";
-import { JobCover, jobCovers } from "@/components/jobs/job-cover";
-import { JOB_TONE, STATUS_DOT } from "@/components/common/status";
-import { JobCrew, JobMaterials, JobSchedule, JobTasks, SharedInstructions } from "./job-parts";
+import { JobMaterials, JobSchedule, JobTasks, SharedInstructions } from "./job-parts";
 import { ProjectSchedulePanel } from "./extend-project";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import {
-  EXPENSE_CATEGORY_LABEL, JOB_STATUSES, JOB_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_TYPE_LABEL, canAllocateTo, invoiceStatusLabel, jobFinance, paymentsForJob,
+  EXPENSE_CATEGORY_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_TYPE_LABEL, invoiceStatusLabel, jobFinance, paymentsForJob,
 } from "@/lib/derive";
-import { addDaysKey, cn, firstName, formatDateKey, gbp, timeAgo, todayKey } from "@/lib/utils";
+import { cn, formatDateKey, gbp, timeAgo, todayKey } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
-import { Menu, type MenuItem } from "@/components/ui/menu";
 import { MoneyRow } from "@/components/common/bits";
 import { NotesPanel } from "@/components/common/notes";
 
@@ -69,284 +65,185 @@ export function Section({ title, children, className }: { title: string; childre
 }
 
 /**
- * The job workspace (/jobs/[id]): header with status, customer, site and next
- * booking; the primary action beside it; then Overview, Schedule & team,
- * Tasks, Materials, Files & photos, Handover and Money.
+ * The project page (/jobs/[id]).
+ *
+ * A compact header (name, status, customer, site address → directions, dates,
+ * team, one "+ Add" and one actions menu), then six sections:
+ *   Overview · Activity · Team & schedule · Tasks & materials · Files · Commercial
+ * Commercial is for people who can see money; office-only parts (internal notes,
+ * the customer handover) only show for the office. Older ?tab= links still land
+ * in the right section.
  */
 export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobTab }) {
   const { data, actions, can, user, org } = useStore();
   const ui = useUI();
   const j = data.jobs.find((x) => x.id === id)!;
   const money = can("finance.read");
-  const f = jobFinance(j, data.payments, data.expenses, data.invoices);
-  const invoices = data.invoices.filter((i) => i.jobId === j.id);
   const router = useRouter();
   const manager = user.role === "owner" || user.role === "office";
-  const allowed = (t?: JobTab): JobTab => {
-    const v: JobTab | undefined = t === "money" ? "financials" : (t as string) === "variations" ? "extras" : t === "report" ? "handover" : t === "files" || t === "photos" ? "updates" : t === "tasks" ? "materials" : t;
-    return !v || ((v === "financials" || v === "extras") && !money) || (v === "handover" && !manager) ? "overview" : v;
+  const allowed = (t?: JobTab): ProjectSection => {
+    const v = (t === "photos" ? "updates" : t === "files" || t === "report" || t === "handover" ? "documents" : t === "tasks" ? "materials" : (t as string) === "variations" || t === "money" || t === "financials" ? "extras" : t) as ProjectSection | undefined;
+    return !v || (v === "extras" && !money) ? "overview" : v;
   };
-  const [tab, setTabState] = React.useState<JobTab>(allowed(initialTab));
-  const [deleting, setDeleting] = React.useState(false);
-  // Detailed finances live in Money now: old links (?tab=financials / money) open the project's commercial profile there. Extras stays here.
+  const [tab, setTabState] = React.useState<ProjectSection>(allowed(initialTab));
+  const [addExtra, setAddExtra] = React.useState(0);
+  const [dates, setDates] = React.useState(false);
+  // Detailed finances live in Money: old links (?tab=financials / money) open the project's commercial profile there.
   React.useEffect(() => {
     if (money && (initialTab === "financials" || initialTab === "money")) router.replace(`/invoices?project=${encodeURIComponent(id)}`);
   }, [initialTab, money, id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Re-check once permissions are known, so a link straight to ?tab=extras (or financials/handover) opens it.
-  React.useEffect(() => setTabState(allowed(initialTab)), [initialTab, id, money, manager]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Arriving on a particular section (e.g. back from the handover): bring it into view.
+  React.useEffect(() => setTabState(allowed(initialTab)), [initialTab, id, money]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
     if (!initialTab || initialTab === "overview") return;
     const t = setTimeout(() => document.getElementById("job-tabpanel")?.scrollIntoView({ block: "start", behavior: "smooth" }), 150);
     return () => clearTimeout(t);
   }, [initialTab, id]);
-  const setTab = (t: JobTab) => {
+  const setTab = (t: ProjectSection) => {
     setTabState(t);
     router.replace(`/jobs/${encodeURIComponent(id)}${t === "overview" ? "" : `?tab=${t}`}`, { scroll: false });
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches) setTimeout(() => document.getElementById("job-tabpanel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
-  const today = todayKey();
-  const jobFiles = data.files.filter((x) => x.jobId === id && !x.deletedAt);
-  const photoCount = new Set(jobFiles.filter((x) => x.category === "progress" || x.category === "completion").map((x) => x.groupId)).size;
-  const docCount = new Set(jobFiles.filter((x) => x.category === "drawing" || x.category === "other").map((x) => x.groupId)).size;
-  const tabs: { value: JobTab; label: string; count?: number }[] = [
-    { value: "overview", label: "Overview" },
-    { value: "updates", label: "Progress & photos", count: data.updates.filter((u) => u.jobId === j.id).length + photoCount },
-    { value: "documents", label: "Documents", count: docCount },
-    { value: "schedule", label: "Resources", count: data.bookings.filter((b) => b.jobId === j.id && (b.endDate ?? b.date) >= today).length },
-    { value: "materials", label: "Materials & tasks", count: data.materials.filter((m) => m.jobId === j.id && m.status === "to_order").length + data.tasks.filter((t) => !t.done && t.relatedType === "job" && t.relatedId === j.id).length },
-    ...(money ? [{ value: "extras" as const, label: "Extras", count: data.variations.filter((v) => v.jobId === j.id && v.status === "proposed" && !v.deletedAt).length || undefined }] : []),
-    ...(manager ? [{ value: "handover" as const, label: "Handover" }] : []),
-  ];
-  const fin = jobFinancials(j, { ...data, finance: org.finance });
-  const covers = jobCovers(data.files);
-  const mapsHref = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(j.siteAddress || j.location)}`;
+  const onAddExtra = () => {
+    setTab("extras");
+    setAddExtra((n) => n + 1);
+  };
 
-  const reminder = () =>
-    ui.openForm({ form: "reminder", title: j.nextAction ?? `Check in on ${j.customerName}'s ${j.title.toLowerCase()}`, dueDate: addDaysKey(1), customerId: j.customerId, relatedType: "job", relatedId: j.id });
+  const invoices = data.invoices.filter((i) => i.jobId === j.id);
+  const fin = jobFinancials(j, { ...data, finance: org.finance });
+  const f = jobFinance(j, data.payments, data.expenses, data.invoices);
+  const hStatus = handoverStatus(data.reports.find((r) => r.jobId === j.id), data.reportVersions.filter((v) => v.jobId === j.id));
+  const lateStage = j.status === "completed" || j.status === "snagging";
+  const handover = manager && (lateStage || hStatus !== "not_started")
+    ? { label: hStatus === "not_started" ? "Create handover" : isFinished(hStatus) ? "View handover" : "Continue handover", href: `/jobs/${encodeURIComponent(j.id)}/handover${isFinished(hStatus) ? "?step=5" : ""}` }
+    : manager ? { label: "Create handover", href: `/jobs/${encodeURIComponent(j.id)}/handover` } : undefined;
+  const openCount = data.materials.filter((m) => m.jobId === j.id && m.status === "to_order").length + data.tasks.filter((t) => !t.done && t.relatedType === "job" && t.relatedId === j.id && t.dueDate < todayKey()).length;
+  const sections: { value: ProjectSection; label: string; short: string; count?: number }[] = [
+    { value: "overview", label: "Overview", short: "Overview" },
+    { value: "updates", label: "Activity", short: "Activity" },
+    { value: "schedule", label: "Team & schedule", short: "Team" },
+    { value: "materials", label: "Tasks & materials", short: "Tasks", count: openCount || undefined },
+    { value: "documents", label: "Files", short: "Files" },
+    ...(money ? [{ value: "extras" as const, label: "Commercial", short: "Commercial", count: data.variations.filter((v) => v.jobId === j.id && v.status === "proposed" && !v.deletedAt).length || undefined }] : []),
+  ];
   const invoice = () => ui.openForm({ form: "invoice", customerId: j.customerId, jobId: j.id });
   const payment = () => ui.openForm({ form: "payment", jobId: j.id });
-  // Money actions live with the payment status, not with the job's next step.
-  const moneyAction =
-    money && can("payments.record") && f.depositOutstanding > 0 && j.status !== "quoted"
-      ? { label: "Record deposit", icon: PoundSterling, run: payment }
-      : money && can("invoices.draft") && fin.outstanding > 0 && (j.status === "snagging" || j.status === "completed") && !invoices.some((i) => i.status !== "void")
-        ? { label: "Create invoice draft", icon: ReceiptText, run: invoice }
-        : money && can("payments.record") && fin.outstanding > 0 && j.status !== "quoted"
-          ? { label: "Record payment", icon: PoundSterling, run: payment }
-          : null;
-  const more: MenuItem[] = [
-    ...(money && can("payments.record") && fin.outstanding > 0 && moneyAction?.run !== payment ? [{ label: "Record payment", icon: PoundSterling, onSelect: payment }] : []),
-    ...(money && can("invoices.draft") && moneyAction?.run !== invoice ? [{ label: "Create invoice draft", icon: ReceiptText, onSelect: invoice }] : []),
-    ...(can("expenses.write") ? [{ label: "Add a cost", icon: Hammer, onSelect: () => ui.openForm({ form: "expense", jobId: j.id }) }] : []),
-    ...(can("jobs.write") ? [{ label: "Edit project details", icon: Pencil, onSelect: () => ui.openForm({ form: "project", jobId: j.id }) }] : []),
-    { label: "Customer details", icon: UserRound, onSelect: () => ui.openCustomer(j.customerId) },
-    ...(j.enquiryId ? [{ label: "Original enquiry", icon: Inbox, onSelect: () => ui.openEnquiry(j.enquiryId!) }] : []),
-    // Admins only (the server checks too): last, after a divider, in red.
-    ...(can("data.delete") ? [{ label: "Delete project", icon: Trash2, destructive: true, onSelect: () => setDeleting(true) }] : []),
-  ];
-
-  const hStatus = handoverStatus(data.reports.find((r) => r.jobId === j.id), data.reportVersions.filter((v) => v.jobId === j.id));
-  // One clear primary action for finished jobs: the handover.
-  const primary =
-    (j.status === "completed" || j.status === "snagging") && manager ? (
-      <Button asChild variant={isFinished(hStatus) ? "secondary" : "default"} className="w-full sm:w-auto">
-        <Link href={`/jobs/${encodeURIComponent(j.id)}/handover${isFinished(hStatus) ? "?step=5" : ""}`}>
-          <PackageCheck /> {hStatus === "not_started" ? "Create handover" : isFinished(hStatus) ? "View handover" : "Continue handover"}
-        </Link>
-      </Button>
-    ) : null;
-
-  const goPhotos = () => {
-    setTab("updates");
-    setTimeout(() => document.getElementById("job-photos")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
-  };
-  // Four everyday actions, large enough to hit on site. Money actions live in Financials.
-  const quickBtn = "h-auto min-h-[64px] flex-col gap-1.5 px-2 py-2.5 text-[14.5px] leading-tight sm:min-h-0 sm:h-11 sm:flex-row sm:gap-2 sm:px-4 sm:text-[15px]";
-  const quick = [
-    can("notes.write") ? <AddUpdateButton key="u" job={j} variant="secondary" className={quickBtn} /> : null,
-    can("notes.write") ? (
-      <Button key="p" variant="secondary" className={quickBtn} onClick={goPhotos}>
-        <Camera /> Upload photo
-      </Button>
-    ) : null,
-    can("schedule.manage") && canAllocateTo(j) ? (
-      <Button key="s" variant="secondary" className={quickBtn} onClick={() => ui.openForm({ form: "team", jobId: j.id })}>
-        <UsersRound /> Edit team
-      </Button>
-    ) : null,
-    can("materials.write") ? (
-      <Button key="m" variant="secondary" className={quickBtn} onClick={() => ui.openForm({ form: "material", jobId: j.id })}>
-        <Package /> Add material
-      </Button>
-    ) : null,
-  ].filter(Boolean);
-
-  const latestUpdate = data.updates.filter((u) => u.jobId === j.id).sort(byEntryDateDesc)[0];
-  const updateCount = data.updates.filter((u) => u.jobId === j.id).length;
 
   return (
-    <div className="mx-auto w-full max-w-[1480px]">
-      <Link href="/jobs" className="mb-3 hidden h-9 items-center gap-1 rounded-lg pr-2 text-[15px] font-medium text-subtle hover:text-foreground lg:inline-flex">
-        <ChevronLeft className="size-4" aria-hidden /> Projects
-      </Link>
+    <div className="mx-auto w-full max-w-[1280px]">
+      <ProjectHeader job={j} onSection={setTab} onAddExtra={onAddExtra} dates={dates} setDates={setDates} handover={lateStage || hStatus !== "not_started" ? handover : undefined} />
+      <SectionNav sections={sections} value={tab} onChange={setTab} />
 
-      {/* The job at a glance: what, who, where, status, when — and how to update it. */}
-      <header className="rounded-lg bg-card ring-1 ring-line">
-        <div className="flex flex-col gap-4 p-4 sm:p-6 xl:flex-row xl:items-start">
-          <div className="flex min-w-0 flex-1 gap-4">
-            <JobCover job={j} file={covers.get(j.id)} className="hidden h-[92px] w-[124px] shrink-0 rounded-lg ring-1 ring-line sm:block" small />
-            <div className="min-w-0 flex-1">
-              <StatusControl job={j} />
-              <h1 className="mt-2.5 text-[24px] font-semibold leading-tight tracking-[-0.022em] text-heading sm:text-[26px]">{j.title}</h1>
-              <div className="mt-1.5 flex flex-col gap-1 text-[15px] text-muted-foreground lg:text-[14.5px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
-                <button className="flex items-center gap-1.5 self-start font-medium text-foreground underline-offset-4 hover:underline" onClick={() => ui.openCustomer(j.customerId)}>
-                  <UserRound className="size-4 text-subtle" aria-hidden /> {j.customerName}
-                </button>
-                <span className="flex min-w-0 items-start gap-1.5">
-                  <MapPin className="mt-1 size-4 shrink-0 text-subtle" aria-hidden /> <span>{j.siteAddress || j.location}</span>
-                </span>
-                {j.locationId && (data.locations ?? []).some((l) => l.id === j.locationId) ? (
-                  <a href="/locations" className="self-start text-[14.5px] font-medium text-accent-fg hover:underline">
-                    Saved location: {(data.locations ?? []).find((l) => l.id === j.locationId)!.name}
-                  </a>
-                ) : null}
-                {j.what3words ? (
-                  <a href={`https://what3words.com/${encodeURIComponent(j.what3words)}`} target="_blank" rel="noopener noreferrer" className="self-start font-semibold text-[#c8161d] hover:underline">
-                    {"///"}
-                    {j.what3words}
-                  </a>
-                ) : null}
-              </div>
-              <ProjectSchedulePanel job={j} />
-              <ProjectTeamPanel job={j} />
-              <ProjectLogisticsPanel job={j} />
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center xl:justify-end [&>*]:min-w-0">
-            <Button asChild variant="secondary">
-              <a href={mapsHref} target="_blank" rel="noopener noreferrer">
-                <Navigation /> Directions
-              </a>
-            </Button>
-            {j.customerPhone ? (
-              <Button asChild variant="secondary">
-                <a href={`tel:${j.customerPhone.replace(/\s/g, "")}`}>
-                  <Phone /> <span className="truncate">Call<span className="hidden sm:inline"> {firstName(j.customerName)}</span></span>
-                </a>
-              </Button>
-            ) : null}
-            <Menu
-              label="More actions"
-              items={[{ label: "Add task", icon: AlarmClock, onSelect: reminder }, ...more]}
-              triggerClassName="flex h-11 w-full items-center justify-center gap-1.5 rounded-md bg-card px-3.5 text-[15px] font-medium text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#c4c1b8] sm:w-auto lg:h-9 lg:text-[14px]"
-              trigger={
-                <>
-                  <MoreHorizontal className="size-4" aria-hidden /> More
-                </>
-              }
-            />
-            {primary ? <div className="col-span-3 [&>*]:w-full">{primary}</div> : null}
-          </div>
-        </div>
-        {quick.length ? (
-          <div className="grid grid-cols-2 gap-2 rounded-b-lg border-t border-line px-4 py-3 sm:flex sm:flex-wrap sm:px-6" aria-label="Quick actions">
-            {quick}
+      <div id="job-tabpanel" role="tabpanel" style={{ scrollMarginTop: 72 }} aria-labelledby={`tab-${tab}`} className="mt-6 pb-10">
+        {tab === "overview" ? <ProjectOverview job={j} onSection={setTab} handoverStarted={hStatus !== "not_started"} handover={handover} onEditDates={() => setDates(true)} /> : null}
+
+        {tab === "updates" ? (
+          <div className="max-w-3xl">
+            <Block title="Activity" action={<AddUpdateButton job={j} label="Add update" variant="secondary" size="sm" />}>
+              <p className="mb-5 text-[14.5px] text-subtle">Updates and photos from site, newest first. Dictate with the keyboard&apos;s microphone.</p>
+              <UpdatesTimeline job={j} withPhotos />
+            </Block>
           </div>
         ) : null}
-      </header>
-      {deleting ? <DeleteProjectDialog jobId={j.id} title={j.title} onClose={() => setDeleting(false)} /> : null}
 
-      {/* Sections: one at a time, each with a clear name. Phones get a grid of big buttons, not a sideways strip. */}
-      <nav aria-label="Project sections" className="mt-4 grid grid-cols-2 gap-2 sm:hidden">
-        {tabs.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            aria-current={tab === t.value ? "page" : undefined}
-            onClick={() => {
-              setTab(t.value);
-              setTimeout(() => document.getElementById("job-tabpanel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-            }}
-            className={cn(
-              "flex h-12 items-center justify-between gap-2 rounded-md px-3.5 text-left text-[15px] font-medium ring-1 ring-inset transition-colors",
-              tab === t.value ? "bg-selected text-accent-fg ring-copper-500/50" : "bg-card text-foreground ring-line-strong",
-              t.value === "handover" && tabs.length % 2 === 1 && "col-span-2",
-            )}
-          >
-            <span className="truncate">{t.label}</span>
-            {t.count ? <span className="tabular text-[13.5px] font-medium text-subtle">{t.count}</span> : null}
-          </button>
-        ))}
-      </nav>
-      <div role="tablist" aria-label="Project sections" className="sticky top-0 z-10 -mx-4 mt-5 hidden flex-wrap gap-1 border-b border-line bg-background/95 px-4 backdrop-blur-xl sm:-mx-6 sm:flex sm:px-6 lg:mx-0 lg:px-0">
-        {tabs.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            role="tab"
-            id={`tab-${t.value}`}
-            aria-selected={tab === t.value}
-            aria-controls="job-tabpanel"
-            onClick={() => setTab(t.value)}
-            className={cn(
-              "relative flex h-11 shrink-0 items-center gap-1.5 px-3 text-[14.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              tab === t.value ? "text-heading after:absolute after:inset-x-3 after:bottom-[-1px] after:h-[2px] after:bg-charcoal" : "text-subtle hover:text-foreground",
-            )}
-          >
-            {t.label}
-            {t.count ? <span className="tabular text-[13px] text-subtle">{t.count}</span> : null}
-          </button>
-        ))}
-      </div>
-
-      <div id="job-tabpanel" role="tabpanel" style={{ scrollMarginTop: 72 }} aria-labelledby={`tab-${tab}`} className="mt-5">
-        {tab === "overview" ? (
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-            <div className="flex min-w-0 flex-col gap-5">
-              {money ? <ProjectMoneyLine fin={fin} jobId={j.id} /> : null}
-              <RecentUpdates job={j} latest={latestUpdate} count={updateCount} onViewAll={() => setTab("updates")} />
-              {manager ? <HandoverLine job={j} status={hStatus} onOpen={() => setTab("handover")} /> : null}
+        {tab === "schedule" ? (
+          <div className="grid gap-x-12 gap-y-9 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="flex min-w-0 flex-col gap-9">
+              <Block title="Project dates">
+                <ProjectSchedulePanel job={j} />
+              </Block>
+              <TeamList job={j} />
+              {logisticsEnabled(org) ? (
+                <Block title="Delivery & collection" label="Delivery and collection">
+                  <div className="-mt-3 [&>div]:border-t-0">
+                    <ProjectLogisticsPanel job={j} />
+                  </div>
+                </Block>
+              ) : null}
+              <div className="rounded-lg ring-1 ring-line [&>section]:border-t-0">
+                <Fold title="All calendar bookings" summary="Times, notes, calendar entries and past days">
+                  <JobSchedule job={j} hideAllocate />
+                </Fold>
+              </div>
             </div>
-            <aside className="flex min-w-0 flex-col gap-5">
-              <div className="panel overflow-hidden [&>section:first-child]:border-t-0">
-                <JobCrew job={j} />
+            <aside className="flex min-w-0 flex-col gap-8 lg:border-l lg:border-line lg:pl-8">
+              <Block title="Site">
+                <ProjectSite job={j} />
+              </Block>
+              <div className="-mx-5 sm:-mx-6 [&>section]:border-t-0 [&>section]:pt-0">
+                <SharedInstructions job={j} showAddress={false} />
               </div>
             </aside>
           </div>
         ) : null}
 
-        {tab === "updates" ? (
-          <div className="panel px-4 py-4 sm:px-6 sm:py-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
-              <div>
-                <h2 className="t-section">Project timeline</h2>
-                <p className="mt-0.5 text-[14.5px] text-subtle">Photos and notes from site, newest first. Dictate a note with the keyboard&apos;s microphone.</p>
+        {tab === "materials" ? (
+          <div className="grid gap-x-12 gap-y-9 lg:grid-cols-2">
+            <Block title="Tasks">
+              <div className="-mx-5 sm:-mx-6 [&>section]:pt-0">
+                <JobTasks job={j} />
               </div>
-              <AddUpdateButton job={j} />
-            </div>
-            <UpdatesTimeline job={j} />
-            <div id="job-photos" className="mt-6 scroll-mt-16 border-t border-line pt-5">
-              <FilesPanel jobId={j.id} only={["progress", "completion"]} />
-            </div>
+            </Block>
+            <Block title="Materials">
+              <div className="-mx-5 sm:-mx-6 [&>section]:pt-0">
+                <JobMaterials job={j} />
+              </div>
+            </Block>
           </div>
         ) : null}
+
         {tab === "documents" ? (
-          <div className="panel px-4 py-4 sm:px-6 sm:py-5">
-            <FilesPanel jobId={j.id} only={["drawing", "other"]} />
-            {manager ? (
-              <section className="mt-6 border-t border-line pt-5" aria-label="Internal notes">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-[16.5px] font-semibold text-heading">Internal notes</h3>
-                  <span className="inline-flex items-center gap-1 text-[13.5px] font-medium text-subtle">
-                    <Lock className="size-3.5" aria-hidden /> Office only — never shown to workers or customers
-                  </span>
-                </div>
-                <NotesPanel notes={j.notes} onAdd={(t) => actions.addJobNote(j.id, t)} />
-              </section>
+          <div className="flex max-w-5xl flex-col gap-10">
+            {manager && (lateStage || hStatus !== "not_started" || initialTab === "handover" || initialTab === "report") ? <HandoverSummary job={j} status={hStatus} /> : null}
+            <Block title="Documents">
+              <FilesPanel jobId={j.id} only={["drawing", "other"]} />
+            </Block>
+            <Block title="Photos & videos">
+              <FilesPanel jobId={j.id} only={["progress", "completion"]} allowVideo />
+            </Block>
+            {manager && !(lateStage || hStatus !== "not_started" || initialTab === "handover" || initialTab === "report") ? (
+              <Block title="Customer handover">
+                <p className="text-[15px] text-muted-foreground">
+                  A branded report for {j.customerName} with photos, what was done and the documents — usually made at snagging or completion.{" "}
+                  <Link href={`/jobs/${encodeURIComponent(j.id)}/handover`} className="font-semibold text-accent-fg hover:underline">
+                    Create handover report
+                  </Link>
+                </p>
+              </Block>
             ) : null}
-            {money && invoices.length ? (
-              <div className="mt-6 border-t border-line pt-5">
-                <h3 className="mb-2 text-[15px] font-semibold text-heading">Quotes and invoices</h3>
+            {manager ? (
+              <Block title="Internal notes" label="Internal notes" action={<span className="inline-flex items-center gap-1 text-[13px] font-medium text-subtle"><Lock className="size-3.5" aria-hidden /> Office only</span>}>
+                <NotesPanel notes={j.notes} onAdd={(t) => actions.addJobNote(j.id, t)} />
+              </Block>
+            ) : null}
+          </div>
+        ) : null}
+
+        {tab === "extras" && money ? (
+          <div className="flex flex-col gap-8">
+            {/* The agreed value is shown once, at the top of Extras below; full finances live in Money. */}
+            <div className="flex flex-wrap items-center gap-2">
+              {can("payments.record") && fin.outstanding > 0 && j.status !== "quoted" ? (
+                <Button size="sm" variant="secondary" onClick={payment}>
+                  <PoundSterling /> {f.depositOutstanding > 0 ? "Record deposit" : "Record payment"}
+                </Button>
+              ) : null}
+              {can("invoices.draft") ? (
+                <Button size="sm" variant="secondary" onClick={invoice}>
+                  <ReceiptText /> Create invoice draft
+                </Button>
+              ) : null}
+              {can("expenses.write") ? (
+                <Button size="sm" variant="secondary" onClick={() => ui.openForm({ form: "expense", jobId: j.id })}>
+                  <Hammer /> Add a cost
+                </Button>
+              ) : null}
+              <Link href={`/invoices?project=${encodeURIComponent(j.id)}`} className="ml-auto inline-flex h-9 items-center text-[14.5px] font-semibold text-accent-fg hover:text-heading">
+                Payments, invoices &amp; costs in Money →
+              </Link>
+            </div>
+            <ExtrasPanel job={j} startAdding={addExtra} />
+            {invoices.length ? (
+              <Block title="Quotes and invoices">
                 <ul className="divide-y divide-line">
                   {invoices.map((i) => (
                     <li key={i.id}>
@@ -360,74 +257,12 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Block>
             ) : null}
           </div>
         ) : null}
-        {tab === "handover" ? (
-          <HandoverSummary job={j} status={hStatus} />
-        ) : null}
-        {tab === "schedule" ? (
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-            <div className="panel overflow-hidden">
-              <JobSchedule job={j} />
-            </div>
-            <div className="flex flex-col gap-5">
-              <section className="panel px-5 py-4" aria-label="Site">
-                <h2 className="mb-2 text-[13.5px] font-medium text-subtle">Site</h2>
-                <ProjectSite job={j} />
-              </section>
-              <div className="panel overflow-hidden [&>section:first-child]:border-t-0">
-                <JobCrew job={j} />
-              </div>
-              <div className="panel overflow-hidden [&>section:first-child]:border-t-0">
-                <SharedInstructions job={j} />
-              </div>
-            </div>
-          </div>
-        ) : null}
-        {tab === "materials" ? (
-          <div className="grid gap-5 xl:grid-cols-2">
-            <div className="panel overflow-hidden">
-              <JobMaterials job={j} />
-            </div>
-            <div className="panel overflow-hidden">
-              <JobTasks job={j} />
-            </div>
-          </div>
-        ) : null}
-
-        {tab === "extras" && money ? <ExtrasPanel job={j} /> : null}
       </div>
     </div>
-  );
-}
-
-/**
- * The project's agreed value (base price, approved extras, total) — kept simple, with
- * a quiet link to the full commercial picture in Money. Same calculation as
- * Money (jobFinancials), so the two always agree.
- */
-function ProjectMoneyLine({ fin, jobId }: { fin: JobFinancials; jobId: string }) {
-  return (
-    <section className="panel flex flex-wrap items-center gap-x-8 gap-y-2 px-5 py-3.5 sm:px-6" aria-label="Project money">
-      <div>
-        <div className="text-[13px] font-medium text-subtle">Base contract value</div>
-        <div className={cn("text-[18px] font-semibold tabular", fin.priceRecorded ? "text-heading" : "text-warn-fg")}>{fin.priceRecorded ? gbp(fin.price) : "Not recorded"}</div>
-        {!fin.priceRecorded && fin.approvedVariations ? <div className="text-[12.5px] text-warn-fg">Base price not recorded</div> : null}
-      </div>
-      <div>
-        <div className="text-[13px] font-medium text-subtle">Approved extras</div>
-        <div className="text-[18px] font-semibold tabular text-heading">{gbp(fin.approvedVariations)}</div>
-      </div>
-      <div>
-        <div className="text-[13px] font-medium text-subtle">Total agreed value</div>
-        <div className={cn("text-[18px] font-semibold tabular", projectValue(fin) === null ? "text-warn-fg" : "text-heading")} data-testid="total-agreed-value">{valueLabel(projectValue(fin))}</div>
-      </div>
-      <Link href={`/invoices?project=${encodeURIComponent(jobId)}`} className="ml-auto text-[14.5px] font-medium text-accent-fg hover:text-heading">
-        View project finances →
-      </Link>
-    </section>
   );
 }
 
@@ -611,98 +446,6 @@ function HandoverSummary({ job, status }: { job: Job; status: HandoverStatus }) 
       <FollowUpTrail job={job} />
       {versions.length > 1 ? <p className="mt-2 text-[14px] text-subtle">{versions.length} versions kept — all are listed in the handover.</p> : null}
     </div>
-  );
-}
-
-/* ------------------------------ Job header pieces ------------------------------ */
-
-/** The job's status as a big coloured control: tap to change it. */
-function StatusControl({ job: j }: { job: Job }) {
-  const { actions, can } = useStore();
-  const editable = can("jobs.write");
-  return (
-    <label className="relative inline-flex">
-      <span className="sr-only">Project status</span>
-      <select
-        value={j.status}
-        disabled={!editable}
-        onChange={async (e) => {
-          const st = e.target.value as (typeof JOB_STATUSES)[number];
-          const res = await actions.setJobStatus(j.id, st);
-          toast(res.ok ? `Status: ${JOB_STATUS_LABEL[st]}` : Object.values(res.errors)[0] ?? "Couldn't update", res.ok ? "success" : "error");
-        }}
-        className={cn("h-10 cursor-pointer appearance-none rounded-md bg-card pl-7 text-[14.5px] font-medium text-foreground outline-none ring-1 ring-inset ring-line-strong transition-colors hover:ring-[#c4c1b8] focus-visible:ring-2 focus-visible:ring-copper-500/70 disabled:cursor-default disabled:ring-line lg:h-8 lg:text-[13.5px]", editable ? "pr-8" : "pr-3")}
-      >
-        {JOB_STATUSES.map((st) => (
-          <option key={st} value={st}>
-            {JOB_STATUS_LABEL[st]}
-          </option>
-        ))}
-      </select>
-      <span aria-hidden className={cn("pointer-events-none absolute left-3 top-1/2 size-[7px] -translate-y-1/2 rounded-full", STATUS_DOT[JOB_TONE[j.status]])} />
-      {editable ? <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-subtle" /> : null}
-    </label>
-  );
-}
-
-/** The latest update in a line or two; open it for the last few, or go to the full timeline. */
-function RecentUpdates({ job, latest, count, onViewAll }: { job: Job; latest?: { note?: string; authorName: string; createdAt: string }; count: number; onViewAll: () => void }) {
-  const [open, setOpen] = React.useState(false);
-  return (
-    <section className="panel overflow-hidden" aria-label="Project diary">
-      <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-4 sm:px-6">
-        <h2 className="t-section">
-          Project diary
-          {count ? <span className="ml-2 text-[15px] font-medium text-subtle tabular">{count}</span> : null}
-        </h2>
-        <AddUpdateButton job={job} variant="ghost" />
-      </div>
-      {latest ? (
-        open ? (
-          <div className="px-5 pb-2 sm:px-6">
-            <UpdatesTimeline job={job} limit={3} />
-          </div>
-        ) : (
-          <button type="button" onClick={() => setOpen(true)} aria-expanded={false} className="block w-full px-5 pb-3 text-left sm:px-6">
-            <span className="block text-[13.5px] font-medium text-subtle">
-              {timeAgo(latest.createdAt)} · {latest.authorName}
-            </span>
-            <span className="mt-0.5 line-clamp-2 text-[15.5px] text-foreground">{latest.note || "Photos added"}</span>
-          </button>
-        )
-      ) : (
-        <p className="px-5 pb-4 text-[15px] text-subtle sm:px-6">No diary entries yet. Add one from site with a photo and a line about what&apos;s been done.</p>
-      )}
-      {latest ? (
-        <div className="flex items-center gap-1 border-t border-line px-3 py-1.5 sm:px-4">
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[14.5px] font-semibold text-muted-foreground hover:text-foreground">
-            <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden /> {open ? "Show less" : "Show more"}
-          </button>
-          <button type="button" onClick={onViewAll} className="ml-auto inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[14.5px] font-semibold text-accent-fg">
-            View all updates <ChevronRight className="size-4" aria-hidden />
-          </button>
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
-/** One line on the overview: where the customer handover is up to. */
-function HandoverLine({ job, status, onOpen }: { job: Job; status: HandoverStatus; onOpen: () => void }) {
-  const done = isFinished(status);
-  return (
-    <section className="panel flex flex-wrap items-center gap-3 px-5 py-4 sm:px-6" aria-label="Customer handover">
-      <PackageCheck className={cn("size-6 shrink-0", done ? "text-good-fg" : "text-subtle")} aria-hidden />
-      <div className="min-w-0 flex-1">
-        <h2 className="text-[16.5px] font-semibold text-heading">Customer handover</h2>
-        <p className="text-[14.5px] text-subtle">{HANDOVER_STATUS_LABEL[status]}</p>
-      </div>
-      {job.status === "completed" || job.status === "snagging" || status !== "not_started" ? (
-        <Button variant="secondary" onClick={onOpen}>
-          {status === "not_started" ? "Create handover" : done ? "View handover" : "Continue"}
-        </Button>
-      ) : null}
-    </section>
   );
 }
 

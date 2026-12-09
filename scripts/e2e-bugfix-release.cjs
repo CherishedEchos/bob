@@ -39,8 +39,9 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   await p.goto(`${BASE}/jobs/${xjob.id}`);
   const tablist = p.getByRole('tablist').first(); await tablist.waitFor({ timeout: 60000 });
   const tabNames = (await tablist.getByRole('tab').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim());
-  const iM = tabNames.findIndex((t) => /Materials & tasks/.test(t)), iX = tabNames.findIndex((t) => /^Extras/.test(t)), iH = tabNames.findIndex((t) => /Handover/.test(t));
-  check('1 Extras tab sits after "Materials & tasks", before "Handover"', iM >= 0 && iX === iM + 1 && iH === iX + 1, tabNames.join(' | '));
+  // Project page sections (redesign): Extras live in Commercial, after Tasks & materials and Files; the handover is in Files.
+  const iM = tabNames.findIndex((t) => /Tasks & materials/.test(t)), iF = tabNames.findIndex((t) => /^Files/.test(t)), iX = tabNames.findIndex((t) => /^Commercial/.test(t));
+  check('1 Commercial (extras) section sits after "Tasks & materials" and "Files"', iM >= 0 && iF === iM + 1 && iX === iF + 1, tabNames.join(' | '));
   await p.goto(`${BASE}/jobs/${xjob.id}?tab=extras`);
   await p.getByTestId('revised-total').waitFor({ timeout: 30000 });
   check('1 ?tab=extras opens the Extras tab', (await p.getByRole('tab', { name: /Extras/ }).getAttribute('aria-selected')) === 'true');
@@ -131,9 +132,9 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
 
   // ── 4. Project diary ──
   const djob = d.jobs.find((j) => j.status === 'in_progress') ?? xjob;
-  await p.goto(`${BASE}/jobs/${djob.id}?tab=updates`); await p.getByRole('button', { name: /Project diary/ }).first().waitFor({ timeout: 60000 });
-  check('4 "Add update" is now "Project diary"', !(await p.locator('main').innerText()).includes('Add update'));
-  await p.getByRole('button', { name: /Project diary/ }).first().click();
+  await p.goto(`${BASE}/jobs/${djob.id}?tab=updates`); await p.getByRole('button', { name: /^Add update/ }).first().waitFor({ timeout: 60000 });
+  check('4 Activity has one "Add update" button', (await p.getByRole('button', { name: /^Add update/ }).count()) === 1);
+  await p.getByRole('button', { name: /^Add update/ }).first().click();
   const dlg = p.getByRole('dialog'); await dlg.waitFor();
   const dateIn = dlg.getByLabel('Date');
   const today = await dateIn.inputValue(); const max = await dateIn.getAttribute('max');
@@ -216,7 +217,7 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   const sloc = d.locations.find((l) => l.id === sjob.locationId);
   await p.goto(`${BASE}/jobs/${sjob.id}?tab=schedule`); await p.getByTestId('project-site').first().waitFor({ timeout: 30000 }).catch(() => {});
   const site = await p.getByTestId('project-site').first().innerText().catch(() => '');
-  check('11 Resources tab shows location, address, Directions (and what3words)', site.includes(sloc.name) && site.includes(sloc.address.split(',')[0]) && /Directions/.test(site) && (!sloc.what3words || site.includes(sloc.what3words)), site.replace(/\n/g, ' · '));
+  check('11 Team & schedule shows location, address, Directions (and what3words)', site.includes(sloc.name) && site.includes(sloc.address.split(',')[0]) && /Directions/.test(site) && (!sloc.what3words || site.includes(sloc.what3words)), site.replace(/\n/g, ' · '));
   await shot(p, 'rel-11-resources-desktop');
   const sb = d.bookings.find((x) => x.jobId === sjob.id);
   await p.goto(`${BASE}/week?d=${sb.date}`); await p.waitForTimeout(2000);
@@ -253,9 +254,9 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   }
   await ph.goto(`${BASE}/jobs/${xjob.id}?tab=extras`); await ph.getByTestId('revised-total').waitFor({ timeout: 30000 }).catch(() => {});
   check('Phone: Extras tab opens', await ph.getByTestId('revised-total').isVisible());
-  await ph.goto(`${BASE}/jobs/${djob.id}?tab=updates`); await ph.getByRole('button', { name: /Project diary/ }).first().click().catch(() => {});
+  await ph.goto(`${BASE}/jobs/${djob.id}?tab=updates`); await ph.getByRole('button', { name: /^Add update/ }).first().click().catch(() => {});
   await ph.getByRole('dialog').waitFor({ timeout: 15000 }).catch(() => {});
-  check('Phone: Project diary dialog with a date', await ph.getByRole('dialog').getByLabel('Date').isVisible().catch(() => false));
+  check('Phone: Add update dialog with a date', await ph.getByRole('dialog').getByLabel('Date').isVisible().catch(() => false));
   await shot(ph, 'rel-phone-project-diary');
 
   // ── Staff (desktop + phone) ──

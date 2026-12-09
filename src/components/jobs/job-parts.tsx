@@ -19,7 +19,8 @@ import { toast } from "@/components/ui/toaster";
 import { MATERIAL_STATUS_LABEL } from "@/components/forms/team-forms";
 
 /** Site address, what3words, access note and instructions — shown to the people booked (never in calendar feeds). */
-export function SharedInstructions({ job: j }: { job: Job }) {
+/** `showAddress={false}`: the address, maps and what3words are shown just above (ProjectSite), so only access, instructions and Edit remain here. */
+export function SharedInstructions({ job: j, showAddress = true }: { job: Job; showAddress?: boolean }) {
   const { data, actions, can } = useStore();
   const [editing, setEditing] = React.useState(false);
   const initial = { siteAddress: j.siteAddress ?? "", what3words: j.what3words ?? "", accessNote: j.accessNote ?? "", sharedNotes: j.sharedNotes ?? "" };
@@ -84,7 +85,15 @@ export function SharedInstructions({ job: j }: { job: Job }) {
         </form>
       ) : (
         <>
-          <SiteActions job={j} />
+          {showAddress ? (
+            <SiteActions job={j} />
+          ) : j.accessNote ? (
+            <div className="rounded-xl bg-amber-500/[0.08] px-3 py-2 ring-1 ring-amber-500/20">
+              <h4 className="text-[14px] font-semibold text-warn-fg">Site access</h4>
+              <p className="whitespace-pre-wrap text-[15px] leading-snug">{j.accessNote}</p>
+            </div>
+          ) : null}
+          {!showAddress && !j.accessNote && !j.sharedNotes ? <p className="text-[15px] text-muted-foreground">No access notes or instructions yet.</p> : null}
           {j.sharedNotes ? (
             <div className="mt-3">
               <h4 className="text-[14.5px] font-semibold">Instructions</h4>
@@ -194,7 +203,7 @@ export function JobCrew({ job: j }: { job: Job }) {
   );
 }
 
-export function JobSchedule({ job: j }: { job: Job }) {
+export function JobSchedule({ job: j, hideAllocate = false }: { job: Job; hideAllocate?: boolean }) {
   const { data, can } = useStore();
   const ui = useUI();
   const today = todayKey();
@@ -233,9 +242,15 @@ export function JobSchedule({ job: j }: { job: Job }) {
     <section className="px-5 py-5 sm:px-6">
       {can("schedule.manage") && !canAllocateTo(j) ? <p className="rounded-xl bg-surface-2 px-4 py-3 text-[15px] text-muted-foreground">{allocationBlockedReason(j)}</p> : null}
       {can("schedule.manage") && canAllocateTo(j) ? (
-        <Button onClick={() => ui.openForm({ form: "booking", jobId: j.id })} className="w-full sm:w-auto">
-          <CalendarPlus /> Allocate Resource
-        </Button>
+        hideAllocate ? (
+          <Button size="sm" variant="secondary" onClick={() => ui.openForm({ form: "booking", jobId: j.id })}>
+            <CalendarPlus /> Add a booking with times
+          </Button>
+        ) : (
+          <Button onClick={() => ui.openForm({ form: "booking", jobId: j.id })} className="w-full sm:w-auto">
+            <CalendarPlus /> Allocate Resource
+          </Button>
+        )
       ) : null}
       <h3 className="mt-5 text-[15px] font-semibold tracking-[-0.01em] text-heading">Allocated resources</h3>
       {upcoming.length ? <ul className="mt-1 divide-y divide-line">{upcoming.map((b) => <Row key={b.id} b={b} />)}</ul> : <p className="mt-2 text-[15px] text-muted-foreground">No one allocated yet.</p>}

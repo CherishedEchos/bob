@@ -34,13 +34,17 @@ export function extrasSummary(job: Pick<Job, "id" | "quotedValue">, variations: 
   return { original: r(job.quotedValue), approved: r(approved), revised: r(job.quotedValue + approved), proposed: r(proposed), count: mine.length };
 }
 
-export function ExtrasPanel({ job }: { job: Job }) {
+export function ExtrasPanel({ job, startAdding }: { job: Job; startAdding?: number }) {
   const { data, can, org } = useStore();
   const list = data.variations.filter((v) => v.jobId === job.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const sum = extrasSummary(job, data.variations, org.finance);
   const defaultVat: Variation["amountsAre"] = org.finance.vatRegistered === false ? "no_vat" : org.finance.pricesAre === "inclusive" ? "inclusive" : org.finance.vatRegistered ? "exclusive" : "no_vat";
   const [adding, setAdding] = React.useState(false);
   const write = can("quotes.write");
+  // "+ Add → Extra" on the project page opens the form straight away.
+  React.useEffect(() => {
+    if (startAdding && write) setAdding(true);
+  }, [startAdding, write]);
 
   return (
     <div className="flex flex-col gap-5">
