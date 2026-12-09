@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { Bot, BookOpen, Building2, CalendarDays, LifeBuoy, Star, CreditCard, UserRound, ChevronRight, Copy, Smartphone, Sparkles, Download, ExternalLink, Globe, Link2, PoundSterling, RotateCcw, ShieldCheck, Unlink, Users } from "lucide-react";
+import { Bot, BookOpen, Building2, CalendarDays, LifeBuoy, Star, CreditCard, UserRound, ChevronRight, Copy, Smartphone, Sparkles, Truck, Download, ExternalLink, Globe, Link2, PoundSterling, RotateCcw, ShieldCheck, Unlink, Users } from "lucide-react";
 import { api, useStore } from "@/lib/store/store";
 import type { Connection, OrgConfig, Snapshot } from "@/lib/types";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
@@ -166,6 +166,7 @@ function SettingsInner() {
         <Section icon={CalendarDays} title="Calendar" subtitle="Show Bob's calendar in Google, Apple or Outlook (read-only).">
           <CalendarSettings />
         </Section>
+        <LogisticsSection />
         <WebsiteFormSection slug={org.slug} />
       </Group>
 
@@ -799,6 +800,38 @@ export default function SettingsPage() {
     <React.Suspense fallback={null}>
       <SettingsInner />
     </React.Suspense>
+  );
+}
+
+/**
+ * Project logistics (optional): material delivery and waste collection on each
+ * project, booked into the calendar. Off unless the owner switches it on;
+ * switching it off hides the sections but keeps every booking already made.
+ */
+function LogisticsSection() {
+  const { org, can, actions } = useStore();
+  if (!can("settings.manage")) return null;
+  const on = !!org.features?.projectLogistics;
+  return (
+    <Section icon={Truck} title="Deliveries & waste collection" subtitle={on ? "On · booked from each project" : "Off"}>
+      <label className="flex items-start gap-3 rounded-xl bg-surface-2 p-3.5">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={async (e) => {
+            const r = await actions.run("setPilotFeature", { feature: "projectLogistics", on: e.target.checked });
+            toast(r.ok ? (e.target.checked ? "Deliveries & waste collection switched on" : "Deliveries & waste collection switched off") : "Couldn't change it", r.ok ? "success" : "error");
+          }}
+          className="mt-1 size-4 accent-[var(--color-accent)]"
+        />
+        <span>
+          <span className="block text-[15.5px] font-semibold">Project logistics</span>
+          <span className="block text-[14.5px] text-muted-foreground">
+            Add a material delivery and a waste collection to any project. They go in the calendar with the project&apos;s colour, and you can mark team members as Delivery or Waste collection. Switching it off hides these sections; bookings already made stay in the calendar.
+          </span>
+        </span>
+      </label>
+    </Section>
   );
 }
 

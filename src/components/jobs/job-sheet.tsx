@@ -1,5 +1,6 @@
 "use client";
 
+import { ProjectLogisticsPanel } from "./logistics";
 import { ProjectSite } from "@/components/locations/locations";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -215,6 +216,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
                 ) : null}
               </div>
               <ProjectSchedulePanel job={j} />
+              <ProjectLogisticsPanel job={j} />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center xl:justify-end [&>*]:min-w-0">

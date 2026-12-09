@@ -28,7 +28,7 @@ import { invoiceFollowUp, isInvoiceRequest, runInvoice, startInvoice, type Invoi
 import { requestAction } from "./actions";
 import { runReadTool } from "./tools";
 import { findTender, lostDates, tenders } from "./tools-tenders";
-import { NEEDS_ORDERING, WHO_IS_ON, needsOrdering, whoIsOn } from "./schedule-answers";
+import { NEEDS_ORDERING, WHO_IS_ON, isLogisticsQuestion, logisticsAnswer, needsOrdering, whoIsOn } from "./schedule-answers";
 import { friendlyError } from "./friendly";
 import { commercialFigures, commercialRows } from "@/server/services/commercial";
 import { HANDOVER_REQUEST, OUTSTANDING_ON, jobOutstanding, MERCHANTS_TO_CONTACT, NEEDS_QUOTING, ON_HOLIDAY, PRIORITISE, READY_TO_INVOICE, WHO_IS_AVAILABLE, handoverHelp, merchantsToContact, DOUBLE_BOOKED, doubleBookings, needsQuoting, onHoliday, personPriorities, readyToInvoice, whoIsAvailable } from "./extra-answers";
@@ -419,6 +419,10 @@ async function route(t: Turn, text: string, lower: string) {
   }
   if (BATCH_REPLY_ALL.test(lower)) return batchReplies(t, [...outstandingIds(t.ctx), ...callbackIds(t.ctx)], "outstanding");
   // Schedule and order lists (read-only, from Bob's own records).
+  if (isLogisticsQuestion(lower)) {
+    const a = logisticsAnswer(t.ctx, lower);
+    return say(t, a.text, a.chips ? { chips: a.chips } : undefined);
+  }
   if (NEEDS_ORDERING.test(lower)) {
     const a = needsOrdering(t.ctx);
     return say(t, a.text, a.chips ? { chips: a.chips } : undefined);

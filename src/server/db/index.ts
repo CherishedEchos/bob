@@ -80,6 +80,8 @@ export const TABLES = {
   people: {
     name: "text", kind: "text", company: "text", trade: "text", phone: "text", email: "text", userId: "text",
     archivedAt: "text", createdAt: "text",
+    // Project logistics (added Dec 2026, additive, nullable): operational responsibilities, e.g. ["fitter","delivery"].
+    responsibilities: "json",
   },
   bookings: {
     jobId: "text", date: "text", endDate: "text", startTime: "text", endTime: "text", personIds: "json", notes: "text",
@@ -88,6 +90,9 @@ export const TABLES = {
     title: "text",
     // Task scheduled in the diary (added Dec 2026, additive, nullable): at most one slot per task.
     taskId: "text",
+    // Project logistics (added Dec 2026, additive, nullable): "delivery" | "waste" (unset = project work),
+    // the project date it was planned against, and whether the date was suggested or agreed.
+    kind: "text", anchorDate: "text", dateMode: "text",
   },
   materials: {
     jobId: "text", item: "text", quantity: "text", supplier: "text", neededBy: "text", status: "text",

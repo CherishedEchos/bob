@@ -7,7 +7,8 @@
  */
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CalendarClock, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Mic, Square, SquareCheck } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Mic, Recycle, Square, SquareCheck, Truck } from "lucide-react";
+import { LOGISTICS_LABEL, LOGISTICS_SHORT } from "@/lib/logistics";
 import { useRouter } from "next/navigation";
 import { useUI } from "@/lib/store/ui";
 import { useBob } from "@/lib/bob/provider";
@@ -105,7 +106,16 @@ export function BookingBlock({
   const days = bookingDays(b);
   const time = formatTimeRange(b.startTime, b.endTime);
   const label = bookingLabel(b, job);
-  const heading = entry ? { primary: label, secondary: job ? projectHeading(job, data.locations).primary : undefined } : projectHeading(job, data.locations);
+  // Delivery / waste collection: same project colour (bar, text), but on a white card with its own icon,
+  // so it reads as "for this project" yet is never mistaken for the installation itself.
+  const logistics = b.kind;
+  const LogIcon = logistics === "waste" ? Recycle : Truck;
+  const projHeading = projectHeading(job, data.locations);
+  const heading = entry
+    ? { primary: label, secondary: job ? projHeading.primary : undefined }
+    : logistics
+      ? { primary: `${LOGISTICS_SHORT[logistics]} · ${projHeading.primary}`, secondary: projHeading.secondary ?? job?.customerName }
+      : projHeading;
   const [tip, setTip] = React.useState<{ x: number; y: number; above: boolean } | null>(null);
   // "Unassigned" is a project allocation with nobody on it; an entry with nobody is for everyone.
   const unassigned = !who.length && !entry;
@@ -117,7 +127,8 @@ export function BookingBlock({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       data-task={b.taskId ? (taskDone ? "done" : "open") : undefined}
-      aria-label={`${b.taskId ? `Task${taskDone ? " (done)" : ""}: ${label}${job ? `, ${job.title}` : ""}` : entry ? `Calendar entry: ${label}${job ? `, ${job.title}` : ""}` : `${job?.title ?? "Job"}, ${job?.customerName ?? ""}, ${town}`}, ${time}${days.length > 1 ? `, ${formatDayShort(days[0])} to ${formatDayShort(days.at(-1)!)}` : ""}, ${unassigned ? "nobody assigned" : who.length ? who.map((p) => p.name).join(", ") : "everyone"}${conflict ? `. Clash: ${conflict}` : ""}`}
+      data-logistics={logistics}
+      aria-label={`${logistics ? `${LOGISTICS_LABEL[logistics]}: ` : ""}${b.taskId ? `Task${taskDone ? " (done)" : ""}: ${label}${job ? `, ${job.title}` : ""}` : entry ? `Calendar entry: ${label}${job ? `, ${job.title}` : ""}` : `${job?.title ?? "Job"}, ${job?.customerName ?? ""}, ${town}`}, ${time}${days.length > 1 ? `, ${formatDayShort(days[0])} to ${formatDayShort(days.at(-1)!)}` : ""}, ${unassigned ? "nobody assigned" : who.length ? who.map((p) => p.name).join(", ") : "everyone"}${conflict ? `. Clash: ${conflict}` : ""}`}
       onMouseEnter={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         const above = r.bottom + 170 > window.innerHeight;
@@ -127,7 +138,7 @@ export function BookingBlock({
       onFocus={() => setTip(null)}
       className={cn(
         "@container group relative flex h-full w-full min-w-0 flex-col justify-center overflow-hidden rounded-[5px] text-left ring-1 ring-inset transition-[box-shadow,opacity] duration-100 hover:shadow-[0_1px_2px_rgb(17_17_17/0.06),0_2px_6px_-2px_rgb(17_17_17/0.08)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-copper-500",
-        unassigned ? "bg-[#fffaf0] ring-[#ecd29c] [background-image:repeating-linear-gradient(135deg,transparent_0_7px,rgb(209_138_28/0.07)_7px_14px)]" : tone.card,
+        unassigned ? "bg-[#fffaf0] ring-[#ecd29c] [background-image:repeating-linear-gradient(135deg,transparent_0_7px,rgb(209_138_28/0.07)_7px_14px)]" : logistics ? "bg-card ring-line-strong hover:ring-foreground/25" : tone.card,
         conflict && "ring-2 ring-destructive/70",
         continuesBefore && "rounded-l-none",
         continuesAfter && "rounded-r-none",
@@ -143,6 +154,8 @@ export function BookingBlock({
           taskDone ? <SquareCheck aria-hidden className="size-3 shrink-0 text-good-fg" /> : <Square aria-hidden className={cn("size-3 shrink-0", tone.text)} />
         ) : entry ? (
           <CalendarClock aria-hidden className={cn("size-3 shrink-0", tone.text)} />
+        ) : logistics ? (
+          <LogIcon aria-hidden className={cn("shrink-0", compact ? "size-3" : "size-3.5", unassigned ? "text-[#8a5c0a]" : tone.text)} />
         ) : null}
         <span className={cn("min-w-0 flex-1 truncate font-semibold leading-[1.25] tracking-[-0.005em] @max-[40px]:sr-only", compact ? "text-[12.5px]" : "text-[14px]", unassigned ? "text-[#6e4a0c]" : tone.text, taskDone && "font-normal line-through opacity-70")}>{heading.primary}</span>
         {b.taskId && !compact ? <span className="shrink-0 rounded bg-white/70 px-1 text-[11px] font-semibold uppercase tracking-wide text-foreground/60 @max-[110px]:hidden">Task</span> : null}
@@ -170,7 +183,7 @@ export function BookingBlock({
       )}
       {tip && typeof document !== "undefined" ? createPortal(
         <span role="tooltip" className="pointer-events-none fixed z-[60] w-[288px] rounded-lg bg-popover px-3 py-2.5 text-left text-[13.5px] leading-snug text-foreground shadow-[var(--shadow-lg)] ring-1 ring-line-strong" style={{ left: tip.x, top: tip.y, transform: tip.above ? "translateY(-100%)" : undefined }}>
-          <span className="block font-semibold text-heading">{b.taskId ? `Task${taskDone ? " (done)" : ""}: ${label}` : entry ? label : job?.title ?? "Project"}</span>
+          <span className="block font-semibold text-heading">{b.taskId ? `Task${taskDone ? " (done)" : ""}: ${label}` : entry ? label : logistics ? `${LOGISTICS_LABEL[logistics]} · ${job?.title ?? "Project"}` : job?.title ?? "Project"}</span>
           {job ? <span className="block text-muted-foreground">{[job.customerName, siteName(job, data.locations), job.siteAddress && job.siteAddress !== siteName(job, data.locations) ? job.siteAddress : ""].filter(Boolean).join(" · ")}</span> : null}
           <span className="mt-1 block tabular">
             {days.length > 1 ? `${formatDayShort(days[0])} – ${formatDayShort(days.at(-1)!)} · ` : `${formatDayShort(b.date)} · `}

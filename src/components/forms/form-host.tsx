@@ -24,6 +24,9 @@ import { toast } from "@/components/ui/toaster";
 import { BillForm, MaterialForm, MerchantForm, PersonForm } from "./team-forms";
 import { BookingOrTaskForm, TaskSlotForm } from "./task-slot-form";
 import { LocationForm, LocationPicker, type SiteChoice } from "@/components/locations/locations";
+import { ClashList, LogisticsFields, draftInput, emptyDraft, type LogisticsDraft } from "@/components/jobs/logistics";
+import { LOGISTICS_KINDS, LOGISTICS_LABEL, logisticsEnabled } from "@/lib/logistics";
+import { AlertTriangle } from "lucide-react";
 
 const TITLES: Record<FormPrefill["form"], [string, string]> = {
   job: ["New project", "Add the basics now — you can fill in the rest later."],
@@ -46,11 +49,19 @@ const TITLES: Record<FormPrefill["form"], [string, string]> = {
 
 export function FormHost() {
   const ui = useUI();
+  const { data } = useStore();
   const form = ui.form;
+  // Opening a delivery or waste collection from the calendar: say so in the title.
+  const logisticsKind = form?.form === "booking" && form.bookingId ? data.bookings.find((x) => x.id === form.bookingId)?.kind : undefined;
+  const [title, description] = logisticsKind
+    ? [LOGISTICS_LABEL[logisticsKind], "Change the day, time or who's doing it. The project's own dates aren't changed."]
+    : form
+      ? TITLES[form.form]
+      : ["", ""];
   return (
     <Dialog open={!!form} onOpenChange={(o) => !o && ui.closeForm()}>
       {form ? (
-        <DialogContent title={TITLES[form.form][0]} description={TITLES[form.form][1]}>
+        <DialogContent title={title} description={description}>
           {form.form === "job" ? <JobForm prefill={form} /> : null}
           {form.form === "payment" ? <PaymentForm prefill={form} /> : null}
           {form.form === "reminder" ? <ReminderForm prefill={form} /> : null}
@@ -114,7 +125,11 @@ const townOf = (address: string) => {
 };
 
 function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }) {
-  const { actions, data } = useStore();
+  const { actions, data, org, can } = useStore();
+  // Project logistics (optional feature): delivery + waste collection, booked when the project is saved.
+  const logisticsOn = logisticsEnabled(org) && can("schedule.manage");
+  const [logistics, setLogistics] = React.useState<LogisticsDraft>(emptyDraft);
+  const [logisticsClashes, setLogisticsClashes] = React.useState<{ logistics?: "delivery" | "waste"; kind?: "booking" | "absence"; personName: string; jobTitle: string; when: string }[] | null>(null);
   const ui = useUI();
   const v = prefill.values ?? {};
   const f = useFormState({
@@ -147,9 +162,19 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
   };
   React.useEffect(() => setSite(null), [values.customerId]);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const wantsLogistics = logisticsOn && values.status !== "quoted" && LOGISTICS_KINDS.some((k) => logistics[k].required);
+  const logisticsInput = () => draftInput(logistics, { startDate: values.startDate || undefined, endDate: values.endDate || values.startDate || undefined });
+  const submit = async (e: React.FormEvent | null, confirmOverlap = false) => {
+    e?.preventDefault();
     f.setBusy(true);
+    // Check the delivery/collection team for clashes before anything is saved.
+    if (wantsLogistics && !confirmOverlap) {
+      const check = await actions.run<{ clashes: NonNullable<typeof logisticsClashes> }>("checkLogistics", { input: logisticsInput() });
+      if (check.ok && check.value.clashes.length) {
+        f.setBusy(false);
+        return setLogisticsClashes(check.value.clashes);
+      }
+    }
     const res = await actions.createJob({
       ...values,
       customerId: values.customerId || undefined,
@@ -158,8 +183,19 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
       ...(site && "locationId" in site ? { locationId: site.locationId } : {}),
       ...(site && "newLocation" in site ? { newLocation: site.newLocation, siteAddress: "", what3words: "" } : {}),
     });
+    if (!res.ok) {
+      f.setBusy(false);
+      return f.setErrors(res.errors);
+    }
+    if (wantsLogistics) {
+      const saved = await actions.run("saveProjectLogistics", { jobId: res.value.id, input: { ...logisticsInput(), confirmOverlap: true } });
+      f.setBusy(false);
+      if (!saved.ok) toast(`Project added, but the delivery/collection wasn't booked: ${Object.values(saved.errors)[0] ?? "try again from the project"}`, "error");
+      else toast(`Project added for ${res.value.customerName}, with its delivery and collection in the calendar`);
+      ui.closeForm();
+      return ui.openJob(res.value.id);
+    }
     f.setBusy(false);
-    if (!res.ok) return f.setErrors(res.errors);
     toast(`Project added for ${res.value.customerName} — schedule it from the project`);
     ui.closeForm();
     ui.openJob(res.value.id);
@@ -258,6 +294,35 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
         <Field label="Finish date (optional)" htmlFor="jf-end" error={errors.endDate}>
           <Input id="jf-end" type="date" value={values.endDate} onChange={set("endDate")} />
         </Field>
+        {logisticsOn ? (
+          <div className="sm:col-span-2">
+            <LogisticsFields
+              value={logistics}
+              onChange={(d) => {
+                setLogisticsClashes(null);
+                setLogistics(d);
+              }}
+              dates={{ title: values.title || "This project", startDate: values.startDate || undefined, endDate: values.endDate || values.startDate || undefined }}
+              status={values.status as never}
+            />
+            {logisticsClashes ? (
+              <div role="alert" className="mt-3 rounded-lg bg-amber-500/10 p-3.5 ring-1 ring-amber-500/30">
+                <p className="flex items-start gap-2 text-[15px] font-semibold text-warn-fg">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> Scheduling conflict
+                </p>
+                <ClashList clashes={logisticsClashes} />
+                <div className="mt-3 flex flex-wrap gap-2 pl-6">
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setLogisticsClashes(null)}>
+                    Change it
+                  </Button>
+                  <Button type="button" size="sm" disabled={f.busy} onClick={() => void submit(null, true)}>
+                    Save anyway
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         {parseFloat(values.depositRequired || "0") > 0 ? (
           <Field label="Deposit due (optional)" htmlFor="jf-ddue" error={errors.depositDueDate}>
             <Input id="jf-ddue" type="date" value={values.depositDueDate} onChange={set("depositDueDate")} />

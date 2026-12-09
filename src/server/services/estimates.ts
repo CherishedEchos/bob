@@ -136,12 +136,12 @@ export function saveRateCard(ctx: Ctx, raw: unknown): Result<RateCard> {
 /** Owner only: switch a pilot feature on or off for this workspace. */
 export function setPilotFeature(ctx: Ctx, feature: unknown, on: unknown): Result<OrgConfig["features"]> {
   if (!can(ctx.role, "settings.manage")) return fail("forbidden", "Only the owner can switch pilot features on or off.");
-  if (feature !== "roughEstimates" && feature !== "conceptDesigns") return fail("invalid", "Unknown feature");
+  if (feature !== "roughEstimates" && feature !== "conceptDesigns" && feature !== "projectLogistics") return fail("invalid", "Unknown feature");
   const cfg = currentConfig(ctx);
   const features = { ...cfg.features, [feature]: on === true };
   return tx(() => {
     writeConfig(ctx, { ...cfg, features });
-    audit(ctx, "settings.pilot_feature", `${feature === "roughEstimates" ? "Rough estimates" : "Concept designs"} switched ${on === true ? "on" : "off"}`);
+    audit(ctx, "settings.pilot_feature", `${feature === "roughEstimates" ? "Rough estimates" : feature === "projectLogistics" ? "Project logistics" : "Concept designs"} switched ${on === true ? "on" : "off"}`);
     return ok(features);
   });
 }

@@ -29,6 +29,8 @@ import { toast } from "@/components/ui/toaster";
 import { PeopleStack, jobTone } from "@/components/common/people";
 import { firstName } from "@/components/diary/shared";
 import { bookingLabel } from "@/lib/schedule";
+import { LOGISTICS_ICON } from "@/components/jobs/logistics";
+import { LOGISTICS_SHORT, logisticsEnabled } from "@/lib/logistics";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -212,6 +214,9 @@ export default function HomePage() {
             </div>
           </section>
 
+          {/* Deliveries and waste collections for the next week (Project logistics, when switched on) */}
+          {logisticsEnabled(org) && can("schedule.read") ? <UpcomingLogistics /> : null}
+
           {/* Your own overdue and due-today tasks (the only task list here); hidden when there are none */}
           <YourTodos />
         </div>
@@ -236,7 +241,11 @@ export default function HomePage() {
                   {list.slice(0, 4).map((b) => (
                     <li key={b.id}>
                       <button type="button" onClick={() => openItem(b)} aria-label={itemLabel(b)} className="flex w-full items-start gap-2 text-left">
-                        <span aria-hidden className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", b.personIds.length ? jobTone(b.jobId).dot : "bg-warning")} />
+                        {b.kind ? (
+                          React.createElement(LOGISTICS_ICON[b.kind], { "aria-hidden": true, className: cn("mt-1 size-3.5 shrink-0", b.personIds.length ? jobTone(b.jobId).text : "text-warn-fg") })
+                        ) : (
+                          <span aria-hidden className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", b.personIds.length ? jobTone(b.jobId).dot : "bg-warning")} />
+                        )}
                         <span className="min-w-0 text-[15px] font-medium leading-snug text-heading hover:text-accent-fg">{bookingLabel(b, jobs.get(b.jobId))}</span>
                       </button>
                     </li>
@@ -275,6 +284,86 @@ export default function HomePage() {
       </section>
       <p className="sr-only">{org.name}</p>
     </div>
+  );
+}
+
+/**
+ * Deliveries and waste collections in the next seven days: one calm list,
+ * day first, then the project and who's doing it (or Unassigned). Opens the
+ * booking for Admins, the project for everyone else.
+ */
+function UpcomingLogistics() {
+  const { data, can } = useStore();
+  const ui = useUI();
+  const today = todayKey();
+  const end = addDays(today, 6);
+  const jobs = new Map(data.jobs.map((j) => [j.id, j]));
+  const people = new Map(data.people.map((p) => [p.id, p]));
+  const list = data.bookings.filter((b) => b.kind && b.date >= today && b.date <= end).sort((a, b) => a.date.localeCompare(b.date) || (a.startTime ?? "").localeCompare(b.startTime ?? ""));
+  const unassigned = list.filter((b) => !b.personIds.length).length;
+  const deliveries = list.filter((b) => b.kind === "delivery").length;
+  const day = (d: string) => (d === today ? "Today" : d === addDays(today, 1) ? "Tomorrow" : new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric" }));
+  return (
+    <section aria-labelledby="logistics-h" className="panel overflow-hidden">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5 sm:px-6">
+        <div className="min-w-0">
+          <h2 id="logistics-h" className="t-section">
+            Deliveries &amp; collections
+          </h2>
+          <p className="text-[13.5px] text-subtle">
+            Next 7 days · {deliveries} {deliveries === 1 ? "delivery" : "deliveries"}, {list.length - deliveries} {list.length - deliveries === 1 ? "collection" : "collections"}
+            {unassigned ? <span className="font-medium text-warn-fg"> · {unassigned} unassigned</span> : null}
+          </p>
+        </div>
+      </div>
+      {list.length ? (
+        <ul className="divide-y divide-line">
+          {list.slice(0, 6).map((b) => {
+            const job = jobs.get(b.jobId);
+            const Icon = LOGISTICS_ICON[b.kind!];
+            const who = b.personIds.map((id) => people.get(id)?.name).filter(Boolean) as string[];
+            return (
+              <li key={b.id}>
+                <button
+                  type="button"
+                  onClick={() => (can("schedule.manage") ? ui.openForm({ form: "booking", bookingId: b.id }) : job ? ui.openJob(job.id) : undefined)}
+                  aria-label={`${LOGISTICS_SHORT[b.kind!]}, ${day(b.date)}: ${job?.title ?? "project"}, ${who.length ? who.join(", ") : "unassigned"}`}
+                  className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-surface-2 sm:px-6"
+                >
+                  <span className={cn("grid size-8 shrink-0 place-items-center rounded-md ring-1 ring-line", jobTone(b.jobId).card)}>
+                    <Icon className={cn("size-4", jobTone(b.jobId).text)} aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold leading-snug text-heading">
+                      {LOGISTICS_SHORT[b.kind!]} · {job?.title ?? "Project"}
+                    </span>
+                    <span className="block truncate text-[13.5px] text-muted-foreground">
+                      {day(b.date)}
+                      {b.startTime ? ` · ${formatTimeRange(b.startTime, b.endTime)}` : ""}
+                      {jobTown(job) ? ` · ${jobTown(job)}` : ""}
+                    </span>
+                  </span>
+                  {who.length ? (
+                    <span className="max-w-[110px] shrink-0 truncate text-[13.5px] text-foreground/80">{who.map((n) => firstName(n)).join(", ")}</span>
+                  ) : (
+                    <span className="shrink-0 rounded-md bg-warning/15 px-2 py-0.5 text-[12.5px] font-semibold text-warn-fg">Unassigned</span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+          {list.length > 6 ? (
+            <li className="px-5 py-2.5 text-[13.5px] sm:px-6">
+              <Link href="/week" className="font-medium text-muted-foreground hover:text-heading">
+                +{list.length - 6} more in the calendar
+              </Link>
+            </li>
+          ) : null}
+        </ul>
+      ) : (
+        <p className="px-5 py-4 text-[14.5px] text-subtle sm:px-6">No deliveries or collections in the next 7 days.</p>
+      )}
+    </section>
   );
 }
 

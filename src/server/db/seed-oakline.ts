@@ -43,6 +43,8 @@ export const OAKLINE_ORG: OrgConfig = {
   // database is rebuilt whenever the free service restarts, so the hard monthly cap
   // is the spend limit on the preview's own Anthropic API key.
   ai: { monthlyLimitUsd: 15, warnAtPercent: 80 },
+  // Optional features switched on for this preview business only.
+  features: { projectLogistics: true },
   finance: { vatRegistered: true, vatRate: 20, defaultPaymentTermsDays: 14, pricesAre: "exclusive" },
   dataMode: "sample",
   isDemo: true,
@@ -298,20 +300,21 @@ export function buildOaklineScenario(timeZone = DEFAULT_TIME_ZONE) {
   ];
 
   /* -------------------------------- Team -------------------------------- */
-  const team: { key: string; name: string; kind: Person["kind"]; trade: string; company?: string; email?: string; userId?: string }[] = [
-    { key: "matt", name: "Matt Ellison", kind: "employee", trade: "Owner · floor layer", userId: "usr_okl_matt" },
+  const team: { key: string; name: string; kind: Person["kind"]; trade: string; company?: string; email?: string; userId?: string; responsibilities?: Person["responsibilities"] }[] = [
+    { key: "matt", name: "Matt Ellison", kind: "employee", trade: "Owner · floor layer", userId: "usr_okl_matt", responsibilities: ["fitter"] },
     { key: "grace", name: "Grace Whitlow", kind: "employee", trade: "Office & estimating", userId: "usr_okl_grace" },
-    { key: "ryo", name: "Ryo Tanaka", kind: "employee", trade: "Floor layer", userId: "usr_okl_ryo" },
-    { key: "jade", name: "Jade Morrow", kind: "employee", trade: "Carpet fitter" },
-    { key: "noah", name: "Noah Sutton", kind: "employee", trade: "Apprentice fitter" },
+    { key: "ryo", name: "Ryo Tanaka", kind: "employee", trade: "Floor layer", userId: "usr_okl_ryo", responsibilities: ["fitter", "delivery"] },
+    { key: "jade", name: "Jade Morrow", kind: "employee", trade: "Carpet fitter", responsibilities: ["fitter", "delivery"] },
+    { key: "noah", name: "Noah Sutton", kind: "employee", trade: "Apprentice fitter", responsibilities: ["fitter", "delivery", "waste"] },
     { key: "lewis", name: "Lewis Grant", kind: "subcontractor", trade: "Screeding", company: "LG Screeding", email: OAKLINE_WORKER_EMAIL },
-    { key: "aisha", name: "Aisha Bello", kind: "subcontractor", trade: "Floor sanding", company: "Bello Floor Sanding", email: "aisha@bello-sanding.example" },
+    { key: "aisha", name: "Aisha Bello", kind: "subcontractor", trade: "Floor sanding", company: "Bello Floor Sanding", email: "aisha@bello-sanding.example", responsibilities: ["fitter"] },
+    { key: "dan", name: "Dan Pryor", kind: "subcontractor", trade: "Waste removal", company: "Guildford Waste Services", email: "dan@guildford-waste.example", responsibilities: ["waste"] },
   ];
   let teamPhone = 870;
   const people: Person[] = team.map((p) => ({
     id: per(p.key), name: p.name, kind: p.kind, trade: p.trade, company: p.company,
     email: p.email ?? `${p.name.split(" ")[0].toLowerCase()}@oakline.example`,
-    phone: `07700 900${String(teamPhone++ % 1000).padStart(3, "0")}`, userId: p.userId, createdAt: now,
+    phone: `07700 900${String(teamPhone++ % 1000).padStart(3, "0")}`, userId: p.userId, createdAt: now, responsibilities: p.responsibilities,
   }));
 
   const b = (key: string, jobKey: string, start: number, end: number | null, times: [string, string] | null, who: string[], notes?: string): Booking => ({
@@ -427,6 +430,32 @@ export function seedOaklineData(db: DatabaseSync, insert: InsertFn, orgId: strin
   const rows = db.prepare("SELECT job_id AS jobId, MIN(date) AS first, MAX(COALESCE(end_date, date)) AS last FROM bookings WHERE org_id = ? GROUP BY job_id").all(orgId) as { jobId: string; first: string; last: string }[];
   for (const r of rows)
     db.prepare("UPDATE jobs SET start_date = CASE WHEN start_date IS NULL OR start_date > ? THEN ? ELSE start_date END, end_date = CASE WHEN end_date IS NULL OR end_date < ? THEN ? ELSE end_date END WHERE org_id = ? AND id = ?").run(r.first, r.first, r.last, r.last, orgId, r.jobId);
+
+  // Project logistics: deliveries before projects start and waste collections at completion, planned
+  // against each project's (final) dates. One is unassigned, and one is flagged because the project's
+  // start moved after the delivery was agreed (Bob suggests a new date; nothing moves until confirmed).
+  const jobDates = new Map((db.prepare("SELECT id, start_date AS s, end_date AS e FROM jobs WHERE org_id = ?").all(orgId) as { id: string; s: string | null; e: string | null }[]).map((r) => [r.id, r]));
+  const logi: [string, "delivery" | "waste", number, string[], [string, string] | null, string, number?][] = [
+    ["oak_woking", "delivery", 0, ["noah"], ["08:00", "09:30"], "Oak, adhesive and scotia from Wey Valley — unload into the garage."],
+    ["oak_woking", "waste", 0, ["dan"], ["15:00", "16:00"], "Offcuts and packaging."],
+    ["lvt_guildford", "waste", 0, [], ["14:00", "15:30"], "Uplifted ceramic tiles — about 14 bags."],
+    ["dental_woking", "waste", 2, ["dan"], ["07:30", "08:30"], "Old vinyl from both surgeries. Agreed for the Monday after so the practice is open as normal."],
+    ["carpet_farnham", "delivery", 0, ["jade"], ["08:00", "09:00"], "Carpet and underlay from Northgate — 4m roll needs two people.", -3],
+    ["carpet_farnham", "waste", 0, [], null, "Old carpet and gripper."],
+  ];
+  for (const [jobKey, kind, extra, who, times, notes, movedBy] of logi) {
+    const d = jobDates.get(s.job(jobKey));
+    const anchor = kind === "delivery" ? d?.s : d?.e ?? d?.s;
+    if (!anchor) continue;
+    // Planned against an earlier start (movedBy days): the project has since moved, so it's flagged.
+    const plannedAgainst = movedBy ? addDays(anchor, movedBy) : anchor;
+    const date = addDays(kind === "delivery" ? addDays(plannedAgainst, -1) : plannedAgainst, extra);
+    insert(db, "bookings", orgId, {
+      id: `${K}_bk_${kind}_${jobKey}`, jobId: s.job(jobKey), date, startTime: times?.[0], endTime: times?.[1], personIds: who.map(s.per), notes,
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), createdBy: OAKLINE_USERS[1].name,
+      kind, anchorDate: plannedAgainst, dateMode: extra || movedBy ? "agreed" : "suggested",
+    } as Booking);
+  }
 
   // The subcontractor who has accepted their invite (a fictional My work login), and one invite not yet accepted.
   const now = new Date().toISOString();

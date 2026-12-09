@@ -18,7 +18,8 @@
  */
 import { useStore } from "@/lib/store/store";
 import * as React from "react";
-import { AlertTriangle, CalendarRange, ChevronDown, UsersRound } from "lucide-react";
+import { AlertTriangle, CalendarRange, ChevronDown, Recycle, Truck, UsersRound } from "lucide-react";
+import { logisticsEnabled } from "@/lib/logistics";
 import { addDays, formatDayLong, formatDayShort } from "@/lib/dates";
 import { calendarDays } from "@/lib/extensions";
 import { allocatedIn, layoutSegments, plannedProjects, undatedLiveProjects, type Conflict, type DiaryDisplay, type DiaryPeriod, type PlannedProject } from "@/lib/diary";
@@ -269,6 +270,7 @@ function ProjectRow({ p, days, today, cols, month, allocated, onOpen }: { p: Pla
 
 function Key({ display }: { display: DiaryDisplay }) {
   const sw = "inline-block h-2.5 w-4 shrink-0 rounded-[3px]";
+  const { org } = useStore();
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-card px-4 py-1.5 text-[12px] text-subtle">
       {display !== "team" ? (
@@ -284,8 +286,14 @@ function Key({ display }: { display: DiaryDisplay }) {
       {display !== "projects" ? (
         <>
           <span className="inline-flex items-center gap-1.5">
-            <span className={cn(sw, "relative overflow-hidden bg-surface-3")}><span className="absolute inset-y-0 left-0 w-[3px] bg-subtle" /></span> Allocation, in its project&apos;s colour
+            <span className={cn(sw, "relative overflow-hidden bg-surface-3")}><span className="absolute inset-y-0 left-0 w-[3px] bg-subtle" /></span> {logisticsEnabled(org) ? "Installation" : "Allocation"}, in its project&apos;s colour
           </span>
+          {logisticsEnabled(org) ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className={cn(sw, "relative overflow-hidden bg-card ring-1 ring-inset ring-line-strong")}><span className="absolute inset-y-0 left-0 w-[3px] bg-subtle" /></span>
+              <Truck className="size-3" aria-hidden /> Delivery · <Recycle className="size-3" aria-hidden /> Waste collection (white, same project colour)
+            </span>
+          ) : null}
           <span className="inline-flex items-center gap-1.5">
             <span className={cn(sw, "bg-[#f3f0fa] ring-1 ring-inset ring-[#e0d9f3]")} /> Holiday or unavailable
           </span>

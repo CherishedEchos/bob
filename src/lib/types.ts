@@ -62,7 +62,7 @@ export interface OrgConfig {
   /** Prices Bob may use for rough estimates (Settings → Prices for estimates). Nothing is assumed when unset. */
   pricing?: RateCard;
   /** Optional pilot features, off unless switched on for this workspace. */
-  features?: { roughEstimates?: boolean; conceptDesigns?: boolean };
+  features?: { roughEstimates?: boolean; conceptDesigns?: boolean; projectLogistics?: boolean };
 }
 
 /** A workspace's own prices. Every figure is entered by the business; Bob never invents one. */
@@ -391,7 +391,17 @@ export interface Person {
   userId?: ID;
   archivedAt?: string;
   createdAt: string;
+  /**
+   * Operational responsibilities (Project logistics): what they can be put on — fitting, deliveries,
+   * waste collections. Several allowed. Never affects Admin/Staff access.
+   */
+  responsibilities?: Responsibility[];
 }
+
+export type Responsibility = "fitter" | "delivery" | "waste";
+
+/** Project logistics booking types. A booking without a kind is ordinary project work (installation). */
+export type LogisticsKind = "delivery" | "waste";
 
 export type InviteState = "not_invited" | "pending" | "accepted" | "expired" | "revoked";
 
@@ -446,6 +456,12 @@ export interface Booking {
   createdBy: string;
   /** Set = this slot schedules a task (at most one slot per task). The task stays the record; done is the task's. */
   taskId?: ID;
+  /** Project logistics: a material delivery or waste collection for the project (at most one of each per project). */
+  kind?: LogisticsKind;
+  /** The project date this logistics booking was planned against (start for a delivery, finish for a collection). */
+  anchorDate?: string;
+  /** "suggested": Bob's suggested date was kept; "agreed": a date someone chose or confirmed. Never moved silently. */
+  dateMode?: "suggested" | "agreed";
 }
 
 export type MaterialStatus = "to_order" | "ordered" | "on_site";

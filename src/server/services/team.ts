@@ -26,6 +26,7 @@ import { isPlatformAdminUser } from "@/server/auth/platform";
 import { latestDeliveries } from "@/server/mail";
 import { audit, getCustomer, getJob, listJobs } from "./records";
 import { ABSENCE_LABEL, absenceClashes, absenceWhen } from "./absences";
+import { LOGISTICS_LABEL, LOGISTICS_SHORT, anchorFor, earliestDate, logisticsBlockedReason } from "@/lib/logistics";
 
 const now = () => new Date().toISOString();
 const INVITE_DAYS = 7;
@@ -456,7 +457,7 @@ export function findClashes(ctx: Ctx, draft: Pick<Booking, "date" | "endDate" | 
         personId: pid,
         personName: people.get(pid)?.name ?? "Someone",
         bookingId: other.id,
-        jobTitle: j ? `${j.title} · ${j.customerName}` : "another project",
+        jobTitle: j ? `${other.kind ? `${LOGISTICS_SHORT[other.kind].toLowerCase()} for ` : ""}${j.title} · ${j.customerName}` : other.title ?? "another project",
         when: `${formatDayShort(days[0])}${days.length > 1 ? `–${formatDayShort(days.at(-1)!)}` : ""}, ${formatTimeRange(other.startTime, other.endTime)}`,
       });
     }
@@ -498,11 +499,20 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
   if (v.jobId && !job) return fail("not_found", "Project not found", { jobId: "Pick a project" });
   if (!entry) {
     if (!job) return fail("invalid", "Pick a project to allocate people to.", { jobId: "Pick a project" });
-    const blocked = allocationBlockedReason(job);
+    // A waste collection can follow a completed project; other work needs a live project.
+    const isLogisticsSlot = !!(v.id && scoped(ctx).get<Booking>("bookings", v.id)?.kind);
+    const blocked = isLogisticsSlot ? logisticsBlockedReason(job) : allocationBlockedReason(job);
     if (blocked) return fail("invalid", blocked, { jobId: "Choose a live project" });
   }
   const existing = v.id ? scoped(ctx).get<Booking>("bookings", v.id) : undefined;
   if (v.id && !existing) return fail("not_found", "That booking no longer exists — it may have been deleted.");
+  // A delivery/collection edited in the calendar stays one (same project); a collection can't be before completion.
+  const kind = existing?.kind;
+  if (kind && job) {
+    if (existing!.jobId !== job.id) return fail("invalid", `A ${LOGISTICS_LABEL[kind].toLowerCase()} stays with its project. Cancel it there and book it on the other project.`, { jobId: "Keep the same project" });
+    const earliest = earliestDate(job, kind);
+    if (earliest && v.date < earliest) return fail("invalid", `The collection can't be before the expected completion date (${formatDayShort(earliest)}).`, { date: `Choose ${formatDayShort(earliest)} or later` });
+  }
   const personIds = [...new Set(v.personIds)];
   for (const pid of personIds) {
     const p = scoped(ctx).get<Person>("people", pid);
@@ -523,6 +533,8 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
     updatedAt: now(),
     createdBy: existing?.createdBy ?? ctx.userName,
     ...(task ? { taskId: task.id } : {}),
+    // Logistics keep their kind; a changed date becomes an agreed date planned against the project's current dates.
+    ...(kind && job ? { kind, anchorDate: existing!.date !== v.date ? anchorFor(job, kind) : existing!.anchorDate, dateMode: existing!.date !== v.date ? ("agreed" as const) : existing!.dateMode } : {}),
   };
   const clashes = findClashes(ctx, draft);
   if (clashes.length && !v.confirmOverlap) {
@@ -541,11 +553,11 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
       });
     } else scoped(ctx).insert("bookings", draft);
     // Allocating people to a project with no start date yet gives it one (diary entries never move project dates).
-    if (!entry && job && (!job.startDate || job.startDate > draft.date)) scoped(ctx).update<Job>("jobs", job.id, { startDate: draft.date });
+    if (!entry && !kind && job && (!job.startDate || job.startDate > draft.date)) scoped(ctx).update<Job>("jobs", job.id, { startDate: draft.date });
     audit(
       ctx,
-      task ? (existing ? "schedule.task_moved" : "schedule.task_scheduled") : entry ? (existing ? "schedule.entry_updated" : "schedule.entry_created") : existing ? "schedule.booking_updated" : "schedule.booking_created",
-      task ? `${existing ? "Task rescheduled" : "Task scheduled in the calendar"}: ${task.title}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${draft.startTime ? formatTimeRange(draft.startTime, draft.endTime) : "(no set time)"}` : `${entry ? `${existing ? "Diary entry changed" : "Diary entry added"}: ${draft.title}${job ? ` (${job.title})` : ""}` : `${existing ? "Booking changed" : "Work scheduled"}: ${job!.title} for ${job!.customerName}`}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${formatTimeRange(draft.startTime, draft.endTime)} — ${names.length ? names.join(", ") : "nobody assigned yet"}${clashes.length ? " (overlap confirmed)" : ""}`,
+      kind ? "schedule.logistics_updated" : task ? (existing ? "schedule.task_moved" : "schedule.task_scheduled") : entry ? (existing ? "schedule.entry_updated" : "schedule.entry_created") : existing ? "schedule.booking_updated" : "schedule.booking_created",
+      kind ? `${LOGISTICS_LABEL[kind]} changed for ${job!.title} (${job!.customerName}), ${formatDayShort(draft.date)} ${formatTimeRange(draft.startTime, draft.endTime)} — ${names.length ? names.join(", ") : "unassigned"}${clashes.length ? " (overlap confirmed)" : ""}` : task ? `${existing ? "Task rescheduled" : "Task scheduled in the calendar"}: ${task.title}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${draft.startTime ? formatTimeRange(draft.startTime, draft.endTime) : "(no set time)"}` : `${entry ? `${existing ? "Diary entry changed" : "Diary entry added"}: ${draft.title}${job ? ` (${job.title})` : ""}` : `${existing ? "Booking changed" : "Work scheduled"}: ${job!.title} for ${job!.customerName}`}, ${formatDayShort(draft.date)}${draft.endDate ? `–${formatDayShort(draft.endDate)}` : ""} ${formatTimeRange(draft.startTime, draft.endTime)} — ${names.length ? names.join(", ") : "nobody assigned yet"}${clashes.length ? " (overlap confirmed)" : ""}`,
       job ? "job" : undefined,
       job?.id,
     );
@@ -561,7 +573,8 @@ export function deleteBooking(ctx: Ctx, id: string): Result<true> {
   const job = getJob(ctx, b.jobId);
   tx(() => {
     scoped(ctx).remove("bookings", id);
-    if (b.taskId) audit(ctx, "schedule.task_unscheduled", `Task taken out of the calendar (the task itself is kept): ${b.title ?? "task"} on ${formatDayShort(b.date)}`, job ? "job" : undefined, job?.id);
+    if (b.kind) audit(ctx, "schedule.logistics_cancelled", `${LOGISTICS_LABEL[b.kind]} cancelled for ${job?.title ?? "project"} — was ${formatDayShort(b.date)}`, "job", b.jobId);
+    else if (b.taskId) audit(ctx, "schedule.task_unscheduled", `Task taken out of the calendar (the task itself is kept): ${b.title ?? "task"} on ${formatDayShort(b.date)}`, job ? "job" : undefined, job?.id);
     else if (b.title) audit(ctx, "schedule.entry_deleted", `Calendar entry removed: ${b.title} on ${formatDayShort(b.date)}`, job ? "job" : undefined, job?.id);
     else audit(ctx, "schedule.booking_deleted", `Booking removed: ${job?.title ?? "job"} on ${formatDayShort(b.date)}`, "job", b.jobId);
   });

@@ -11,6 +11,7 @@ import "server-only";
  * codes, instructions or private notes — just the job, town/site, times and
  * who's on it. Each booking keeps a stable UID so moves update the same event.
  */
+import { LOGISTICS_LABEL } from "@/lib/logistics";
 import type { Booking, CalendarFeed, Job, Person } from "@/lib/types";
 import { can } from "@/lib/auth/permissions";
 import { addDays, rangeKeys } from "@/lib/dates";
@@ -106,7 +107,7 @@ export function buildIcs(opts: { calendarName: string; tz: string; bookings: Boo
     // Diary entries may have no project; allocations always do.
     if (!j && !b.title) continue;
     const who = b.personIds.map((id) => opts.people.get(id)?.name).filter(Boolean) as string[];
-    const summary = b.title ? `${b.title}${j ? ` · ${j.title}` : ""}` : `${j!.title} · ${j!.location}`;
+    const summary = b.title ? `${b.title}${j ? ` · ${j.title}` : ""}` : `${b.kind ? `${LOGISTICS_LABEL[b.kind]}: ` : ""}${j!.title} · ${j!.location}`;
     // Site address only — no customer contact details, access notes, codes or private notes.
     const location = j ? j.siteAddress || j.location : "";
     const description = `${who.length ? `${b.title ? "With" : "On it"}: ${who.join(", ")}` : b.title ? "For everyone" : "Unassigned"}\nOpen Bob for details.`;

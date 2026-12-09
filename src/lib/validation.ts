@@ -218,6 +218,7 @@ export const personInputSchema = z.object({
   trade: optStr(80),
   phone: optStr(30),
   email: optEmail,
+  responsibilities: z.array(z.enum(["fitter", "delivery", "waste"])).max(3).optional(),
 });
 
 export const bookingInputSchema = z

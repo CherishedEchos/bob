@@ -33,6 +33,7 @@ import { listUpdates } from "@/server/services/updates";
 import { listReports, listReportVersions } from "@/server/services/handover-reports";
 import { morningBriefing } from "./briefing";
 import { findConflicts } from "@/lib/diary";
+import { logisticsFlags } from "@/lib/logistics";
 import { reviewRequestStatus } from "@/server/services/followups";
 import { resolveJobs } from "./resolve";
 import { commercialFigures, commercialRows } from "@/server/services/commercial";
@@ -51,7 +52,14 @@ function names(ctx: Ctx) {
   return { people, byId, jobs };
 }
 
-const personOut = (p: Person) => ({ person_id: p.id, name: p.name, type: p.kind, trade: p.trade, company: p.company });
+const personOut = (p: Person) => ({
+  person_id: p.id,
+  name: p.name,
+  type: p.kind,
+  trade: p.trade,
+  company: p.company,
+  ...(p.responsibilities?.length ? { responsibilities: p.responsibilities.map((r) => (r === "waste" ? "waste_collection" : r)) } : {}),
+});
 
 function bookingOut(b: Booking, day: string | undefined, jobs: Map<string, Job>, byId: Map<string, Person>) {
   const j = jobs.get(b.jobId);
@@ -63,6 +71,8 @@ function bookingOut(b: Booking, day: string | undefined, jobs: Map<string, Job>,
     day_of: days.length > 1 && day ? `day ${days.indexOf(day) + 1} of ${days.length}` : undefined,
     time: formatTimeRange(b.startTime, b.endTime),
     job_id: b.jobId || undefined,
+    // What kind of booking this is: the project work itself, or its material delivery / waste collection.
+    type: b.kind === "delivery" ? "delivery" : b.kind === "waste" ? "waste_collection" : b.title ? "calendar_entry" : "installation",
     ...(b.title ? { entry: b.title } : {}),
     job: j ? `${j.customerName} — ${j.title}` : b.title ? undefined : "Unknown project",
     town: j?.location,
@@ -121,7 +131,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
     kind: "read",
     name: "get_schedule",
     description:
-      "Calendar bookings (the scheduling calendar, sometimes called the diary) for a day or date range: who is working where, on which project, at what time, and any booking with nobody assigned. Use for 'where is everyone tomorrow', 'what's booked next week', 'where is Liam on Friday', 'who is on the Patels' project'. Dates are YYYY-MM-DD (today's calendar is in the system prompt).",
+      "Calendar bookings (the scheduling calendar, sometimes called the diary) for a day or date range: who is working where, on which project, at what time, and any booking with nobody assigned (\"Unassigned\"). Each booking has a type: installation (the project work), delivery (material delivery), waste_collection or calendar_entry — never call a delivery or collection the installation. For questions only about deliveries or waste collections prefer get_logistics. Use for 'where is everyone tomorrow', 'what's booked next week', 'where is Liam on Friday', 'who is on the Patels' project'. Dates are YYYY-MM-DD (today's calendar is in the system prompt).",
     permission: "schedule.read",
     schema: z.object({ from: dateKey, to: dateKey.optional(), person: z.string().max(80).optional().describe("A person's name to filter to"), job_id: id.optional() }),
     run(ctx, a: { from: string; to?: string; person?: string; job_id?: string }) {
@@ -136,6 +146,43 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
       return { data: { from: a.from, to, days, people_off: off, total_bookings: days.reduce((s, d) => s + d.bookings.length, 0) } };
     },
   } as ReadTool<{ from: string }> as ReadTool<unknown>,
+  {
+    kind: "read",
+    name: "get_logistics",
+    description:
+      "Material deliveries and waste collections booked for projects (a separate booking type from the installation work). Use for 'who is delivering tomorrow?', 'which collections are scheduled this week?', 'which deliveries or collections are still unassigned?', 'when is the skip collected at the Farnham job?'. Returns each one's date, time, project, customer, town, team (or Unassigned) and whether the project's dates have changed since it was booked. Default range: today to 13 days ahead.",
+    permission: "schedule.read",
+    schema: z.object({
+      from: dateKey.optional(),
+      to: dateKey.optional(),
+      type: z.enum(["delivery", "waste_collection", "all"]).default("all"),
+      unassigned_only: z.boolean().default(false),
+      job_id: id.optional(),
+    }),
+    run(ctx, a: { from?: string; to?: string; type: string; unassigned_only: boolean; job_id?: string }) {
+      const from = a.from ?? todayKey();
+      const to = a.to && a.to >= from ? a.to : a.from && !a.to ? a.from : addDays(from, 13);
+      const { byId, jobs } = names(ctx);
+      const all = listBookings(ctx);
+      const kind = a.type === "delivery" ? "delivery" : a.type === "waste_collection" ? "waste" : undefined;
+      const list = all
+        .filter((b) => b.kind && (!kind || b.kind === kind) && b.date >= from && b.date <= to && (!a.job_id || b.jobId === a.job_id) && (!a.unassigned_only || !b.personIds.length))
+        .sort((x, y) => x.date.localeCompare(y.date) || (x.startTime ?? "").localeCompare(y.startTime ?? ""));
+      const flagged = new Set<string>();
+      for (const j of jobs.values()) for (const f of logisticsFlags(j, all)) flagged.add(f.booking.id);
+      return {
+        data: {
+          from,
+          to,
+          type: a.type,
+          count: list.length,
+          unassigned: list.filter((b) => !b.personIds.length).length,
+          bookings: list.slice(0, 40).map((b) => ({ ...bookingOut(b, undefined, jobs, byId), notes: b.notes || undefined, project_dates_changed: flagged.has(b.id) || undefined })),
+          ...(list.length ? {} : { note: "No deliveries or collections booked in that range." }),
+        },
+      };
+    },
+  } as ReadTool<{ from?: string }> as ReadTool<unknown>,
   {
     kind: "read",
     name: "find_double_bookings",

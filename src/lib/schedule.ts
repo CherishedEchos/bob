@@ -66,4 +66,6 @@ export const initials = (name: string) =>
 /** A diary entry (free-text title) rather than a project resource allocation. */
 export const isDiaryEntry = (b: { title?: string }) => !!b.title;
 /** What to call a diary item: the entry's title, else its project's name. */
-export const bookingLabel = (b: { title?: string }, job?: { title: string }) => b.title || job?.title || "Project";
+/** How a booking is named in lists: an entry's title, or the project (prefixed for a delivery/collection). */
+export const bookingLabel = (b: { title?: string; kind?: "delivery" | "waste" }, job?: { title: string }) =>
+  b.title || (b.kind ? `${b.kind === "delivery" ? "Delivery" : "Collection"} · ${job?.title ?? "Project"}` : job?.title || "Project");
