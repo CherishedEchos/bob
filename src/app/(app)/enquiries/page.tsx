@@ -101,6 +101,11 @@ function EnquiriesInner() {
   // Desktop shows the selected enquiry beside the list (the first one by default).
   // The open enquiry stays open even if a change (e.g. replied) moves it out of this folder.
   const current = desktop ? (list.find((e) => e.id === selected) ?? data.enquiries.find((e) => e.id === selected) ?? list[0]) : undefined;
+  // Pin the one shown by default, so sending its reply keeps it on screen (with its
+  // "sent" state) instead of jumping to the next enquiry in the folder.
+  React.useEffect(() => {
+    if (desktop && !selected && current) setSelected(current.id);
+  }, [desktop, selected, current]);
 
   // Phones: the enquiry opens as its own full screen over the inbox (which stays put
   // underneath, so the folder and scroll position are kept). It's a real history
