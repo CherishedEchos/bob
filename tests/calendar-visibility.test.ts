@@ -31,7 +31,10 @@ describe("visibility never depends on allocation", () => {
   it("projects with nobody allocated are Unassigned — a delivery or calendar entry doesn't count as allocation", () => {
     expect(allocatedIn("open", bookings, ...W)).toBe(false);
     expect(allocatedIn("staffed", bookings, ...W)).toBe(true);
-    expect(unassignedProjects(jobs, bookings, ...W).map((p) => p.job.id).sort()).toEqual(["deposit", "open"]);
+    // "staffed" (1–3 Mar) has someone on 1 Mar only: its other two days still show as Unassigned, so it stays visible end to end.
+    const parts = unassignedProjects(jobs, bookings, ...W);
+    expect(parts.map((p) => `${p.job.id} ${p.start}–${p.end}`).sort()).toEqual(["deposit 2027-03-04–2027-03-04", "open 2027-03-02–2027-03-05", "staffed 2027-03-02–2027-03-03"]);
+    expect(parts.find((p) => p.job.id === "staffed")!.planned).toEqual({ start: "2027-03-01", end: "2027-03-03" });
   });
 
   it("allocations, deliveries and collections for tenders or lost projects stay off; calendar entries always show", () => {

@@ -22,7 +22,7 @@ export const LOGISTICS_LABEL: Record<LogisticsKind, string> = { delivery: "Mater
 export const LOGISTICS_SHORT: Record<LogisticsKind, string> = { delivery: "Delivery", waste: "Collection" };
 export const RESPONSIBILITIES: Responsibility[] = ["fitter", "delivery", "waste"];
 export const RESPONSIBILITY_LABEL: Record<Responsibility, string> = { fitter: "Fitter", delivery: "Delivery", waste: "Waste collection" };
-/** Who's shown first when picking people for each kind. */
+/** The responsibility someone needs to be picked for each kind. */
 export const RESPONSIBILITY_FOR: Record<LogisticsKind, Responsibility> = { delivery: "delivery", waste: "waste" };
 
 export const logisticsEnabled = (org: Pick<OrgConfig, "features">) => !!org.features?.projectLogistics;
@@ -127,10 +127,12 @@ export function availabilityOn(
   });
 }
 
-/** People with the responsibility first (then everyone else), archived people left out. */
+/**
+ * Who can be put on a delivery / collection: only people with that responsibility (several
+ * responsibilities = in each list). Anyone already on the booking stays listed so they can be
+ * taken off. Archived people are left out. Responsibilities never affect Admin/Staff access.
+ */
 export function peopleFor(people: Person[], kind: LogisticsKind, keep: string[] = []): Person[] {
   const want = RESPONSIBILITY_FOR[kind];
-  const live = people.filter((p) => !p.archivedAt || keep.includes(p.id));
-  const has = (p: Person) => p.responsibilities?.includes(want);
-  return [...live.filter(has), ...live.filter((p) => !has(p))];
+  return people.filter((p) => (!p.archivedAt && p.responsibilities?.includes(want)) || keep.includes(p.id));
 }

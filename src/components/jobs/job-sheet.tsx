@@ -1,6 +1,7 @@
 "use client";
 
 import { ProjectLogisticsPanel } from "./logistics";
+import { ProjectTeamPanel } from "./project-team";
 import { ProjectSite } from "@/components/locations/locations";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,7 +17,7 @@ import { DeleteProjectDialog } from "@/components/common/delete-record";
 
 import * as React from "react";
 import { PackageCheck } from "lucide-react";
-import { AlarmClock, Camera, Download, FileArchive, Loader2, Mail, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Lock, Hammer, Inbox, MapPin, MoreHorizontal, Navigation, Package, Pencil, Phone, PoundSterling, ReceiptText, Trash2, UserRound } from "lucide-react";
+import { AlarmClock, Camera, Download, FileArchive, Loader2, Mail, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Lock, Hammer, Inbox, MapPin, MoreHorizontal, Navigation, Package, Pencil, Phone, PoundSterling, ReceiptText, Trash2, UserRound, UsersRound } from "lucide-react";
 import type { JobTab } from "@/lib/store/ui";
 import { jobFinancials, projectValue, valueLabel, type JobFinancials } from "@/lib/job-financials";
 import { JobCover, jobCovers } from "@/components/jobs/job-cover";
@@ -137,6 +138,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     ...(money && can("payments.record") && fin.outstanding > 0 && moneyAction?.run !== payment ? [{ label: "Record payment", icon: PoundSterling, onSelect: payment }] : []),
     ...(money && can("invoices.draft") && moneyAction?.run !== invoice ? [{ label: "Create invoice draft", icon: ReceiptText, onSelect: invoice }] : []),
     ...(can("expenses.write") ? [{ label: "Add a cost", icon: Hammer, onSelect: () => ui.openForm({ form: "expense", jobId: j.id }) }] : []),
+    ...(can("jobs.write") ? [{ label: "Edit project details", icon: Pencil, onSelect: () => ui.openForm({ form: "project", jobId: j.id }) }] : []),
     { label: "Customer details", icon: UserRound, onSelect: () => ui.openCustomer(j.customerId) },
     ...(j.enquiryId ? [{ label: "Original enquiry", icon: Inbox, onSelect: () => ui.openEnquiry(j.enquiryId!) }] : []),
     // Admins only (the server checks too): last, after a divider, in red.
@@ -168,8 +170,8 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
       </Button>
     ) : null,
     can("schedule.manage") && canAllocateTo(j) ? (
-      <Button key="s" variant="secondary" className={quickBtn} onClick={() => ui.openForm({ form: "booking", jobId: j.id })}>
-        <CalendarPlus /> Allocate Resource
+      <Button key="s" variant="secondary" className={quickBtn} onClick={() => ui.openForm({ form: "team", jobId: j.id })}>
+        <UsersRound /> Edit team
       </Button>
     ) : null,
     can("materials.write") ? (
@@ -216,6 +218,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
                 ) : null}
               </div>
               <ProjectSchedulePanel job={j} />
+              <ProjectTeamPanel job={j} />
               <ProjectLogisticsPanel job={j} />
             </div>
           </div>
@@ -401,7 +404,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
 }
 
 /**
- * The project's money in two figures — the agreed price and costs to date — with
+ * The project's agreed value (base price, approved extras, total) — kept simple, with
  * a quiet link to the full commercial picture in Money. Same calculation as
  * Money (jobFinancials), so the two always agree.
  */
@@ -420,10 +423,6 @@ function ProjectMoneyLine({ fin, jobId }: { fin: JobFinancials; jobId: string })
       <div>
         <div className="text-[13px] font-medium text-subtle">Total agreed value</div>
         <div className={cn("text-[18px] font-semibold tabular", projectValue(fin) === null ? "text-warn-fg" : "text-heading")} data-testid="total-agreed-value">{valueLabel(projectValue(fin))}</div>
-      </div>
-      <div>
-        <div className="text-[13px] font-medium text-subtle">Costs to date</div>
-        <div className="text-[18px] font-semibold tabular text-heading">{fin.costs.total ? gbp(fin.costs.total) : "None recorded"}</div>
       </div>
       <Link href={`/invoices?project=${encodeURIComponent(jobId)}`} className="ml-auto text-[14.5px] font-medium text-accent-fg hover:text-heading">
         View project finances →

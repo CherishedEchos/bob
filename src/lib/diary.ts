@@ -5,6 +5,7 @@
 import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { addDays, rangeKeys, timeToMinutes, weekStart } from "@/lib/dates";
 import { bookingEndDate } from "@/lib/schedule";
+import { projectDays, uncoveredRuns } from "@/lib/project-team";
 
 /** Legacy single view (before period × display); still read from old links and saved preferences. */
 export type DiaryView = "week" | "month" | "team";
@@ -50,6 +51,8 @@ export interface PlannedProject {
   end: string;
   /** Original planned finish when the project has been extended (the extension runs from the day after). */
   originalEnd?: string;
+  /** For an unassigned part of a project: the project's own full planned dates (start/end are then just the unassigned days). */
+  planned?: { start: string; end: string };
 }
 const NOT_LIVE = new Set(["quoted", "completed", "lost"]);
 export function plannedProjects(jobs: Iterable<Job>, from: string, to: string): PlannedProject[] {
@@ -72,12 +75,21 @@ export const undatedLiveProjects = (jobs: Iterable<Job>) => [...jobs].filter((j)
 export const allocatedIn = (jobId: string, bookings: Booking[], from: string, to: string) =>
   bookings.some((b) => b.jobId === jobId && !b.title && !b.kind && b.personIds.length > 0 && b.date <= to && bookingEndDate(b) >= from);
 /**
- * Scheduled live projects in [from, to] with nobody allocated in that period. They
- * still belong on the calendar (visibility never depends on allocation), labelled
- * Unassigned — read from the project, so nothing is copied or duplicated.
+ * The unassigned parts of scheduled live projects in [from, to]: each run of project days that
+ * nobody is allocated to. The Team view draws them in its Unassigned row, so a project stays
+ * visible across its whole duration — allocated days on people's rows, the rest here, labelled
+ * Unassigned. Read from the project, so nothing is copied or duplicated.
  */
-export const unassignedProjects = (jobs: Iterable<Job>, bookings: Booking[], from: string, to: string) =>
-  plannedProjects(jobs, from, to).filter((p) => !allocatedIn(p.job.id, bookings, from, to));
+export const unassignedProjects = (jobs: Iterable<Job>, bookings: Booking[], from: string, to: string): PlannedProject[] =>
+  plannedProjects(jobs, from, to).flatMap((p) => uncoveredRuns(p.job, bookings, from, to).map(([start, end]) => ({ job: p.job, start, end, planned: { start: p.start, end: p.end } })));
+
+/** How much of a project's planned time in [from, to] has someone on it: every day, some days, or none. */
+export function projectCoverage(job: Job, bookings: Booking[], from: string, to: string): { days: number; unassigned: number } {
+  const days = projectDays(job).filter((d) => d >= from && d <= to).length;
+  const unassigned = uncoveredRuns(job, bookings, from, to).reduce((n, [a, b]) => n + rangeKeys(a, b).length, 0);
+  return { days, unassigned };
+}
+
 /**
  * Does this booking belong on the operational calendar? A resource allocation,
  * delivery or collection (no title) for a project that is only a tender or was lost

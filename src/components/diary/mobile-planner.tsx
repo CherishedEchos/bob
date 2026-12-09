@@ -20,7 +20,7 @@ import { useStore } from "@/lib/store/store";
 import * as React from "react";
 import { AlertTriangle, ChevronDown, ChevronRight, Recycle, Truck } from "lucide-react";
 import { formatDayLong, formatDayShort, weekStart } from "@/lib/dates";
-import { allocatedIn, monthWeeks, plannedProjects, undatedLiveProjects, type DiaryDisplay, type DiaryPeriod, type PlannedProject } from "@/lib/diary";
+import { monthWeeks, plannedProjects, projectCoverage, unassignedProjects, undatedLiveProjects, type DiaryDisplay, type DiaryPeriod, type PlannedProject } from "@/lib/diary";
 import { LOGISTICS_LABEL } from "@/lib/logistics";
 import { bookingEndDate } from "@/lib/schedule";
 import type { Absence, Booking, Job, Person } from "@/lib/types";
@@ -83,7 +83,7 @@ export function MobilePlanner({
   // Team view: projects running on the selected day with nobody allocated this week (Combined shows them in the schedule instead).
   const openProjects =
     display === "team" && showUnassigned
-      ? plannedProjects(jobs.values(), day, day).filter((p) => !allocatedIn(p.job.id, allBookings, weekDays[0], weekDays[6]))
+      ? unassignedProjects(jobs.values(), allBookings, day, day)
       : [];
   const projectList = (
     <>
@@ -169,7 +169,8 @@ function ProjectCards({ projects, bookings, from, to, empty, onJob, onOpen }: { 
     <ul className="flex flex-col gap-2">
       {projects.map((p) => {
         const tone = jobTone(p.job.id);
-        const allocated = allocatedIn(p.job.id, bookings, from, to);
+        const cov = projectCoverage(p.job, bookings, from, to);
+        const chip = cov.unassigned && cov.unassigned === cov.days ? "Unassigned" : cov.unassigned ? `${cov.unassigned} day${cov.unassigned === 1 ? "" : "s"} unassigned` : "";
         const logistics = bookings.filter((b) => b.jobId === p.job.id && b.kind && b.date <= to && bookingEndDate(b) >= from).sort((a, b) => a.date.localeCompare(b.date));
         return (
           <li key={p.job.id} className="flex flex-col gap-1">
@@ -181,11 +182,11 @@ function ProjectCards({ projects, bookings, from, to, empty, onJob, onOpen }: { 
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13.5px] text-subtle">
                   <span>Planned {p.start === p.end ? formatDayShort(p.start) : `${formatDayShort(p.start)} – ${formatDayShort(p.end)}`}</span>
                   {p.originalEnd ? <span className="font-semibold text-amber-800">Extended (was {formatDayShort(p.originalEnd)})</span> : null}
-                  {allocated ? null : (
+                  {chip ? (
                     <span className="inline-flex items-center gap-1 font-semibold text-warn-fg">
-                      <AlertTriangle className="size-3.5" aria-hidden /> Unassigned
+                      <AlertTriangle className="size-3.5" aria-hidden /> {chip}
                     </span>
-                  )}
+                  ) : null}
                 </span>
               </span>
               <ChevronRight className="size-5 shrink-0 text-subtle" aria-hidden />
@@ -220,8 +221,7 @@ function MonthGrid({ anchor, today, selected, display, jobs, bookings, allBookin
   // Team view: mark days where a running project has nobody allocated that week (amber), so it's never invisible.
   const unassignedOn = (d: string) => {
     if (display !== "team" || !showUnassigned) return 0;
-    const wk = weeks.find((w) => w.includes(d))!;
-    return all.filter((p) => p.start <= d && p.end >= d && !allocatedIn(p.job.id, allBookings, wk[0], wk[6])).length;
+    return new Set(unassignedProjects(jobs.values(), allBookings, d, d).map((p) => p.job.id)).size;
   };
   return (
     <section aria-label="Month" className="rounded-xl bg-card p-2 ring-1 ring-line">

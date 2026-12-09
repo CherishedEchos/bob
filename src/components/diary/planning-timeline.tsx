@@ -27,7 +27,7 @@ import { AlertTriangle, CalendarRange, ChevronDown, Recycle, Truck, UsersRound }
 import { logisticsEnabled } from "@/lib/logistics";
 import { addDays, formatDayLong, formatDayShort } from "@/lib/dates";
 import { calendarDays } from "@/lib/extensions";
-import { allocatedIn, layoutSegments, plannedProjects, undatedLiveProjects, type Conflict, type DiaryDisplay, type DiaryPeriod, type PlannedProject } from "@/lib/diary";
+import { layoutSegments, plannedProjects, projectCoverage, unassignedProjects, undatedLiveProjects, type Conflict, type DiaryDisplay, type DiaryPeriod, type PlannedProject } from "@/lib/diary";
 import { LOGISTICS_SHORT } from "@/lib/logistics";
 import { bookingEndDate } from "@/lib/schedule";
 import type { Absence, Booking, Job, Person } from "@/lib/types";
@@ -101,8 +101,9 @@ export function PlanningTimeline({
   const projects = plannedProjects(jobs.values(), days[0], days[days.length - 1]);
   const undated = showProjects ? undatedLiveProjects(jobs.values()) : [];
   const [from, to] = [days[0], days[days.length - 1]];
-  // Team view only: projects with nobody allocated join the Unassigned row (in Combined they are already in the schedule above).
-  const openProjects = display === "team" ? projects.filter((p) => !allocatedIn(p.job.id, allBookings, from, to)) : [];
+  // Team view only: every project day with nobody on it joins the Unassigned row, so each project shows across its whole
+  // duration (allocated days on people's rows). In Combined the full project is already in the schedule above.
+  const openProjects = display === "team" ? unassignedProjects(jobs.values(), allBookings, from, to) : [];
   const logisticsFor = (jobId: string) => allBookings.filter((b) => b.jobId === jobId && b.kind && b.date <= to && bookingEndDate(b) >= from);
   const [showUndated, setShowUndated] = React.useState(false);
 
@@ -116,7 +117,7 @@ export function PlanningTimeline({
           <>
             {display === "combined" ? <SectionLabel icon={CalendarRange} title="Project schedule" hint="Planned dates — not a booking" open={open.projects} count={projects.length} onToggle={() => setOpen((o) => ({ ...o, projects: !o.projects }))} /> : null}
             {display === "combined" && !open.projects ? null : projects.length ? (
-              projects.map((p) => <ProjectRow key={p.job.id} p={p} days={days} today={today} cols={cols} month={month} allocated={allocatedIn(p.job.id, allBookings, from, to)} logistics={logisticsFor(p.job.id)} onOpen={() => onOpenProject(p.job.id)} onOpenBooking={onOpen} />)
+              projects.map((p) => <ProjectRow key={p.job.id} p={p} days={days} today={today} cols={cols} month={month} coverage={projectCoverage(p.job, allBookings, from, to)} logistics={logisticsFor(p.job.id)} onOpen={() => onOpenProject(p.job.id)} onOpenBooking={onOpen} />)
             ) : (
               <p className="sticky left-0 w-max border-b border-grid px-4 py-3.5 text-[14px] text-muted-foreground">No live projects planned {month ? "this month" : "this week"}. Projects appear here from their start and finish dates.</p>
             )}
@@ -220,7 +221,7 @@ function SectionLabel({ title, hint, icon: Icon, open, count, onToggle }: { titl
 }
 
 /** One project across its planned dates. The name is written on the bar — colour is only a second cue. */
-function ProjectRow({ p, days, today, cols, month, allocated, logistics, onOpen, onOpenBooking }: { p: PlannedProject; days: string[]; today: string; cols: string; month: boolean; allocated: boolean; logistics: Booking[]; onOpen: () => void; onOpenBooking: (b: Booking) => void }) {
+function ProjectRow({ p, days, today, cols, month, coverage, logistics, onOpen, onOpenBooking }: { p: PlannedProject; days: string[]; today: string; cols: string; month: boolean; coverage: { days: number; unassigned: number }; logistics: Booking[]; onOpen: () => void; onOpenBooking: (b: Booking) => void }) {
   const { data } = useStore();
   const tone = jobTone(p.job.id);
   // An extended project is drawn as its original plan plus a hatched extension (from the day after the original finish).
@@ -231,7 +232,11 @@ function ProjectRow({ p, days, today, cols, month, allocated, logistics, onOpen,
   const dates = p.start === p.end ? formatDayShort(p.start) : `${formatDayShort(p.start)} – ${formatDayShort(p.end)}`;
   const town = jobTown(p.job);
   const head = projectHeading(p.job, data.locations);
-  const label = `${town ? `${town}: ` : ""}${p.job.title}, ${p.job.customerName}. Planned ${dates}${p.originalEnd ? ` (extended from ${formatDayShort(p.originalEnd)})` : ""}.${allocated ? "" : " Unassigned — nobody allocated in this period."}`;
+  // Every day staffed: no chip. Nobody on it: Unassigned. Some days: how many still need someone.
+  const none = coverage.unassigned > 0 && coverage.unassigned === coverage.days;
+  const part = coverage.unassigned > 0 && !none;
+  const chip = none ? "Unassigned" : part ? `${coverage.unassigned} day${coverage.unassigned === 1 ? "" : "s"} unassigned` : "";
+  const label = `${town ? `${town}: ` : ""}${p.job.title}, ${p.job.customerName}. Planned ${dates}${p.originalEnd ? ` (extended from ${formatDayShort(p.originalEnd)})` : ""}.${none ? " Unassigned — nobody allocated in this period." : part ? ` ${chip} in this period.` : ""}`;
   // Deliveries / collections on this project, marked on a slim second line of the row (in view only).
   const marks = logistics.map((b) => ({ b, col: days.indexOf(b.date < days[0] ? days[0] : b.date) })).filter((m) => m.col >= 0);
   return (
@@ -281,12 +286,12 @@ function ProjectRow({ p, days, today, cols, month, allocated, logistics, onOpen,
                 <span className="font-semibold">{head.primary}</span>
                 {head.secondary ? <span className="font-normal opacity-80"> · {head.secondary}</span> : null}
               </span>
-              {allocated ? null : (
+              {chip ? (
                 <span className="inline-flex shrink-0 items-center gap-1 rounded bg-white/85 px-1.5 py-px text-[11px] font-semibold text-warn-fg ring-1 ring-warning/40 @max-[150px]:px-1">
                   <AlertTriangle className="size-3" aria-hidden />
-                  <span className="@max-[150px]:sr-only">Unassigned</span>
+                  <span className="@max-[150px]:sr-only">{chip}</span>
                 </span>
-              )}
+              ) : null}
             </button>
           </div>
           ),

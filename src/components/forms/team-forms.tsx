@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, NativeSelect, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { LOGISTICS_ICON, PeopleWithAvailability } from "@/components/jobs/logistics";
+import { installers } from "@/components/jobs/project-team";
 import { LOGISTICS_LABEL, LOGISTICS_SHORT, RESPONSIBILITIES, RESPONSIBILITY_LABEL, earliestDate, logisticsEnabled } from "@/lib/logistics";
 import type { Responsibility } from "@/lib/types";
 
@@ -59,7 +60,7 @@ function Actions({ label, busy, onCancel, extra }: { label: string; busy?: boole
 /* ------------------- Allocate resource (a booking underneath) ------------------- */
 
 export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill }: { prefill: Extract<FormPrefill, { form: "booking" }>; entry?: boolean; startTime?: string }) {
-  const { data, actions } = useStore();
+  const { data, actions, org } = useStore();
   const ui = useUI();
   const existing = prefill.bookingId ? data.bookings.find((b) => b.id === prefill.bookingId) : undefined;
   // A diary entry (free-text title, optional project) or a resource allocation (live project only).
@@ -70,7 +71,10 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
   const LogIcon = logistics ? LOGISTICS_ICON[logistics] : null;
   // Allocations: only live projects (the server enforces this too). Entries: any project, or none.
   const jobs = entry ? data.jobs : data.jobs.filter((j) => canAllocateTo(j) || j.id === existing?.jobId);
-  const people = data.people.filter((p) => !p.archivedAt || existing?.personIds.includes(p.id));
+  // An installation allocation offers people with the Fitter responsibility (when the workspace uses
+  // responsibilities); calendar entries can be for anyone. Whoever is already on it stays listed.
+  const fitterOnly = !entry && logisticsEnabled(org);
+  const people = fitterOnly ? installers(data.people, true, existing?.personIds ?? prefill.personIds ?? []) : data.people.filter((p) => !p.archivedAt || existing?.personIds.includes(p.id));
   // Dragged to a new day: start from that day and keep the same length.
   const shift = existing && prefill.date ? daysBetween(existing.date, prefill.date) : 0;
   const f = useForm({
@@ -294,10 +298,16 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
           </div>
         ) : (
           <p className="text-[15px] text-muted-foreground">
-            No one in your team yet.{" "}
-            <button type="button" className="font-semibold text-accent-fg" onClick={() => ui.openForm({ form: "person" })}>
-              Add person
-            </button>
+            {fitterOnly ? (
+              <>Nobody has the Fitter responsibility yet. Set it for the right people in Team (edit a person → What they do). You can still save it as Unassigned.</>
+            ) : (
+              <>
+                No one in your team yet.{" "}
+                <button type="button" className="font-semibold text-accent-fg" onClick={() => ui.openForm({ form: "person" })}>
+                  Add person
+                </button>
+              </>
+            )}
           </p>
         )}
         {!who.length && people.length ? (
@@ -426,7 +436,7 @@ export function PersonForm({ prefill }: { prefill: Extract<FormPrefill, { form: 
       {showRoles ? (
         <fieldset>
           <legend className="mb-1 text-[15px] font-medium text-foreground/90">What they do (optional)</legend>
-          <p className="mb-2 text-[14px] text-muted-foreground">Used to suggest people for deliveries and collections. It doesn&apos;t change what they can see or do in Bob.</p>
+          <p className="mb-2 text-[14px] text-muted-foreground">Decides who can be picked for installations (Fitter), deliveries and waste collections. It doesn&apos;t change what they can see or do in Bob.</p>
           <div className="flex flex-wrap gap-2">
             {RESPONSIBILITIES.map((r) => {
               const on = roles.includes(r);

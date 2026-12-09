@@ -171,7 +171,7 @@ function Diary() {
   const wholeTeam = !personFilter || personFilter === "unassigned";
   const summary = diarySummary(calBookings.filter(filtered), leave, jobs, sumFrom, sumTo, {
     scheduledJobs: wholeTeam ? plannedProjects(jobs.values(), sumFrom, sumTo).map((p) => p.job) : [],
-    unassignedProjects: wholeTeam ? unassignedProjects(jobs.values(), calBookings, sumFrom, sumTo).length : 0,
+    unassignedProjects: wholeTeam ? new Set(unassignedProjects(jobs.values(), calBookings, sumFrom, sumTo).map((p) => p.job.id)).size : 0,
   });
   const label = period === "month" ? monthLabel(anchor) : formatWeekRange(weekStart(anchor));
   const isCurrent = period === "month" ? anchor.slice(0, 7) === today.slice(0, 7) : todayInWeek;
@@ -188,7 +188,8 @@ function Diary() {
   /** Allocate Resource: people on a live project. */
   const add = (day?: string, personId?: string) => ui.openForm({ form: "booking", date: day ?? defaultDay, personIds: forPerson(personId) });
   /** An unassigned project: Admins allocate people to it (from its first day in view); others open the project. */
-  const allocateTo = (jobId: string, day: string) => (manage ? ui.openForm({ form: "booking", jobId, date: day, focus: "people" }) : ui.openJob(jobId));
+  // An unassigned project chosen in the calendar: Admins go straight to Edit team (full project or specific days).
+  const allocateTo = (jobId: string, _day: string) => (manage ? ui.openForm({ form: "team", jobId }) : ui.openJob(jobId));
   /** + Add entry: anything else on the calendar (also what a tap on an empty slot opens). */
   const addEntry = (day?: string, personId?: string) => ui.openForm({ form: "entry", date: day ?? defaultDay, personIds: forPerson(personId) });
 

@@ -21,6 +21,7 @@ import * as Loc from "@/server/services/locations";
 import * as Ext from "@/server/services/extensions";
 import * as Del from "@/server/services/deletion";
 import * as Log from "@/server/services/logistics";
+import * as PT from "@/server/services/project-team";
 
 export const runtime = "nodejs";
 
@@ -99,6 +100,8 @@ const OPS: Record<string, (ctx: Ctx, a: Record<string, any>) => Result<unknown> 
   saveBooking: (c, a) => T.saveBooking(c, a.input),
   // Project logistics (delivery + waste collection), when switched on for the business.
   checkLogistics: (c, a) => Log.checkLogistics(c, a.input),
+  checkProjectTeam: (c, a) => PT.checkProjectTeam(c, a.input),
+  saveProjectTeam: (c, a) => PT.saveProjectTeam(c, s(a.jobId), a.input),
   saveProjectLogistics: (c, a) => Log.saveProjectLogistics(c, s(a.jobId), a.input),
   resolveLogisticsFlag: (c, a) => Log.resolveLogisticsFlag(c, s(a.bookingId), a.action, a.confirmOverlap === true),
   deleteBooking: (c, a) => T.deleteBooking(c, s(a.id)),

@@ -218,17 +218,20 @@ export function PeopleWithAvailability({
   const want = RESPONSIBILITY_FOR[kind];
   const others = data.bookings.filter((b) => !excludeIds.includes(b.id));
   const avail = slot.date ? availabilityOn(list, slot, others, data.absences, jobs) : list.map((person) => ({ person, state: "free" as const, detail: undefined, also: undefined as string[] | undefined }));
-  const [showAll, setShowAll] = React.useState(false);
-  const withRole = avail.filter((a) => a.person.responsibilities?.includes(want));
-  const shown = showAll || !withRole.length ? avail : avail.filter((a) => a.person.responsibilities?.includes(want) || selected.includes(a.person.id));
   return (
     <fieldset>
       <legend className="mb-1 flex w-full items-baseline justify-between gap-2 text-[14px] font-medium text-foreground/90">
         <span>{kind === "delivery" ? "Delivery team" : "Collection team"}</span>
         {!selected.length ? <span className="text-[13.5px] font-semibold text-warn-fg">Unassigned</span> : null}
       </legend>
+      {!avail.length ? (
+        <p className="rounded-md bg-card px-3 py-2.5 text-[14px] text-muted-foreground ring-1 ring-line" data-no-responsibility={want}>
+          Nobody has the {RESPONSIBILITY_LABEL[want]} responsibility yet. Set it for the right people in{" "}
+          <Link href="/team" className="font-semibold text-accent-fg">Team</Link> (edit a person → What they do). You can still save this as Unassigned.
+        </p>
+      ) : null}
       <ul className="grid gap-1.5">
-        {shown.map(({ person: p, state, detail, also }) => {
+        {avail.map(({ person: p, state, detail, also }) => {
           const on = selected.includes(p.id);
           return (
             <li key={p.id}>
@@ -252,12 +255,7 @@ export function PeopleWithAvailability({
           );
         })}
       </ul>
-      {withRole.length && withRole.length < avail.length ? (
-        <button type="button" onClick={() => setShowAll((s) => !s)} className="mt-1.5 text-[14px] font-semibold text-accent-fg">
-          {showAll ? `Only show ${RESPONSIBILITY_LABEL[want].toLowerCase()} team` : `Show everyone (${avail.length})`}
-        </button>
-      ) : null}
-      {!selected.length ? <p className="mt-1.5 text-[13.5px] text-subtle">You can leave it unassigned and choose someone later.</p> : null}
+      {!selected.length && avail.length ? <p className="mt-1.5 text-[13.5px] text-subtle">You can leave it unassigned and choose someone later.</p> : null}
     </fieldset>
   );
 }
@@ -381,7 +379,7 @@ export function ProjectLogisticsPanel({ job: j }: { job: Job }) {
   );
 }
 
-function EditLogisticsDialog({ job: j, onClose }: { job: Job; onClose: () => void }) {
+export function EditLogisticsDialog({ job: j, onClose }: { job: Job; onClose: () => void }) {
   const { data, actions } = useStore();
   const current = logisticsFor(data.bookings, j.id);
   const [draft, setDraft] = React.useState<LogisticsDraft>(() => draftFrom(current));

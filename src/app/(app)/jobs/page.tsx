@@ -26,6 +26,7 @@ import { EmptyState, NewLabel, PageHeader, pageActionClass, tableHeadCellClass, 
 import { IconToggle, PageTabs } from "@/components/ui/tabs";
 import { JobCover, useJobCovers } from "@/components/jobs/job-cover";
 import { Input, NativeSelect } from "@/components/ui/input";
+import { ProjectActionsMenu } from "@/components/jobs/project-actions";
 
 /** Two filters only: work on the go, and work that's finished. Quotes live in Enquiries. */
 type View = "active" | "completed";
@@ -187,10 +188,13 @@ function Jobs() {
 function JobCard({ job: j, cover, finance, today, onOpen }: { job: Job; cover?: JobFile; finance: boolean; today: string; onOpen: () => void }) {
   const valueOf = useValueOf();
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-card ring-1 ring-line transition-[box-shadow] duration-150 hover:ring-line-strong">
-      <JobCover job={j} file={cover} className="aspect-[16/10] w-full">
+    <article className="group relative flex h-full flex-col rounded-lg bg-card ring-1 ring-line transition-[box-shadow] duration-150 hover:ring-line-strong">
+      <JobCover job={j} file={cover} className="aspect-[16/10] w-full rounded-t-lg">
         <JobStatusBadge status={j.status} variant="chip" className="absolute left-3 top-3" />
       </JobCover>
+      <div className="absolute right-2 top-2 z-10">
+        <ProjectActionsMenu job={j} className="grid size-9 place-items-center rounded-md bg-card/90 text-heading shadow-sm ring-1 ring-line backdrop-blur hover:bg-card" />
+      </div>
       <div className="flex flex-1 flex-col p-4">
         <h2 className="text-[15.5px] font-semibold leading-snug tracking-[-0.01em] text-heading">
           <a
@@ -224,14 +228,15 @@ function JobCard({ job: j, cover, finance, today, onOpen }: { job: Job; cover?: 
 }
 
 /** The list: job, customer, location, status, start, finish and value. */
-const LIST_COLS = "lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1.4fr)_minmax(0,1fr)_150px_96px_96px_110px] xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_160px_104px_104px_120px]";
+const LIST_COLS = "lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1.4fr)_minmax(0,1fr)_150px_96px_96px_110px_36px] xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_160px_104px_104px_120px_36px]";
 
 function JobList({ jobs, covers, today, finance, onOpen }: { jobs: Job[]; covers: Map<string, JobFile>; today: string; finance: boolean; onOpen: (j: Job) => void }) {
   const valueOf = useValueOf();
   const head = tableHeadCellClass;
   return (
-    <div className="overflow-hidden rounded-lg bg-card ring-1 ring-line">
-      <div role="row" className={cn("hidden lg:grid", tableHeadRowClass, LIST_COLS)}>
+    // Not overflow-hidden: each row's ⋯ menu must be able to open past the list's edge.
+    <div className="rounded-lg bg-card ring-1 ring-line [&>ul>li:last-child]:rounded-b-lg">
+      <div role="row" className={cn("hidden rounded-t-lg lg:grid", tableHeadRowClass, LIST_COLS)}>
         <span className={head}>Project</span>
         <span className={head}>Customer</span>
         <span className={head}>Location</span>
@@ -239,10 +244,11 @@ function JobList({ jobs, covers, today, finance, onOpen }: { jobs: Job[]; covers
         <span className={head}>Start</span>
         <span className={head}>Finish</span>
         <span className={cn(head, "text-right")}>{finance ? "Value" : ""}</span>
+        <span className="sr-only">Actions</span>
       </div>
       <ul className="divide-y divide-line">
         {jobs.map((j) => (
-          <li key={j.id} className={cn("row-open relative grid grid-cols-[48px_minmax(0,1fr)] items-center gap-3 px-4 py-3 lg:min-h-[60px] lg:gap-4 lg:px-5 lg:py-2.5", LIST_COLS)}>
+          <li key={j.id} className={cn("row-open relative grid grid-cols-[48px_minmax(0,1fr)_36px] items-center gap-3 px-4 py-3 lg:min-h-[60px] lg:gap-4 lg:px-5 lg:py-2.5", LIST_COLS)}>
             <div className="contents lg:flex lg:min-w-0 lg:items-center lg:gap-3">
               <JobCover job={j} file={covers.get(j.id)} small className="h-9 w-12 shrink-0 rounded-[3px] lg:h-[30px] lg:w-10" />
               <div className="min-w-0">
@@ -269,6 +275,9 @@ function JobList({ jobs, covers, today, finance, onOpen }: { jobs: Job[]; covers
             <div className="hidden text-[14px] tabular text-muted-foreground lg:block">{shortDate(j.startDate, today)}</div>
             <div className="hidden text-[14px] tabular text-muted-foreground lg:block">{shortDate(j.endDate, today)}</div>
             <div className="hidden text-right text-[14.5px] font-semibold tabular text-heading lg:block">{finance ? valueOf(j) : null}</div>
+            <div className="relative z-10 col-start-3 row-start-1 self-start lg:col-start-auto lg:row-start-auto lg:self-center">
+              <ProjectActionsMenu job={j} />
+            </div>
           </li>
         ))}
       </ul>

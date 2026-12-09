@@ -477,8 +477,9 @@ export function UnassignedProjectBlock({
   const { data } = useStore();
   const tone = jobTone(p.job.id);
   const head = projectHeading(p.job, data.locations);
-  const dates = p.start === p.end ? formatDayShort(p.start) : `${formatDayShort(p.start)} – ${formatDayShort(p.end)}`;
-  const label = `${p.job.title}, ${p.job.customerName}${head.primary ? `, ${head.primary}` : ""}. Planned ${dates}. Unassigned — nobody allocated yet.${manage ? " Allocate people." : ""}`;
+  const span = (a: string, b: string) => (a === b ? formatDayShort(a) : `${formatDayShort(a)} – ${formatDayShort(b)}`);
+  const whole = !p.planned || (p.planned.start === p.start && p.planned.end === p.end);
+  const label = `${p.job.title}, ${p.job.customerName}${head.primary ? `, ${head.primary}` : ""}. ${whole ? `Planned ${span(p.start, p.end)}. Unassigned — nobody allocated yet.` : `Unassigned ${span(p.start, p.end)} (project planned ${span(p.planned!.start, p.planned!.end)}).`}${manage ? " Edit team." : ""}`;
   return (
     <button
       type="button"

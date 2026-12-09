@@ -245,7 +245,7 @@ function UnassignedProjectRow({ p, manage, onOpen }: { p: PlannedProject; manage
       <span className="mt-0.5 block text-[17.5px] font-bold leading-snug text-heading">{head.primary}</span>
       <span className="block text-[15px] text-muted-foreground">{[head.secondary, p.job.customerName].filter(Boolean).join(" · ")}</span>
       <span className="mt-1 flex items-center justify-between gap-2 text-[14px] text-subtle">
-        <span>Planned {p.start === p.end ? formatDayShort(p.start) : `${formatDayShort(p.start)} – ${formatDayShort(p.end)}`}</span>
+        <span>Planned {(p.planned ?? p).start === (p.planned ?? p).end ? formatDayShort((p.planned ?? p).start) : `${formatDayShort((p.planned ?? p).start)} – ${formatDayShort((p.planned ?? p).end)}`}</span>
         {manage ? <span className="font-semibold text-accent-fg">Allocate</span> : <ChevronRight className="size-4" aria-hidden />}
       </span>
     </button>

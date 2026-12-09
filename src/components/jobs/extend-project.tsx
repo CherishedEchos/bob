@@ -154,7 +154,7 @@ export function ProjectSchedulePanel({ job: j }: { job: Job }) {
   );
 }
 
-function ExtendDialog({ job: j, currentEnd, onClose }: { job: Job; currentEnd: string; onClose: () => void }) {
+export function ExtendDialog({ job: j, currentEnd, onClose }: { job: Job; currentEnd: string; onClose: () => void }) {
   const { actions, data } = useStore();
   const ui = useUI();
   const [newEnd, setNewEnd] = React.useState(addDays(currentEnd, 7));

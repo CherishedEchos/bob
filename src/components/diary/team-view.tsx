@@ -90,7 +90,7 @@ export function TeamView({
           {...rowProps}
           rowId={UNASSIGNED}
           items={[...openProjects.map((p): Item => ({ kind: "project", p })), ...unassigned.map((b): Item => ({ kind: "booking", b }))]}
-          label={<UnassignedLabel n={unassigned.length} projects={openProjects.length} />}
+          label={<UnassignedLabel n={unassigned.length} projects={new Set(openProjects.map((p) => p.job.id)).size} />}
           tone="unassigned"
           onProject={onProject}
         />

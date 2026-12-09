@@ -552,8 +552,8 @@ export function saveBooking(ctx: Ctx, input: unknown): Result<Booking> & { clash
         title: draft.title ?? (null as unknown as undefined),
       });
     } else scoped(ctx).insert("bookings", draft);
-    // Allocating people to a project with no start date yet gives it one (diary entries never move project dates).
-    if (!entry && !kind && job && (!job.startDate || job.startDate > draft.date)) scoped(ctx).update<Job>("jobs", job.id, { startDate: draft.date });
+    // Project dates and allocations are independent: saving an allocation never moves the project's
+    // start or completion date (only editing or extending the project does).
     audit(
       ctx,
       kind ? "schedule.logistics_updated" : task ? (existing ? "schedule.task_moved" : "schedule.task_scheduled") : entry ? (existing ? "schedule.entry_updated" : "schedule.entry_created") : existing ? "schedule.booking_updated" : "schedule.booking_created",

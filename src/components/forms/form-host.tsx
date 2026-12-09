@@ -27,6 +27,8 @@ import { LocationForm, LocationPicker, type SiteChoice } from "@/components/loca
 import { ClashList, LogisticsFields, draftInput, emptyDraft, type LogisticsDraft } from "@/components/jobs/logistics";
 import { LOGISTICS_KINDS, LOGISTICS_LABEL, logisticsEnabled } from "@/lib/logistics";
 import { AlertTriangle } from "lucide-react";
+import { EditTeamForm, TeamAllocator, teamDraftError } from "@/components/jobs/project-team";
+import type { TeamMemberDraft } from "@/lib/project-team";
 
 const TITLES: Record<FormPrefill["form"], [string, string]> = {
   job: ["New project", "Add the basics now — you can fill in the rest later."],
@@ -45,6 +47,8 @@ const TITLES: Record<FormPrefill["form"], [string, string]> = {
   material: ["Add to order list", "What the project needs, and where it's coming from."],
   merchant: ["Merchant", "A supplier you order from."],
   bill: ["Add a bill to pay", "A supplier or subcontractor bill. Bob never pays it — mark it paid once you have."],
+  team: ["Edit team", "Who's on the installation, and on which days. The project's own dates don't change."],
+  project: ["Edit project details", "The name and details. Dates are changed with Edit dates or Extend project."],
 };
 
 export function FormHost() {
@@ -78,6 +82,8 @@ export function FormHost() {
           {form.form === "material" ? <MaterialForm prefill={form} /> : null}
           {form.form === "bill" ? <BillForm prefill={form} /> : null}
           {form.form === "merchant" ? <MerchantForm prefill={form} /> : null}
+          {form.form === "team" ? <EditTeamForm jobId={form.jobId} /> : null}
+          {form.form === "project" ? <ProjectDetailsForm jobId={form.jobId} /> : null}
         </DialogContent>
       ) : null}
     </Dialog>
@@ -128,8 +134,12 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
   const { actions, data, org, can } = useStore();
   // Project logistics (optional feature): delivery + waste collection, booked when the project is saved.
   const logisticsOn = logisticsEnabled(org) && can("schedule.manage");
+  const teamOn = can("schedule.manage");
   const [logistics, setLogistics] = React.useState<LogisticsDraft>(emptyDraft);
-  const [logisticsClashes, setLogisticsClashes] = React.useState<{ logistics?: "delivery" | "waste"; kind?: "booking" | "absence"; personName: string; jobTitle: string; when: string }[] | null>(null);
+  // The project team (optional): booked in the calendar when the project is saved.
+  const [allocate, setAllocate] = React.useState(false);
+  const [team, setTeam] = React.useState<TeamMemberDraft[]>([]);
+  const [clashes, setClashes] = React.useState<{ logistics?: "delivery" | "waste"; kind?: "booking" | "absence"; personName: string; jobTitle: string; when: string }[] | null>(null);
   const ui = useUI();
   const v = prefill.values ?? {};
   const f = useFormState({
@@ -162,17 +172,33 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
   };
   React.useEffect(() => setSite(null), [values.customerId]);
 
+  const dates = { startDate: values.startDate || undefined, endDate: values.endDate || values.startDate || undefined };
+  const live = values.status !== "quoted" && values.status !== "completed";
+  const wantsTeam = teamOn && live && allocate && !!values.startDate && team.length > 0;
   const wantsLogistics = logisticsOn && values.status !== "quoted" && LOGISTICS_KINDS.some((k) => logistics[k].required);
-  const logisticsInput = () => draftInput(logistics, { startDate: values.startDate || undefined, endDate: values.endDate || values.startDate || undefined });
+  const logisticsInput = () => draftInput(logistics, dates);
   const submit = async (e: React.FormEvent | null, confirmOverlap = false) => {
     e?.preventDefault();
+    if (values.startDate && values.endDate && values.endDate < values.startDate) return f.setErrors({ endDate: "The completion date can't be before the start" });
+    if (wantsTeam) {
+      const bad = teamDraftError(team, dates, data.people);
+      if (bad) return f.setErrors({ _: bad });
+    }
     f.setBusy(true);
-    // Check the delivery/collection team for clashes before anything is saved.
-    if (wantsLogistics && !confirmOverlap) {
-      const check = await actions.run<{ clashes: NonNullable<typeof logisticsClashes> }>("checkLogistics", { input: logisticsInput() });
-      if (check.ok && check.value.clashes.length) {
+    // Check the team and the delivery/collection for clashes before anything is saved.
+    if (!confirmOverlap && (wantsTeam || wantsLogistics)) {
+      const found: NonNullable<typeof clashes> = [];
+      if (wantsTeam) {
+        const t = await actions.run<{ clashes: NonNullable<typeof clashes> }>("checkProjectTeam", { input: { startDate: values.startDate, endDate: values.endDate, members: team } });
+        if (t.ok) found.push(...t.value.clashes);
+      }
+      if (wantsLogistics) {
+        const check = await actions.run<{ clashes: NonNullable<typeof clashes> }>("checkLogistics", { input: logisticsInput() });
+        if (check.ok) found.push(...check.value.clashes);
+      }
+      if (found.length) {
         f.setBusy(false);
-        return setLogisticsClashes(check.value.clashes);
+        return setClashes(found);
       }
     }
     const res = await actions.createJob({
@@ -187,23 +213,30 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
       f.setBusy(false);
       return f.setErrors(res.errors);
     }
+    const booked: string[] = [];
+    const failed: string[] = [];
+    if (wantsTeam) {
+      const saved = await actions.run("saveProjectTeam", { jobId: res.value.id, input: { members: team, confirmOverlap: true } });
+      if (saved.ok) booked.push("team");
+      else failed.push(`the team (${Object.values(saved.errors)[0] ?? "try Edit team on the project"})`);
+    }
     if (wantsLogistics) {
       const saved = await actions.run("saveProjectLogistics", { jobId: res.value.id, input: { ...logisticsInput(), confirmOverlap: true } });
-      f.setBusy(false);
-      if (!saved.ok) toast(`Project added, but the delivery/collection wasn't booked: ${Object.values(saved.errors)[0] ?? "try again from the project"}`, "error");
-      else toast(`Project added for ${res.value.customerName}, with its delivery and collection in the calendar`);
-      ui.closeForm();
-      return ui.openJob(res.value.id);
+      if (saved.ok) booked.push("delivery and collection");
+      else failed.push(`the delivery/collection (${Object.values(saved.errors)[0] ?? "try again from the project"})`);
     }
     f.setBusy(false);
-    toast(`Project added for ${res.value.customerName} — schedule it from the project`);
+    if (failed.length) toast(`Project added, but ${failed.join(" and ")} wasn't booked`, "error");
+    else toast(booked.length ? `Project added for ${res.value.customerName}, with its ${booked.join(", ")} in the calendar` : `Project added for ${res.value.customerName}${live && teamOn ? " — allocate the team whenever you're ready" : ""}`);
     ui.closeForm();
     ui.openJob(res.value.id);
   };
 
+  const sectionH = "text-[16px] font-semibold text-heading";
   return (
-    <form onSubmit={submit} noValidate className="space-y-4">
+    <form onSubmit={submit} noValidate className="space-y-5">
       <FormError errors={errors} />
+      {/* 1. Project details */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Customer" htmlFor="jf-cust" className="sm:col-span-2">
           <NativeSelect id="jf-cust" value={values.customerId} onChange={set("customerId")}>
@@ -259,6 +292,9 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
         <Field label="Site access note (optional)" htmlFor="jf-access" error={errors.accessNote} hint="Side gate, where to park, which entrance.">
           <Input id="jf-access" value={values.accessNote} onChange={set("accessNote")} placeholder="e.g. Park on the road, use the side gate" />
         </Field>
+        <Field label="Description (optional)" htmlFor="jf-desc" className="sm:col-span-2">
+          <Textarea id="jf-desc" value={values.description} onChange={set("description")} className="min-h-20" />
+        </Field>
         <Field label="Price (£)" htmlFor="jf-quote" error={errors.quotedValue}>
           <Input id="jf-quote" inputMode="decimal" value={values.quotedValue} onChange={set("quotedValue")} placeholder="0" aria-invalid={!!errors.quotedValue} />
         </Field>
@@ -279,6 +315,11 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
             </div>
           ) : null}
         </Field>
+        {parseFloat(values.depositRequired || "0") > 0 ? (
+          <Field label="Deposit due (optional)" htmlFor="jf-ddue" error={errors.depositDueDate}>
+            <Input id="jf-ddue" type="date" value={values.depositDueDate} onChange={set("depositDueDate")} />
+          </Field>
+        ) : null}
         <Field label="Status" htmlFor="jf-status">
           <NativeSelect id="jf-status" value={values.status} onChange={set("status")}>
             {JOB_STATUSES.filter((s) => s !== "lost").map((s) => (
@@ -288,51 +329,135 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
             ))}
           </NativeSelect>
         </Field>
-        <Field label="Start date (optional)" htmlFor="jf-start" error={errors.startDate}>
-          <Input id="jf-start" type="date" value={values.startDate} onChange={set("startDate")} />
-        </Field>
-        <Field label="Finish date (optional)" htmlFor="jf-end" error={errors.endDate}>
-          <Input id="jf-end" type="date" value={values.endDate} onChange={set("endDate")} />
-        </Field>
-        {logisticsOn ? (
-          <div className="sm:col-span-2">
-            <LogisticsFields
-              value={logistics}
-              onChange={(d) => {
-                setLogisticsClashes(null);
-                setLogistics(d);
-              }}
-              dates={{ title: values.title || "This project", startDate: values.startDate || undefined, endDate: values.endDate || values.startDate || undefined }}
-              status={values.status as never}
-            />
-            {logisticsClashes ? (
-              <div role="alert" className="mt-3 rounded-lg bg-amber-500/10 p-3.5 ring-1 ring-amber-500/30">
-                <p className="flex items-start gap-2 text-[15px] font-semibold text-warn-fg">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> Scheduling conflict
-                </p>
-                <ClashList clashes={logisticsClashes} />
-                <div className="mt-3 flex flex-wrap gap-2 pl-6">
-                  <Button type="button" size="sm" variant="secondary" onClick={() => setLogisticsClashes(null)}>
-                    Change it
-                  </Button>
-                  <Button type="button" size="sm" disabled={f.busy} onClick={() => void submit(null, true)}>
-                    Save anyway
-                  </Button>
-                </div>
-              </div>
-            ) : null}
+      </div>
+
+      {/* 2. Start and completion dates */}
+      <section aria-labelledby="jf-dates-h" className="border-t border-line pt-4">
+        <h3 id="jf-dates-h" className={sectionH}>
+          Dates <span className="text-[14px] font-normal text-subtle">(optional)</span>
+        </h3>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <Field label="Start date" htmlFor="jf-start" error={errors.startDate}>
+            <Input id="jf-start" type="date" value={values.startDate} onChange={set("startDate")} />
+          </Field>
+          <Field label="Completion date" htmlFor="jf-end" error={errors.endDate}>
+            <Input id="jf-end" type="date" min={values.startDate || undefined} value={values.endDate} onChange={set("endDate")} aria-invalid={!!errors.endDate} />
+          </Field>
+        </div>
+      </section>
+
+      {/* 3. Allocate project team (optional) */}
+      {teamOn && live ? (
+        <section aria-labelledby="jf-team-h" className="rounded-lg bg-surface-2/60 p-4 ring-1 ring-line">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <h3 id="jf-team-h" className={sectionH}>
+              Project team <span className="text-[14px] font-normal text-subtle">(optional)</span>
+            </h3>
+            <p className="text-[13.5px] text-subtle">Booked in the calendar when you save.</p>
           </div>
-        ) : null}
-        {parseFloat(values.depositRequired || "0") > 0 ? (
-          <Field label="Deposit due (optional)" htmlFor="jf-ddue" error={errors.depositDueDate}>
-            <Input id="jf-ddue" type="date" value={values.depositDueDate} onChange={set("depositDueDate")} />
+          <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3 rounded-md bg-card px-3.5 py-2.5 ring-1 ring-line">
+            <input type="checkbox" checked={allocate} onChange={(e) => { setClashes(null); setAllocate(e.target.checked); }} className="size-[18px] accent-[#d26f20]" />
+            <span className="text-[15.5px] font-medium text-heading">Allocate the team now</span>
+            {allocate && team.length ? <span className="ml-auto text-[13.5px] text-subtle">{team.length} selected</span> : null}
+          </label>
+          {allocate ? (
+            <div className="mt-3">
+              <TeamAllocator value={team} onChange={(t) => { setClashes(null); setTeam(t); }} dates={dates} compact />
+            </div>
+          ) : (
+            <p className="mt-2 text-[13.5px] text-subtle">You can also leave it and use Edit team on the project later.</p>
+          )}
+        </section>
+      ) : null}
+
+      {/* 4–5. Material delivery, then waste collection */}
+      {logisticsOn ? (
+        <LogisticsFields
+          value={logistics}
+          onChange={(d) => {
+            setClashes(null);
+            setLogistics(d);
+          }}
+          dates={{ title: values.title || "This project", ...dates }}
+          status={values.status as never}
+        />
+      ) : null}
+      {clashes ? (
+        <div role="alert" className="rounded-lg bg-amber-500/10 p-3.5 ring-1 ring-amber-500/30">
+          <p className="flex items-start gap-2 text-[15px] font-semibold text-warn-fg">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> Scheduling conflict
+          </p>
+          <ClashList clashes={clashes} />
+          <div className="mt-3 flex flex-wrap gap-2 pl-6">
+            <Button type="button" size="sm" variant="secondary" onClick={() => setClashes(null)}>
+              Change it
+            </Button>
+            <Button type="button" size="sm" disabled={f.busy} onClick={() => void submit(null, true)}>
+              Save anyway
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      <FormActions submitLabel="Add project" onCancel={ui.closeForm} busy={f.busy} />
+    </form>
+  );
+}
+
+/* --------------------------- Edit project details --------------------------- */
+
+function ProjectDetailsForm({ jobId }: { jobId: string }) {
+  const { data, actions, can } = useStore();
+  const ui = useUI();
+  const j = data.jobs.find((x) => x.id === jobId);
+  const money = can("finance.read");
+  const f = useFormState({
+    title: j?.title ?? "",
+    location: j?.location ?? "",
+    siteAddress: j?.siteAddress ?? "",
+    accessNote: j?.accessNote ?? "",
+    description: j?.description ?? "",
+    quotedValue: j ? String(j.quotedValue ?? "") : "",
+  });
+  const { values, errors, set } = f;
+  if (!j) return <p className="text-[15px] text-muted-foreground">This project no longer exists.</p>;
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    f.setBusy(true);
+    f.setErrors({});
+    const patch: Record<string, unknown> = { title: values.title, location: values.location, siteAddress: values.siteAddress, accessNote: values.accessNote, description: values.description };
+    if (money) patch.quotedValue = parseFloat(values.quotedValue || "0") || 0;
+    const res = await actions.updateJob(j.id, patch);
+    f.setBusy(false);
+    if (!res.ok) return f.setErrors(res.errors);
+    toast("Project details saved", "success");
+    ui.closeForm();
+  };
+  return (
+    <form onSubmit={save} noValidate className="space-y-4">
+      <FormError errors={errors} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Project name" htmlFor="pd-title" error={errors.title} className="sm:col-span-2">
+          <Input id="pd-title" value={values.title} onChange={set("title")} aria-invalid={!!errors.title} autoFocus />
+        </Field>
+        <Field label="Town" htmlFor="pd-loc" error={errors.location}>
+          <Input id="pd-loc" value={values.location} onChange={set("location")} aria-invalid={!!errors.location} />
+        </Field>
+        {money ? (
+          <Field label="Price (£)" htmlFor="pd-quote" error={errors.quotedValue}>
+            <Input id="pd-quote" inputMode="decimal" value={values.quotedValue} onChange={set("quotedValue")} aria-invalid={!!errors.quotedValue} />
           </Field>
         ) : null}
-        <Field label="Description (optional)" htmlFor="jf-desc" className="sm:col-span-2">
-          <Textarea id="jf-desc" value={values.description} onChange={set("description")} />
+        <Field label="Site address" htmlFor="pd-site" error={errors.siteAddress} className="sm:col-span-2">
+          <Input id="pd-site" value={values.siteAddress} onChange={set("siteAddress")} autoComplete="street-address" />
+        </Field>
+        <Field label="Site access note" htmlFor="pd-access" error={errors.accessNote} className="sm:col-span-2">
+          <Input id="pd-access" value={values.accessNote} onChange={set("accessNote")} />
+        </Field>
+        <Field label="Description" htmlFor="pd-desc" error={errors.description} className="sm:col-span-2">
+          <Textarea id="pd-desc" value={values.description} onChange={set("description")} />
         </Field>
       </div>
-      <FormActions submitLabel="Add project" onCancel={ui.closeForm} busy={f.busy} />
+      <FormActions submitLabel="Save details" onCancel={ui.closeForm} busy={f.busy} />
     </form>
   );
 }
