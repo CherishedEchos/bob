@@ -1,5 +1,5 @@
 import { LoginForm } from "./login-form";
-import { DEMO_PASSWORD } from "@/server/db/seed";
+import { DEMO_PASSWORD, selectedDemoOrgs } from "@/server/db/seed";
 import { getContext } from "@/server/auth/session";
 import { demoAccountsConfigured } from "@/server/db/demo-accounts";
 import { redirect } from "next/navigation";
@@ -23,20 +23,27 @@ export default async function LoginPage() {
   const showDemo = process.env.BOB_SHOW_DEMO_LOGINS !== "false" && demoWorkspacesEnabled();
   // Luke and Ryan sign in with their own credentials once they're configured; no shared-password button for them.
   const own = demoAccountsConfigured();
+  const orgs = selectedDemoOrgs();
   const demo = showDemo
     ? [
-        { group: "Ninety3 Carpentry & Build — pilot workspace (sample data)", accounts: [
+        ...(orgs.includes("oakline") ? [{ group: "Oakline Flooring — fictional flooring preview", accounts: [
+          { email: "matt@oakline.example", label: "Matt Ellison · Owner" },
+          { email: "grace@oakline.example", label: "Grace Whitlow · Office" },
+          { email: "ryo@oakline.example", label: "Ryo Tanaka · Staff" },
+          { email: "lewis@lg-screeding.example", label: "Lewis Grant · subcontractor (Staff)" },
+        ] }] : []),
+        ...(orgs.includes("ninety3") ? [{ group: "Ninety3 Carpentry & Build — pilot workspace (sample data)", accounts: [
           ...(own.luke ? [] : [{ email: "owner@ninety3.example", label: "Luke · Admin" }]),
           ...(own.ryan ? [] : [{ email: "office@ninety3.example", label: "Ryan · Admin" }]),
           { email: "site@ninety3.example", label: "Staff (no money access)" },
           { email: "sam@so-plastering.example", label: "Sam Okoro · subcontractor (Staff)" },
-        ] },
-        { group: "Ridgeway Build & Joinery — fictional demo business", accounts: [
+        ] }] : []),
+        ...(orgs.includes("ridgeway") ? [{ group: "Ridgeway Build & Joinery — fictional demo business", accounts: [
           { email: "alex@ridgeway.example", label: "Alex Morgan · Owner" },
           { email: "priya@ridgeway.example", label: "Priya Shah · Office" },
           { email: "sam@ridgeway.example", label: "Sam Carter · Staff" },
           { email: "dan@price-plastering.example", label: "Dan Price · subcontractor (Staff)" },
-        ] },
+        ] }] : []),
       ]
     : [];
   return <LoginForm demo={demo} demoPassword={showDemo ? DEMO_PASSWORD : undefined} />;

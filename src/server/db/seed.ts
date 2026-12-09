@@ -9,6 +9,8 @@
  *   - Ninety3 Carpentry & Build: the pilot workspace (sample data until real
  *     systems are connected; finance settings deliberately NOT configured).
  *   - Ridgeway Build & Joinery: a fictional prospect-demo organisation.
+ * Oakline Flooring (seed-oakline.ts) is a separate fictional workspace for the
+ * flooring preview only (BOB_DEMO_ORGS=oakline).
  */
 import type { DatabaseSync } from "node:sqlite";
 import type {
@@ -18,6 +20,7 @@ import type {
 import { hashPassword } from "@/server/auth/password";
 import { DEFAULT_TIME_ZONE, addDays, dateKeyIn } from "@/lib/dates";
 import { seedTeam } from "./seed-team";
+import { OAKLINE_ORG, OAKLINE_USERS, oaklineInboxMessages, seedOaklineData } from "./seed-oakline";
 export { upgradeSampleData } from "./seed-team";
 import type { TableName } from "./index";
 
@@ -496,6 +499,7 @@ function buildScenario(c: Cast) {
 
 /** Demo email inbox for the demo org (messages "arrive" when you sync). */
 export function demoInboxMessages(orgId: string) {
+  if (orgId === OAKLINE_ORG.id) return oaklineInboxMessages();
   const ridgeway = orgId === RIDGEWAY.org.id;
   if (!ridgeway) return [];
   return [
@@ -524,9 +528,23 @@ export function demoInboxMessages(orgId: string) {
   ];
 }
 
+/**
+ * Which fictional workspaces a fresh database gets. BOB_DEMO_ORGS is a comma list of
+ * "ninety3", "ridgeway" and "oakline"; unset means the usual pair (Ninety3 + Ridgeway).
+ * The flooring preview sets BOB_DEMO_ORGS=oakline so it holds only Oakline Flooring.
+ */
+export function selectedDemoOrgs(env: NodeJS.ProcessEnv = process.env): ("ninety3" | "ridgeway" | "oakline")[] {
+  const raw = (env.BOB_DEMO_ORGS ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const valid = raw.filter((x): x is "ninety3" | "ridgeway" | "oakline" => x === "ninety3" || x === "ridgeway" || x === "oakline");
+  return valid.length ? [...new Set(valid)] : ["ninety3", "ridgeway"];
+}
+
 export function seedAll(db: DatabaseSync, insert: InsertFn) {
   const now = new Date().toISOString();
-  for (const cast of [NINETY3, RIDGEWAY]) {
+  const chosen = selectedDemoOrgs();
+  const casts = [...(chosen.includes("ninety3") ? [NINETY3] : []), ...(chosen.includes("ridgeway") ? [RIDGEWAY] : [])];
+  const oakline = chosen.includes("oakline") ? [{ org: OAKLINE_ORG, users: OAKLINE_USERS }] : [];
+  for (const cast of [...casts, ...oakline]) {
     const orgId = cast.org.id;
     db.prepare("INSERT INTO orgs (id, slug, config, created_at) VALUES (?, ?, ?, ?)").run(orgId, cast.org.slug, JSON.stringify(cast.org), now);
     for (const u of cast.users) {
@@ -545,6 +563,7 @@ export function seedAll(db: DatabaseSync, insert: InsertFn) {
 
 /** (Re)populate one organisation's business tables from the scenario. */
 export function seedOrgData(db: DatabaseSync, insert: InsertFn, orgId: string) {
+  if (orgId === OAKLINE_ORG.id) return seedOaklineData(db, insert, orgId, OAKLINE_ORG.timeZone);
   const cast = [NINETY3, RIDGEWAY].find((c) => c.org.id === orgId);
   if (!cast) throw new Error("No scenario for organisation");
   const s = buildScenario(cast);
@@ -561,4 +580,4 @@ export function seedOrgData(db: DatabaseSync, insert: InsertFn, orgId: string) {
   seedTeam(db, insert, orgId, cast.org.timeZone);
 }
 
-export const SEED_ORG_IDS = [NINETY3.org.id, RIDGEWAY.org.id];
+export const SEED_ORG_IDS = [NINETY3.org.id, RIDGEWAY.org.id, OAKLINE_ORG.id];
