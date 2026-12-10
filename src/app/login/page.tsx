@@ -32,6 +32,10 @@ export default async function LoginPage() {
           { email: "ryo@oakline.example", label: "Ryo Tanaka · Staff" },
           { email: "lewis@lg-screeding.example", label: "Lewis Grant · subcontractor (Staff)" },
         ] }] : []),
+        ...(orgs.includes("kestrel") ? [{ group: "Kestrel Build Co — fictional construction business", accounts: [
+          { email: "hannah@kestrel-build.example", label: "Hannah Reid · Owner" },
+          { email: "tom@kestrel-build.example", label: "Tom Avery · Staff" },
+        ] }] : []),
         ...(orgs.includes("ninety3") ? [{ group: "Ninety3 Carpentry & Build — pilot workspace (sample data)", accounts: [
           ...(own.luke ? [] : [{ email: "owner@ninety3.example", label: "Luke · Admin" }]),
           ...(own.ryan ? [] : [{ email: "office@ninety3.example", label: "Ryan · Admin" }]),

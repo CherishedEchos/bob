@@ -9,7 +9,7 @@
  *  - ProjectOverview: only what's relevant now — what needs attention, the next
  *    few days on site, recent activity, and a quiet details column.
  *  - TeamList: each person's days (full project or specific days), with the
- *    installation / delivery / collection kinds visually distinct.
+ *    the work / delivery / collection kinds visually distinct.
  *
  * Everything here reuses the existing forms, dialogs, checks and records — no new data.
  */
@@ -186,25 +186,15 @@ export function ProjectHeader({ job: j, onSection, onAddExtra, handover, dates, 
 
   return (
     <header aria-label="Project">
-      <Link href="/jobs" className="group mb-3 hidden h-8 items-center gap-1 rounded-lg pr-2 text-[13.5px] font-medium text-subtle transition-colors duration-150 hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex">
-        <ChevronRight className="size-4 rotate-180 transition-transform duration-150 group-hover:-translate-x-0.5" aria-hidden /> Projects
+      <Link href="/jobs" className="group -ml-1.5 mb-2 hidden h-7 items-center gap-0.5 rounded-md pl-0.5 pr-2 text-[13px] font-medium text-subtle transition-[background-color,color] duration-150 hover:bg-surface-3 hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none lg:inline-flex">
+        <ChevronRight className="size-4 rotate-180 transition-transform duration-150 group-hover:-translate-x-0.5 motion-reduce:transition-none" aria-hidden /> Projects
       </Link>
       <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusControl job={j} />
-            {s.extended ? (
-              <span className="rounded-full px-1 text-[13px] font-medium text-muted-foreground">
-                Extended +{s.extensionDays} day{s.extensionDays === 1 ? "" : "s"}
-              </span>
-            ) : null}
-          </div>
-          <h1 className="mt-3 text-balance text-[27px] font-semibold leading-[1.1] tracking-[-0.032em] text-heading sm:text-[36px]">{j.title}</h1>
-        </div>
-        <div className="flex shrink-0 items-center gap-2 pt-0.5">
+        <h1 className="min-w-0 flex-1 text-balance text-[26px] font-semibold leading-[1.12] tracking-[-0.03em] text-heading sm:text-[32px]">{j.title}</h1>
+        <div className="flex shrink-0 items-center gap-2 sm:pt-0.5">
           {handover ? (
             <Link href={handover.href} className={cn(BTN_SECONDARY, "hidden sm:inline-flex")} data-testid="handover-button">
-              <PackageCheck className="size-4" aria-hidden /> {handover.label}
+              <PackageCheck className="size-4 text-muted-foreground" aria-hidden /> {handover.label}
             </Link>
           ) : null}
           <AddMenu job={j} onSection={onSection} onAddExtra={onAddExtra} className={cn(BTN_PRIMARY, "hidden sm:inline-flex")} />
@@ -213,40 +203,53 @@ export function ProjectHeader({ job: j, onSection, onAddExtra, handover, dates, 
             onPage
             extra={extra}
             label="Project actions"
-            className="grid size-11 place-items-center rounded-lg bg-card text-muted-foreground shadow-[0_1px_2px_rgb(16_24_40/0.05)] ring-1 ring-inset ring-line-strong transition-[background-color,color,transform] duration-150 hover:bg-raised-hover hover:text-heading active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-9"
+            className="grid size-10 place-items-center rounded-lg bg-card text-muted-foreground shadow-[0_1px_2px_rgb(16_24_40/0.05)] ring-1 ring-inset ring-line-strong transition-[background-color,color,transform] duration-150 hover:bg-raised-hover hover:text-heading active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:size-9"
             trigger={<MoreHorizontal className="size-[18px]" aria-hidden />}
           />
         </div>
       </div>
 
-      {/* Who and where, each with its one quiet action. */}
-      <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5" data-testid="header-facts">
-        <div className="flex min-w-0 items-center gap-1">
-          <button type="button" className="min-w-0 truncate rounded-md text-left text-[15px] font-medium text-heading underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => ui.openCustomer(j.customerId)}>
+      {/* Status, who and where on one line, each with its one quiet action. */}
+      <div className="mt-2.5 flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1" data-testid="header-facts">
+        <div className="flex items-center gap-2">
+          <StatusControl job={j} />
+          {s.extended ? (
+            <span className="text-[13px] font-medium text-muted-foreground">
+              Extended +{s.extensionDays} day{s.extensionDays === 1 ? "" : "s"}
+            </span>
+          ) : null}
+        </div>
+        <span aria-hidden className="hidden h-4 w-px bg-line-strong sm:block" />
+        <div className="flex min-w-0 items-center gap-0.5">
+          <button type="button" className="min-w-0 truncate rounded-md px-1 py-0.5 text-left text-[14.5px] font-semibold text-heading transition-colors duration-150 hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:-ml-1" onClick={() => ui.openCustomer(j.customerId)}>
             {j.customerName}
           </button>
           {j.customerPhone ? <IconAction href={tel(j.customerPhone)} label={`Call ${firstName(j.customerName)}`} icon={Phone} /> : null}
           {email ? <IconAction href={`mailto:${email}`} label={`Email ${firstName(j.customerName)}`} icon={Mail} /> : null}
         </div>
-        <span aria-hidden className="hidden h-4 w-px bg-line-strong sm:block" />
-        <div className="flex min-w-0 items-center gap-1">
-          <span className="min-w-0 truncate text-[15px] text-muted-foreground" title={address}>{address}</span>
-          <IconAction href={mapsDir(j)} external label="Directions" icon={Navigation} edge />
-        </div>
+        {address ? (
+          <>
+            <span aria-hidden className="hidden h-4 w-px bg-line-strong sm:block" />
+            <div className="flex min-w-0 items-center gap-0.5">
+              <span className="min-w-0 truncate pl-1 text-[14.5px] text-muted-foreground sm:pl-0" title={address}>{address}</span>
+              <IconAction href={mapsDir(j)} external label="Directions" icon={Navigation} edge />
+            </div>
+          </>
+        ) : null}
       </div>
 
       {/* Phones: the two actions, big enough to hit on site. */}
-      <div className="mt-4 flex items-center gap-2 sm:hidden">
+      <div className="mt-3.5 flex items-center gap-2 sm:hidden">
         {handover ? (
           <Link href={handover.href} className={cn(BTN_SECONDARY, "flex-1 px-3")} aria-label={handover.label} data-testid="handover-button-phone">
-            <PackageCheck className="size-4" aria-hidden /> {handover.label}
+            <PackageCheck className="size-4 text-muted-foreground" aria-hidden /> {handover.label}
           </Link>
         ) : null}
         <AddMenu job={j} onSection={onSection} onAddExtra={onAddExtra} className={cn(BTN_PRIMARY, handover ? "flex-1" : "w-full")} />
       </div>
 
       {mine ? (
-        <p className="mt-4 flex items-center gap-2 text-[14px] text-muted-foreground" data-testid="my-days">
+        <p className="mt-3 flex items-center gap-2 text-[14px] text-muted-foreground" data-testid="my-days">
           <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-status-green" />
           <span>
             <span className="font-semibold text-heading">{myNext === today ? "You're on site today" : myNext ? `You're next on site ${relativeDay(myNext, today) === "Tomorrow" ? "tomorrow" : formatDayShort(myNext)}` : "You're on this project"}</span>
@@ -284,7 +287,7 @@ export function SectionNav({ sections, value, onChange }: { sections: { value: P
   return (
     <>
       {/* Phones: a segmented control, every section visible, no sideways scrolling. */}
-      <nav aria-label="Project sections" className="mt-6 grid grid-cols-3 gap-1 rounded-xl bg-surface-3 p-1 sm:hidden">
+      <nav aria-label="Project sections" className="mt-5 grid grid-cols-3 gap-1 rounded-xl bg-surface-3 p-1 sm:hidden">
         {sections.map((t) => {
           const on = value === t.value;
           return (
@@ -294,17 +297,18 @@ export function SectionNav({ sections, value, onChange }: { sections: { value: P
               aria-current={on ? "page" : undefined}
               onClick={() => onChange(t.value)}
               className={cn(
-                "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[14px] transition-[background-color,color,box-shadow,transform] duration-200 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-                on ? "bg-card font-semibold text-heading shadow-[0_1px_3px_rgb(16_24_40/0.10)]" : "font-medium text-muted-foreground hover:text-heading",
+                "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[14px] transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:transform-none",
+                on ? "bg-card font-semibold text-heading shadow-[0_1px_2px_rgb(16_24_40/0.08)] ring-1 ring-black/[0.04]" : "font-medium text-muted-foreground hover:bg-white/50 hover:text-heading active:bg-white/70",
               )}
             >
               <span className="truncate">{t.short}</span>
-              {t.count ? <span className={cn("tabular text-[12px]", on ? "text-muted-foreground" : "text-subtle")}>{t.count}</span> : null}
+              {t.count ? <span className={cn("tabular-nums text-[12px] font-medium", on ? "text-muted-foreground" : "text-subtle")}>{t.count}</span> : null}
             </button>
           );
         })}
       </nav>
-      <div role="tablist" aria-label="Project sections" className="sticky top-0 z-10 -mx-4 mt-7 hidden gap-1 border-b border-line bg-background px-4 sm:-mx-6 sm:flex sm:px-6 lg:mx-0 lg:px-0">
+      {/* Larger screens: rounded tabs; the selected one is a raised white pill. */}
+      <div role="tablist" aria-label="Project sections" className="sticky top-0 z-10 -mx-4 mt-5 hidden items-center gap-1 border-b border-line bg-background px-4 py-2 sm:-mx-6 sm:flex sm:px-6 lg:mx-0 lg:px-0">
         {sections.map((t) => {
           const on = value === t.value;
           return (
@@ -317,15 +321,14 @@ export function SectionNav({ sections, value, onChange }: { sections: { value: P
               aria-controls="job-tabpanel"
               onClick={() => onChange(t.value)}
               className={cn(
-                "group relative flex h-12 shrink-0 items-center rounded-t-lg px-1 text-[14.5px] outline-none",
-                "after:absolute after:inset-x-2.5 after:-bottom-px after:h-[2px] after:origin-center after:rounded-full after:bg-charcoal after:transition-transform after:duration-200 after:ease-out motion-reduce:after:transition-none",
-                on ? "font-semibold text-heading after:scale-x-100" : "font-medium text-muted-foreground after:scale-x-0 hover:text-heading",
+                "flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[14px] outline-none transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background motion-reduce:transition-none motion-reduce:transform-none",
+                on
+                  ? "bg-card font-semibold text-heading shadow-[0_1px_2px_rgb(16_24_40/0.06)] ring-1 ring-line-strong"
+                  : "font-medium text-muted-foreground hover:bg-black/[0.045] hover:text-heading active:bg-black/[0.07] dark:hover:bg-white/[0.06]",
               )}
             >
-              <span className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 transition-[background-color,box-shadow] duration-150 group-hover:bg-surface-3 group-focus-visible:ring-2 group-focus-visible:ring-ring group-active:bg-surface-3 motion-reduce:transition-none">
-                {t.label}
-                {t.count ? <span className={cn("min-w-5 rounded-full px-1.5 text-center text-[12px] font-semibold leading-5 tabular", on ? "bg-charcoal text-white" : "bg-surface-3 text-muted-foreground group-hover:bg-card")}>{t.count}</span> : null}
-              </span>
+              {t.label}
+              {t.count ? <span className={cn("tabular-nums text-[12.5px] font-medium", on ? "text-subtle" : "text-subtle")}>{t.count}</span> : null}
             </button>
           );
         })}
@@ -401,7 +404,7 @@ export function TeamList({ job: j }: { job: Job }) {
   const from = j.startDate && j.startDate > today ? j.startDate : today;
   const gaps = LIVE(j) && j.startDate && end && from <= end ? attentionItems({ job: j, bookings: data.bookings as Booking[], tasks: [], materials: [], variations: [], today, logistics: false, money: false, manager: false, handoverStarted: true, fmt: formatDayShort }).find((i) => i.kind === "unassigned") : undefined;
   return (
-    <Block title="Installation team" label="Project team" action={manage ? <Button size="sm" variant="secondary" onClick={() => ui.openForm({ form: "team", jobId: j.id })}><UsersRound /> {team.length ? "Edit team" : "Allocate team"}</Button> : null}>
+    <Block title="Project team" label="Project team" action={manage ? <Button size="sm" variant="secondary" onClick={() => ui.openForm({ form: "team", jobId: j.id })}><UsersRound /> {team.length ? "Edit team" : "Allocate team"}</Button> : null}>
       {team.length ? (
         <ul className="divide-y divide-line" data-testid="team-list">
           {team.map((t) => (

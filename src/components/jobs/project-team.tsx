@@ -18,7 +18,7 @@ import type { Booking, Job, Person } from "@/lib/types";
 import { availability as dayAvailability, blocksTime } from "@/lib/diary";
 import { canAllocateTo } from "@/lib/derive";
 import { logisticsEnabled } from "@/lib/logistics";
-import { allocationSummary, draftDays, draftsFrom, isAllocation, projectDays, projectTeam, type TeamMemberDraft } from "@/lib/project-team";
+import { allocationSummary, draftDays, draftsFrom, isAllocation, pickerDays, projectDays, projectTeam, type TeamMemberDraft } from "@/lib/project-team";
 import { bookingEndDate } from "@/lib/schedule";
 import { formatDayShort } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -163,7 +163,7 @@ export function TeamAllocator({
                 {m.mode === "days" ? (
                   <div className="mt-2.5">
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${p.name}: days`}>
-                      {days.map((d) => {
+                      {pickerDays(m, dates).map((d) => {
                         const picked = m.days.includes(d);
                         const st = states.get(p.id)?.get(d);
                         return (
@@ -185,7 +185,7 @@ export function TeamAllocator({
                       })}
                     </div>
                     <p className="mt-1.5 text-[12.5px] text-subtle">
-                      {m.days.length ? `${draftDays(m, dates).length} of ${days.length} days` : <span className="font-semibold text-warn-fg">Choose at least one day</span>} · <span className="inline-block size-1.5 rounded-full bg-warning align-middle" /> busy · <span className="inline-block size-1.5 rounded-full bg-violet-500 align-middle" /> off
+                      {m.days.length ? `${draftDays(m, dates).length} of ${pickerDays(m, dates).length} days` : <span className="font-semibold text-warn-fg">Choose at least one day</span>} · <span className="inline-block size-1.5 rounded-full bg-warning align-middle" /> busy · <span className="inline-block size-1.5 rounded-full bg-violet-500 align-middle" /> off
                     </p>
                   </div>
                 ) : null}

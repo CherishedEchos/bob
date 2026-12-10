@@ -98,6 +98,7 @@
   --color-status-amber: #d09113;
   --color-status-blue: #4a6fd1;
   --color-status-green: #2f8a5b;
+  --color-paid: #1f6f4a;
   --color-status-grey: #9aa0a6;
   --color-status-red: #d23f36;
   --color-status-violet: #7d61d6;
@@ -352,6 +353,7 @@
     --color-accent-icon: #f7944f;
     --color-danger-fg: #ff9b9b;
     --color-warn-fg: #f2b76c;
+    --color-paid: #5cc08f;
     --color-good-fg: #8fcca6;
     --color-info-fg: #b0ceff;
     --color-violet-fg: #c4b0ff;

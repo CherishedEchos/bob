@@ -80,7 +80,6 @@ export interface TeamMember {
 /** The project's current team, one entry per person, read from its allocations. */
 export function projectTeam(job: Pick<Job, "id" | "startDate" | "endDate" | "weekendWork">, bookings: Booking[]): TeamMember[] {
   const range = projectDays(job);
-  const inRange = new Set(range);
   const byPerson = new Map<string, { days: Set<string>; bookings: Booking[] }>();
   for (const b of bookings) {
     if (b.jobId !== job.id || !isAllocation(b)) continue;
@@ -93,17 +92,30 @@ export function projectTeam(job: Pick<Job, "id" | "startDate" | "endDate" | "wee
   }
   return [...byPerson].map(([personId, m]) => {
     const all = [...m.days].sort();
-    const days = all.filter((d) => inRange.has(d));
-    return { personId, mode: range.length && days.length === range.length ? "full" : "days", days, outside: all.filter((d) => !inDates(job, d)), bookings: m.bookings } satisfies TeamMember;
+    // Every booked day inside the dates counts, including a weekend day that isn't a designated working day:
+    // an existing booking is never dropped just because of the working-days setting.
+    const days = all.filter((d) => inDates(job, d));
+    const full = range.length > 0 && range.every((d) => m.days.has(d));
+    return { personId, mode: full ? "full" : "days", days, outside: all.filter((d) => !inDates(job, d)), bookings: m.bookings } satisfies TeamMember;
   });
 }
 
 /** The days a draft member should end up allocated (within the project dates). */
 export function draftDays(m: Pick<TeamMemberDraft, "mode" | "days">, job: Pick<Job, "startDate" | "endDate" | "weekendWork">): string[] {
   const range = projectDays(job);
-  if (m.mode === "full") return range;
-  const inRange = new Set(range);
-  return [...new Set(m.days)].filter((d) => inRange.has(d)).sort();
+  const working = new Set(range);
+  // Days already chosen inside the dates stay chosen, working day or not (e.g. a Saturday booked before
+  // the project's working days were set). "Full project" adds every working day to them.
+  const kept = [...new Set(m.days)].filter((d) => inDates(job, d));
+  if (m.mode === "full") return [...new Set([...range, ...kept.filter((d) => !working.has(d))])].sort();
+  return kept.sort();
+}
+
+/** The days to offer in the day picker: the working days, plus any non-working day this person already has. */
+export function pickerDays(m: Pick<TeamMemberDraft, "days"> | undefined, job: Pick<Job, "startDate" | "endDate" | "weekendWork">): string[] {
+  const range = projectDays(job);
+  const extra = (m?.days ?? []).filter((d) => inDates(job, d) && !range.includes(d));
+  return extra.length ? [...new Set([...range, ...extra])].sort() : range;
 }
 
 /** Drafts from the current team, for the Edit team dialog. */
@@ -133,23 +145,37 @@ export function uncoveredRuns(job: Pick<Job, "id" | "startDate" | "endDate" | "w
 }
 
 /**
- * A person's days, as briefly as they can be said: "Full project", "Wed–Fri" (when the whole project sits in one
- * week), otherwise "Wed 9–Fri 11 Dec", "Sat 12 Dec, Sat 19 Dec", with "+N more" after two runs.
+ * A person's days, as briefly as they can be said. Runs separated only by non-working days (a weekend on a
+ * Mon–Fri project) read as one. "Full project"; "Wed–Fri" when the whole project sits in one week;
+ * "Wed 9–Fri 11 Dec" for a short project; "16 Nov – 18 Dec" on a long one; "+N more" after two runs.
  */
-export function compactDays(m: Pick<TeamMember, "mode" | "days">, job: Pick<Job, "startDate" | "endDate">): string {
+export function compactDays(m: Pick<TeamMember, "mode" | "days">, job: Pick<Job, "startDate" | "endDate" | "weekendWork">): string {
   if (m.mode === "full") return "Full project";
   if (!m.days.length) return "No days in the project dates";
   const monday = (d: string) => addDays(d, -weekday(d));
   const end = job.endDate ?? job.startDate;
   const oneWeek = !!job.startDate && !!end && monday(job.startDate) === monday(end);
-  const name = (d: string) => formatDayShort(d).split(" ")[0];
+  const long = projectDays(job).length > 15;
+  const parts = (d: string) => formatDayShort(d).split(" "); // ["Wed", "9", "Dec"]
+  const name = (d: string) => parts(d)[0];
+  const dm = (d: string) => `${parts(d)[1]} ${parts(d)[2]}`;
+  // Merge runs that are only split by non-working days.
+  const runs: [string, string][] = [];
+  for (const [a, b] of dayRuns(m.days)) {
+    const last = runs[runs.length - 1];
+    if (last) {
+      let bridge = true;
+      for (let d = addDays(last[1], 1); d < a; d = addDays(d, 1)) if (isWorkingDay(job, d)) { bridge = false; break; }
+      if (bridge) { last[1] = b; continue; }
+    }
+    runs.push([a, b]);
+  }
   const run = ([a, b]: [string, string]) => {
     if (oneWeek) return a === b ? name(a) : `${name(a)}–${name(b)}`;
+    if (long) return a === b ? dm(a) : parts(a)[2] === parts(b)[2] ? `${parts(a)[1]}–${dm(b)}` : `${dm(a)} – ${dm(b)}`;
     if (a === b) return formatDayShort(a);
-    const fa = formatDayShort(a).split(" "), fb = formatDayShort(b).split(" ");
-    return fa[2] === fb[2] ? `${fa[0]} ${fa[1]}–${formatDayShort(b)}` : `${formatDayShort(a)}–${formatDayShort(b)}`;
+    return parts(a)[2] === parts(b)[2] ? `${name(a)} ${parts(a)[1]}–${formatDayShort(b)}` : `${formatDayShort(a)}–${formatDayShort(b)}`;
   };
-  const runs = dayRuns(m.days);
   const shown = runs.slice(0, 2).map(run).join(", ");
   return runs.length > 2 ? `${shown} +${runs.length - 2} more` : shown;
 }

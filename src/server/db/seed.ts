@@ -21,6 +21,7 @@ import { hashPassword } from "@/server/auth/password";
 import { DEFAULT_TIME_ZONE, addDays, dateKeyIn } from "@/lib/dates";
 import { seedTeam } from "./seed-team";
 import { OAKLINE_ORG, OAKLINE_USERS, oaklineInboxMessages, seedOaklineData } from "./seed-oakline";
+import { KESTREL_ORG, KESTREL_USERS, seedKestrelData } from "./seed-kestrel";
 export { upgradeSampleData } from "./seed-team";
 import type { TableName } from "./index";
 
@@ -530,12 +531,16 @@ export function demoInboxMessages(orgId: string) {
 
 /**
  * Which fictional workspaces a fresh database gets. BOB_DEMO_ORGS is a comma list of
- * "ninety3", "ridgeway" and "oakline"; unset means the usual pair (Ninety3 + Ridgeway).
- * The flooring preview sets BOB_DEMO_ORGS=oakline so it holds only Oakline Flooring.
+ * "ninety3", "ridgeway", "oakline" and "kestrel"; unset means the usual pair (Ninety3 + Ridgeway).
+ * The flooring preview sets BOB_DEMO_ORGS=oakline: it holds Oakline Flooring plus Kestrel Build Co,
+ * a fictional construction business, so the shared screens can be judged on both kinds of work.
  */
-export function selectedDemoOrgs(env: NodeJS.ProcessEnv = process.env): ("ninety3" | "ridgeway" | "oakline")[] {
+export type DemoOrg = "ninety3" | "ridgeway" | "oakline" | "kestrel";
+export function selectedDemoOrgs(env: NodeJS.ProcessEnv = process.env): DemoOrg[] {
   const raw = (env.BOB_DEMO_ORGS ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-  const valid = raw.filter((x): x is "ninety3" | "ridgeway" | "oakline" => x === "ninety3" || x === "ridgeway" || x === "oakline");
+  const valid = raw.filter((x): x is DemoOrg => x === "ninety3" || x === "ridgeway" || x === "oakline" || x === "kestrel");
+  // Kestrel is the preview's companion workspace: it comes with Oakline.
+  if (valid.includes("oakline")) valid.push("kestrel");
   return valid.length ? [...new Set(valid)] : ["ninety3", "ridgeway"];
 }
 
@@ -544,7 +549,8 @@ export function seedAll(db: DatabaseSync, insert: InsertFn) {
   const chosen = selectedDemoOrgs();
   const casts = [...(chosen.includes("ninety3") ? [NINETY3] : []), ...(chosen.includes("ridgeway") ? [RIDGEWAY] : [])];
   const oakline = chosen.includes("oakline") ? [{ org: OAKLINE_ORG, users: OAKLINE_USERS }] : [];
-  for (const cast of [...casts, ...oakline]) {
+  const kestrel = chosen.includes("kestrel") ? [{ org: KESTREL_ORG, users: KESTREL_USERS }] : [];
+  for (const cast of [...casts, ...oakline, ...kestrel]) {
     const orgId = cast.org.id;
     db.prepare("INSERT INTO orgs (id, slug, config, created_at) VALUES (?, ?, ?, ?)").run(orgId, cast.org.slug, JSON.stringify(cast.org), now);
     for (const u of cast.users) {
@@ -564,6 +570,7 @@ export function seedAll(db: DatabaseSync, insert: InsertFn) {
 /** (Re)populate one organisation's business tables from the scenario. */
 export function seedOrgData(db: DatabaseSync, insert: InsertFn, orgId: string) {
   if (orgId === OAKLINE_ORG.id) return seedOaklineData(db, insert, orgId, OAKLINE_ORG.timeZone);
+  if (orgId === KESTREL_ORG.id) return seedKestrelData(db, insert, orgId, KESTREL_ORG.timeZone);
   const cast = [NINETY3, RIDGEWAY].find((c) => c.org.id === orgId);
   if (!cast) throw new Error("No scenario for organisation");
   const s = buildScenario(cast);
@@ -580,4 +587,4 @@ export function seedOrgData(db: DatabaseSync, insert: InsertFn, orgId: string) {
   seedTeam(db, insert, orgId, cast.org.timeZone);
 }
 
-export const SEED_ORG_IDS = [NINETY3.org.id, RIDGEWAY.org.id, OAKLINE_ORG.id];
+export const SEED_ORG_IDS = [NINETY3.org.id, RIDGEWAY.org.id, OAKLINE_ORG.id, KESTREL_ORG.id];
