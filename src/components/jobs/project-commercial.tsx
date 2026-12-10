@@ -3,7 +3,8 @@
 /**
  * Commercial & extras (Admin only — finance.read; the server strips these records for everyone else).
  *
- * One hierarchy: the contract position → extras → invoices and payments → costs. Every figure comes from
+ * One hierarchy: the contract position → extras → invoices and payments. Costs to date are deliberately not
+ * shown on the project page (they live in Money). Every figure comes from
  * commercialPosition (src/lib/job-financials.ts), the same calculation the Overview, Money, project lists and
  * Ask Bob use. Outstanding invoices and the remaining contract balance are shown as two different things.
  * A missing original value is "Not recorded", the total "Not confirmed" — never £0, never just the extras —
@@ -11,11 +12,11 @@
  */
 import * as React from "react";
 import Link from "next/link";
-import { Check, Hammer, Plus, PoundSterling, ReceiptText } from "lucide-react";
+import { Check, Plus, PoundSterling, ReceiptText } from "lucide-react";
 import type { Invoice, Job } from "@/lib/types";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
-import { EXPENSE_CATEGORY_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_TYPE_LABEL, invoiceBalance, invoiceStatusLabel, isInvoiceOverdue, jobDeposit, paymentsForJob } from "@/lib/derive";
+import { PAYMENT_METHOD_LABEL, PAYMENT_TYPE_LABEL, invoiceBalance, invoiceStatusLabel, isInvoiceOverdue, jobDeposit, paymentsForJob } from "@/lib/derive";
 import { commercialPosition, type CommercialPosition } from "@/lib/job-financials";
 import { cn, formatDateKey, gbp } from "@/lib/utils";
 import { Dialog, DialogContent } from "@/components/ui/sheet";
@@ -23,7 +24,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { ExtrasPanel } from "./variations";
-import { BTN_DARK, BTN_QUIET, CARD, Empty, GoLink, Line, SectionHead } from "./project-ui";
+import { BTN_DARK, BTN_QUIET, CARD, GoLink, Line, SectionHead } from "./project-ui";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -256,48 +257,6 @@ function InvoicesPayments({ job: j, c }: { job: Job; c: CommercialPosition }) {
       ) : (
         <p className="py-2 text-[13.5px] text-muted-foreground">No payments yet</p>
       )}
-    </section>
-  );
-}
-
-/* ----------------------------------- Costs ---------------------------------- */
-
-function CostsPanel({ job: j, c }: { job: Job; c: CommercialPosition }) {
-  const { data, can } = useStore();
-  const ui = useUI();
-  const expenses = data.expenses.filter((e) => e.jobId === j.id).sort((a, b) => b.incurredOn.localeCompare(a.incurredOn));
-  const rows: [string, number, boolean][] = [
-    ["Labour", c.costs.labour, c.missingCosts.includes("labour")],
-    ["Materials", c.costs.materials, c.missingCosts.includes("materials") && !c.costs.bills],
-    ["Supplier bills", c.costs.bills, false],
-    ["Subcontractors", c.costs.subcontractors, c.missingCosts.includes("subcontractors")],
-    ["Other", c.costs.other, false],
-  ];
-  const after = c.contractNet !== null && c.costs.total > 0 ? c.contractNet - c.costs.total : null;
-  return (
-    <section className={CARD} aria-label="Costs" data-testid="costs-panel">
-      <SectionHead
-        title="Costs to date"
-        meta={c.costs.total ? gbp(c.costs.total) : null}
-        action={can("expenses.write") ? <button type="button" className={BTN_QUIET} onClick={() => ui.openForm({ form: "expense", jobId: j.id })}><Hammer className="size-3.5" aria-hidden /> Add cost</button> : null}
-      />
-      {c.costs.total ? (
-        <>
-          <dl className="-mt-1">
-            {rows.filter(([, v, gap]) => v || gap).map(([label, v, gap]) => (
-              <Line key={label} label={label} value={gap ? <span className="text-[13px] text-subtle">Not recorded</span> : gbp(v)} />
-            ))}
-          </dl>
-          {after !== null ? (
-            <p className="mt-2 border-t border-line pt-3 text-[13px] text-muted-foreground" data-testid="after-costs">
-              <span className="font-semibold text-heading tabular-nums">{gbp(after)}</span> {j.status === "completed" ? (c.missingCosts.length ? "provisional gross profit" : "gross profit") : "contract value left after costs"} <span className="text-subtle">(ex VAT{c.missingCosts.length ? `; no ${c.missingCosts.map((m) => (m === "subcontractors" ? "subcontractor" : m)).join(" or ")} costs recorded` : ""})</span>
-            </p>
-          ) : null}
-          {expenses.length ? <p className="mt-2 text-[12.5px] text-subtle">{plural(expenses.length, "cost")} recorded · latest {formatDateKey(expenses[0].incurredOn)}, {EXPENSE_CATEGORY_LABEL[expenses[0].category].toLowerCase()}</p> : null}
-        </>
-      ) : (
-        <Empty>No costs recorded yet</Empty>
-      )}
       <div className="mt-3 border-t border-line pt-2">
         <GoLink onClick={() => (window.location.href = `/invoices?project=${encodeURIComponent(j.id)}`)}>Project finances in Money</GoLink>
       </div>
@@ -320,7 +279,6 @@ export function ProjectCommercial({ job: j, startAdding }: { job: Job; startAddi
       </div>
       <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
         <InvoicesPayments job={j} c={c} />
-        <CostsPanel job={j} c={c} />
       </div>
       {recording ? <RecordValueDialog job={j} onClose={() => setRecording(false)} /> : null}
     </div>
