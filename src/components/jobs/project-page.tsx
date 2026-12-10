@@ -26,7 +26,7 @@ import { JOB_STATUSES, JOB_STATUS_LABEL, canAllocateTo } from "@/lib/derive";
 import { JOB_TONE, STATUS_DOT } from "@/components/common/status";
 import { cn, firstName, todayKey, addDaysKey } from "@/lib/utils";
 import { formatDayShort, relativeDay } from "@/lib/dates";
-import { projectTeam, allocationSummary, dayRuns } from "@/lib/project-team";
+import { projectTeam, allocationSummary, compactDays, dayRuns } from "@/lib/project-team";
 import { attentionItems } from "@/lib/project-overview";
 import { logisticsBlockedReason, logisticsEnabled, RESPONSIBILITY_LABEL } from "@/lib/logistics";
 import { ACCEPT } from "@/lib/files/upload";
@@ -42,9 +42,10 @@ import { ProjectActionsMenu } from "./project-actions";
 import { projectSchedule } from "@/lib/extensions";
 
 /** One button hierarchy across the workspace: charcoal primary, white secondary, quiet ghost. */
-export const BTN_PRIMARY = "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md bg-charcoal px-4 text-[15px] font-semibold text-white transition-colors hover:bg-charcoal-hover active:bg-charcoal-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-9 sm:px-3.5 sm:text-[14px]";
-export const BTN_SECONDARY = "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md bg-card px-4 text-[15px] font-semibold text-heading ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#b9bfc6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:px-3.5 sm:text-[14px]";
-export const BTN_GHOST = "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-surface-3 hover:text-heading";
+const PRESS = "transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100";
+export const BTN_PRIMARY = `inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-charcoal px-4 text-[15px] font-semibold text-white shadow-[0_1px_2px_rgb(0_0_0/0.12)] hover:bg-charcoal-hover active:bg-charcoal-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-9 sm:px-3.5 sm:text-[14px] ${PRESS}`;
+export const BTN_SECONDARY = `inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-card px-4 text-[15px] font-semibold text-heading shadow-[0_1px_2px_rgb(16_24_40/0.05)] ring-1 ring-inset ring-line-strong hover:bg-raised-hover hover:ring-[#b9bfc6] active:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:px-3.5 sm:text-[14px] ${PRESS}`;
+export const BTN_GHOST = `inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[14px] font-medium text-muted-foreground hover:bg-surface-3 hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${PRESS}`;
 
 export type ProjectSection = "overview" | "updates" | "schedule" | "materials" | "documents" | "extras";
 
@@ -74,7 +75,7 @@ export function StatusControl({ job: j }: { job: Job }) {
           toast(res.ok ? `Status: ${JOB_STATUS_LABEL[st]}` : Object.values(res.errors)[0] ?? "Couldn't update", res.ok ? "success" : "error");
         }}
         className={cn(
-          "h-8 cursor-pointer appearance-none rounded-full bg-surface-2 pl-6 text-[13.5px] font-medium text-foreground outline-none transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-copper-500/70 disabled:cursor-default disabled:hover:bg-surface-2",
+          "h-8 cursor-pointer appearance-none rounded-full bg-card pl-6 text-[13.5px] font-semibold text-heading shadow-[0_1px_2px_rgb(16_24_40/0.05)] outline-none ring-1 ring-inset ring-line transition-[background-color,box-shadow] duration-150 hover:bg-surface-2 hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-card",
           editable ? "pr-7" : "pr-3",
         )}
       >
@@ -96,24 +97,6 @@ function useTeam(j: Job) {
   const team = projectTeam(j, data.bookings as Booking[]).filter((t) => t.days.length || t.outside.length);
   const people = new Map(data.people.map((p) => [p.id, p]));
   return team.map((t) => ({ ...t, person: people.get(t.personId) })).filter((t): t is typeof t & { person: Person } => !!t.person);
-}
-
-function AvatarStack({ names, max = 4, size = 30 }: { names: string[]; max?: number; size?: number }) {
-  const shown = names.slice(0, max);
-  return (
-    <span className="flex items-center">
-      {shown.map((n, i) => (
-        <span key={n + i} className={cn("rounded-full ring-2 ring-background", i && "-ml-1")} title={n}>
-          <Avatar name={n} size={size} />
-        </span>
-      ))}
-      {names.length > max ? (
-        <span className="-ml-1 grid place-items-center rounded-full bg-surface-3 text-[12px] font-semibold text-muted-foreground ring-2 ring-background" style={{ width: size, height: size }}>
-          +{names.length - max}
-        </span>
-      ) : null}
-    </span>
-  );
 }
 
 /* ---------------------------------- + Add ---------------------------------- */
@@ -191,38 +174,34 @@ export function ProjectHeader({ job: j, onSection, onAddExtra, handover, dates, 
   const [extending, setExtending] = React.useState(false);
   const s = projectSchedule(j, data.projectExtensions ?? []);
   const address = j.siteAddress || j.location;
+  const admin = user.role === "owner" || user.role === "office";
   const me = data.people.filter((p) => p.userId === user.id).map((p) => p.id);
-  const mine = team.find((t) => me.includes(t.personId));
+  // Staff only: a quiet line about their own days. Admins see who's on site in the Team section.
+  const mine = admin ? undefined : team.find((t) => me.includes(t.personId));
   const myNext = mine ? [...mine.days, ...mine.outside].filter((d) => d >= today).sort()[0] : undefined;
   const extra: MenuItem[] = [
     ...(j.enquiryId ? [{ label: "Original enquiry", icon: Inbox, onSelect: () => ui.openEnquiry(j.enquiryId!) }] : []),
   ];
-  const names = team.map((t) => t.person.name);
   const email = data.customers.find((c) => c.id === j.customerId)?.email;
 
   return (
     <header aria-label="Project">
-      <Link href="/jobs" className="mb-2 hidden h-8 items-center gap-1 rounded-md pr-2 text-[14px] font-medium text-subtle hover:text-foreground lg:inline-flex">
-        <ChevronRight className="size-4 rotate-180" aria-hidden /> Projects
+      <Link href="/jobs" className="group mb-3 hidden h-8 items-center gap-1 rounded-lg pr-2 text-[13.5px] font-medium text-subtle transition-colors duration-150 hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex">
+        <ChevronRight className="size-4 rotate-180 transition-transform duration-150 group-hover:-translate-x-0.5" aria-hidden /> Projects
       </Link>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <StatusControl job={j} />
             {s.extended ? (
-              <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[13px] font-medium text-amber-800">
+              <span className="rounded-full px-1 text-[13px] font-medium text-muted-foreground">
                 Extended +{s.extensionDays} day{s.extensionDays === 1 ? "" : "s"}
               </span>
             ) : null}
           </div>
-          <h1 className="mt-2.5 text-[24px] font-semibold leading-[1.15] tracking-[-0.026em] text-heading sm:text-[30px]">{j.title}</h1>
+          <h1 className="mt-3 text-balance text-[27px] font-semibold leading-[1.1] tracking-[-0.032em] text-heading sm:text-[36px]">{j.title}</h1>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {names.length ? (
-            <button type="button" onClick={() => onSection("schedule")} className="hidden rounded-full p-0.5 sm:block" aria-label={`Team: ${names.join(", ")}`}>
-              <AvatarStack names={names} />
-            </button>
-          ) : null}
+        <div className="flex shrink-0 items-center gap-2 pt-0.5">
           {handover ? (
             <Link href={handover.href} className={cn(BTN_SECONDARY, "hidden sm:inline-flex")} data-testid="handover-button">
               <PackageCheck className="size-4" aria-hidden /> {handover.label}
@@ -234,61 +213,44 @@ export function ProjectHeader({ job: j, onSection, onAddExtra, handover, dates, 
             onPage
             extra={extra}
             label="Project actions"
-            className="grid size-11 place-items-center rounded-md bg-card text-muted-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:text-heading sm:size-9"
+            className="grid size-11 place-items-center rounded-lg bg-card text-muted-foreground shadow-[0_1px_2px_rgb(16_24_40/0.05)] ring-1 ring-inset ring-line-strong transition-[background-color,color,transform] duration-150 hover:bg-raised-hover hover:text-heading active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-9"
             trigger={<MoreHorizontal className="size-[18px]" aria-hidden />}
           />
         </div>
       </div>
 
-      {/* Who and where: each one tap away from what you'd do with it (call, email, directions). */}
-      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-stretch sm:gap-0 sm:divide-x sm:divide-line" data-testid="header-facts">
-        <div className="flex min-w-0 items-center justify-between gap-3 sm:justify-start sm:pr-6">
-          <div className="min-w-0">
-            <div className="text-[12.5px] font-medium text-subtle">Customer</div>
-            <button type="button" className="block max-w-full truncate text-left text-[15px] font-semibold text-heading underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm" onClick={() => ui.openCustomer(j.customerId)}>
-              {j.customerName}
-            </button>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {j.customerPhone ? <IconAction href={tel(j.customerPhone)} label={`Call ${firstName(j.customerName)}`} icon={Phone} /> : null}
-            {email ? <IconAction href={`mailto:${email}`} label={`Email ${firstName(j.customerName)}`} icon={Mail} /> : null}
-          </div>
+      {/* Who and where, each with its one quiet action. */}
+      <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5" data-testid="header-facts">
+        <div className="flex min-w-0 items-center gap-1">
+          <button type="button" className="min-w-0 truncate rounded-md text-left text-[15px] font-medium text-heading underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => ui.openCustomer(j.customerId)}>
+            {j.customerName}
+          </button>
+          {j.customerPhone ? <IconAction href={tel(j.customerPhone)} label={`Call ${firstName(j.customerName)}`} icon={Phone} /> : null}
+          {email ? <IconAction href={`mailto:${email}`} label={`Email ${firstName(j.customerName)}`} icon={Mail} /> : null}
         </div>
-        <div className="flex min-w-0 items-center justify-between gap-3 border-t border-line pt-3 sm:justify-start sm:border-t-0 sm:pl-6 sm:pt-0">
-          <div className="min-w-0">
-            <div className="text-[12.5px] font-medium text-subtle">Site</div>
-            <div className="truncate text-[15px] text-heading" title={address}>{address}</div>
-          </div>
+        <span aria-hidden className="hidden h-4 w-px bg-line-strong sm:block" />
+        <div className="flex min-w-0 items-center gap-1">
+          <span className="min-w-0 truncate text-[15px] text-muted-foreground" title={address}>{address}</span>
           <IconAction href={mapsDir(j)} external label="Directions" icon={Navigation} edge />
         </div>
       </div>
 
-      {/* Phones: the team and the one add button, big enough to hit on site. */}
-      <div className="mt-3 flex items-center gap-3 sm:hidden">
-        <button type="button" onClick={() => onSection("schedule")} className="flex min-w-0 flex-1 items-center gap-2 text-left text-[14.5px]">
-          {names.length ? (
-            <>
-              <AvatarStack names={names} max={3} size={28} />
-              <span className="truncate text-muted-foreground">{names.map((n) => firstName(n)).join(", ")}</span>
-            </>
-          ) : (
-            <span className="font-semibold text-warn-fg">Unassigned</span>
-          )}
-        </button>
+      {/* Phones: the two actions, big enough to hit on site. */}
+      <div className="mt-4 flex items-center gap-2 sm:hidden">
         {handover ? (
-          <Link href={handover.href} className={cn(BTN_SECONDARY, "px-3")} aria-label={handover.label} data-testid="handover-button-phone">
-            <PackageCheck className="size-4" aria-hidden /> Handover
+          <Link href={handover.href} className={cn(BTN_SECONDARY, "flex-1 px-3")} aria-label={handover.label} data-testid="handover-button-phone">
+            <PackageCheck className="size-4" aria-hidden /> {handover.label}
           </Link>
         ) : null}
-        <AddMenu job={j} onSection={onSection} onAddExtra={onAddExtra} />
+        <AddMenu job={j} onSection={onSection} onAddExtra={onAddExtra} className={cn(BTN_PRIMARY, handover ? "flex-1" : "w-full")} />
       </div>
 
       {mine ? (
-        <p className="mt-4 flex items-center gap-2.5 rounded-md bg-card px-3.5 py-2.5 text-[14.5px] text-heading ring-1 ring-inset ring-line" data-testid="my-days">
-          <span aria-hidden className="size-2 shrink-0 rounded-full bg-primary" />
+        <p className="mt-4 flex items-center gap-2 text-[14px] text-muted-foreground" data-testid="my-days">
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-status-green" />
           <span>
-            {myNext === today ? <strong className="font-semibold">You&apos;re on site today.</strong> : myNext ? <strong className="font-semibold">You&apos;re next on site {relativeDay(myNext, today).toLowerCase().startsWith("tomorrow") ? "tomorrow" : formatDayShort(myNext)}.</strong> : <strong className="font-semibold">You&apos;re on this project.</strong>}{" "}
-            <span className="text-muted-foreground">Your days: {allocationSummary(mine, formatDayShort).replace(/^\d+ days?: /, "")}</span>
+            <span className="font-semibold text-heading">{myNext === today ? "You're on site today" : myNext ? `You're next on site ${relativeDay(myNext, today) === "Tomorrow" ? "tomorrow" : formatDayShort(myNext)}` : "You're on this project"}</span>
+            {" · "}Your days: {compactDays(mine, j)}
           </span>
         </p>
       ) : null}
@@ -299,14 +261,14 @@ export function ProjectHeader({ job: j, onSection, onAddExtra, handover, dates, 
   );
 }
 
-/** A 36px bordered icon button with a tooltip (hover and keyboard focus); opens leftwards at the right edge. */
+/** A quiet icon button with a tooltip (hover and keyboard focus); opens leftwards at the right edge. */
 function IconAction({ href, label, icon: Icon, external, edge }: { href: string; label: string; icon: React.ComponentType<{ className?: string }>; external?: boolean; edge?: boolean }) {
   return (
     <a
       href={href}
       aria-label={label}
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-      className="group relative grid size-10 shrink-0 place-items-center rounded-md bg-card text-muted-foreground ring-1 ring-inset ring-line-strong transition-colors duration-150 hover:bg-surface-2 hover:text-heading active:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:size-9"
+      className="group relative grid size-10 shrink-0 place-items-center rounded-lg text-subtle transition-[background-color,color,transform] duration-150 hover:bg-surface-3 hover:text-heading active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:size-8"
     >
       <Icon className="size-4" aria-hidden />
       <span role="tooltip" className={cn("pointer-events-none absolute top-full z-20 mt-1.5 whitespace-nowrap rounded-md bg-charcoal px-2 py-1 text-[12.5px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none", edge ? "right-0" : "left-1/2 -translate-x-1/2")}>
@@ -321,44 +283,52 @@ function IconAction({ href, label, icon: Icon, external, edge }: { href: string;
 export function SectionNav({ sections, value, onChange }: { sections: { value: ProjectSection; label: string; short: string; count?: number }[]; value: ProjectSection; onChange: (s: ProjectSection) => void }) {
   return (
     <>
-      {/* Phones: short names in a tidy grid — no sideways scrolling. */}
-      <nav aria-label="Project sections" className="mt-5 grid grid-cols-6 gap-1.5 sm:hidden">
-        {sections.map((t, i) => (
-          <button
-            key={t.value}
-            type="button"
-            aria-current={value === t.value ? "page" : undefined}
-            onClick={() => onChange(t.value)}
-            className={cn(
-              "flex h-11 items-center justify-center gap-1.5 rounded-md px-2 text-[14.5px] font-medium transition-colors",
-              sections.length === 6 || (sections.length === 5 && i < 3) ? "col-span-2" : "col-span-3",
-              value === t.value ? "bg-charcoal text-white" : "bg-card text-foreground ring-1 ring-inset ring-line",
-            )}
-          >
-            <span className="truncate">{t.short}</span>
-            {t.count ? <span className={cn("tabular text-[12.5px]", value === t.value ? "text-white/70" : "text-subtle")}>{t.count}</span> : null}
-          </button>
-        ))}
+      {/* Phones: a segmented control, every section visible, no sideways scrolling. */}
+      <nav aria-label="Project sections" className="mt-6 grid grid-cols-3 gap-1 rounded-xl bg-surface-3 p-1 sm:hidden">
+        {sections.map((t) => {
+          const on = value === t.value;
+          return (
+            <button
+              key={t.value}
+              type="button"
+              aria-current={on ? "page" : undefined}
+              onClick={() => onChange(t.value)}
+              className={cn(
+                "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[14px] transition-[background-color,color,box-shadow,transform] duration-200 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                on ? "bg-card font-semibold text-heading shadow-[0_1px_3px_rgb(16_24_40/0.10)]" : "font-medium text-muted-foreground hover:text-heading",
+              )}
+            >
+              <span className="truncate">{t.short}</span>
+              {t.count ? <span className={cn("tabular text-[12px]", on ? "text-muted-foreground" : "text-subtle")}>{t.count}</span> : null}
+            </button>
+          );
+        })}
       </nav>
-      <div role="tablist" aria-label="Project sections" className="sticky top-0 z-10 -mx-4 mt-6 hidden gap-1 border-b border-line bg-background/95 px-4 backdrop-blur-xl sm:-mx-6 sm:flex sm:px-6 lg:mx-0 lg:px-0">
-        {sections.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            role="tab"
-            id={`tab-${t.value}`}
-            aria-selected={value === t.value}
-            aria-controls="job-tabpanel"
-            onClick={() => onChange(t.value)}
-            className={cn(
-              "relative flex h-11 shrink-0 items-center gap-1.5 px-3 text-[14.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              value === t.value ? "font-semibold text-heading after:absolute after:inset-x-3 after:bottom-[-1px] after:h-[2px] after:rounded-full after:bg-charcoal" : "text-subtle hover:text-heading",
-            )}
-          >
-            {t.label}
-            {t.count ? <span className={cn("min-w-5 rounded-full px-1.5 text-center text-[12px] font-semibold leading-5 tabular", value === t.value ? "bg-charcoal text-white" : "bg-surface-3 text-heading")}>{t.count}</span> : null}
-          </button>
-        ))}
+      <div role="tablist" aria-label="Project sections" className="sticky top-0 z-10 -mx-4 mt-7 hidden gap-1 border-b border-line bg-background px-4 sm:-mx-6 sm:flex sm:px-6 lg:mx-0 lg:px-0">
+        {sections.map((t) => {
+          const on = value === t.value;
+          return (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              id={`tab-${t.value}`}
+              aria-selected={on}
+              aria-controls="job-tabpanel"
+              onClick={() => onChange(t.value)}
+              className={cn(
+                "group relative flex h-12 shrink-0 items-center rounded-t-lg px-1 text-[14.5px] outline-none",
+                "after:absolute after:inset-x-2.5 after:-bottom-px after:h-[2px] after:origin-center after:rounded-full after:bg-charcoal after:transition-transform after:duration-200 after:ease-out motion-reduce:after:transition-none",
+                on ? "font-semibold text-heading after:scale-x-100" : "font-medium text-muted-foreground after:scale-x-0 hover:text-heading",
+              )}
+            >
+              <span className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 transition-[background-color,box-shadow] duration-150 group-hover:bg-surface-3 group-focus-visible:ring-2 group-focus-visible:ring-ring group-active:bg-surface-3 motion-reduce:transition-none">
+                {t.label}
+                {t.count ? <span className={cn("min-w-5 rounded-full px-1.5 text-center text-[12px] font-semibold leading-5 tabular", on ? "bg-charcoal text-white" : "bg-surface-3 text-muted-foreground group-hover:bg-card")}>{t.count}</span> : null}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </>
   );

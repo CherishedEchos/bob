@@ -16,7 +16,7 @@
  *    someone changes it.
  */
 import type { Booking, Job } from "./types";
-import { addDays, rangeKeys, weekday } from "./dates";
+import { addDays, formatDayShort, rangeKeys, weekday } from "./dates";
 import { bookingEndDate } from "./schedule";
 
 export type AllocationMode = "full" | "days";
@@ -130,4 +130,26 @@ export function uncoveredRuns(job: Pick<Job, "id" | "startDate" | "endDate" | "w
     for (const d of rangeKeys(b.date, bookingEndDate(b))) covered.add(d);
   }
   return dayRuns(projectDays(job).filter((d) => d >= from && d <= to && !covered.has(d)));
+}
+
+/**
+ * A person's days, as briefly as they can be said: "Full project", "Wed–Fri" (when the whole project sits in one
+ * week), otherwise "Wed 9–Fri 11 Dec", "Sat 12 Dec, Sat 19 Dec", with "+N more" after two runs.
+ */
+export function compactDays(m: Pick<TeamMember, "mode" | "days">, job: Pick<Job, "startDate" | "endDate">): string {
+  if (m.mode === "full") return "Full project";
+  if (!m.days.length) return "No days in the project dates";
+  const monday = (d: string) => addDays(d, -weekday(d));
+  const end = job.endDate ?? job.startDate;
+  const oneWeek = !!job.startDate && !!end && monday(job.startDate) === monday(end);
+  const name = (d: string) => formatDayShort(d).split(" ")[0];
+  const run = ([a, b]: [string, string]) => {
+    if (oneWeek) return a === b ? name(a) : `${name(a)}–${name(b)}`;
+    if (a === b) return formatDayShort(a);
+    const fa = formatDayShort(a).split(" "), fb = formatDayShort(b).split(" ");
+    return fa[2] === fb[2] ? `${fa[0]} ${fa[1]}–${formatDayShort(b)}` : `${formatDayShort(a)}–${formatDayShort(b)}`;
+  };
+  const runs = dayRuns(m.days);
+  const shown = runs.slice(0, 2).map(run).join(", ");
+  return runs.length > 2 ? `${shown} +${runs.length - 2} more` : shown;
 }
