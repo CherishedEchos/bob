@@ -1,7 +1,7 @@
 import "server-only";
-import type { Invoice, Job, Payment } from "@/lib/types";
+import type { Invoice, Job, Payment, Variation } from "@/lib/types";
 import { invoiceDraftSchema, paymentInputSchema, toFieldErrors } from "@/lib/validation";
-import { PAYMENT_TYPE_LABEL, computeInvoiceTotals, invoiceBalance, jobFinance } from "@/lib/derive";
+import { PAYMENT_TYPE_LABEL, computeInvoiceTotals, invoiceBalance, jobFinance, type JobFinance } from "@/lib/derive";
 import { gbp, uid, todayKey } from "@/lib/utils";
 import { scoped, tx } from "@/server/db";
 import { denied, fail, ok, type Ctx, type Result } from "@/server/context";
@@ -203,6 +203,19 @@ export function deleteInvoiceDraft(ctx: Ctx, id: string): Result<Invoice> {
   return ok(inv);
 }
 
+/**
+ * A project's balance and deposit from the one commercial calculation (approved extras with their own VAT
+ * treatment, the workspace's VAT basis, payments as received). Callers check finance permission.
+ */
+export function jobMoney(ctx: Ctx, job: Job): JobFinance {
+  return jobFinance(job, {
+    payments: scoped(ctx).list<Payment>("payments", { where: "job_id = ?", params: [job.id] }),
+    variations: scoped(ctx).list<Variation>("variations", { where: "job_id = ? AND deleted_at IS NULL", params: [job.id] }),
+    invoices: scoped(ctx).list<Invoice>("invoices", { where: "job_id = ?", params: [job.id] }),
+    finance: ctx.org.finance,
+  });
+}
+
 export function recordPayment(ctx: Ctx, input: unknown): Result<{ payment: Payment; job: Job; statusAdvanced: boolean; invoice?: Invoice }> {
   const no = denied(ctx, "payments.record");
   if (no) return no;
@@ -211,8 +224,10 @@ export function recordPayment(ctx: Ctx, input: unknown): Result<{ payment: Payme
   const v = parsed.data;
   const job = getJob(ctx, v.jobId);
   if (!job) return fail("not_found", "Project not found");
-  const before = jobFinance(job, listPayments(ctx));
-  if (v.amount > before.balance + 0.001)
+  // The remaining contract balance caps a payment only when the contract value is confirmed; with no original
+  // value recorded there's no reliable figure to check against, so the payment isn't blocked.
+  const before = jobMoney(ctx, job);
+  if (before.balance !== null && v.amount > before.balance + 0.001)
     return fail("invalid", `That's more than the ${gbp(before.balance)} left to pay on this project.`, {
       amount: `That's more than the ${gbp(before.balance)} left to pay on this project`,
     });
@@ -240,7 +255,7 @@ export function recordPayment(ctx: Ctx, input: unknown): Result<{ payment: Payme
       });
     }
     let statusAdvanced = false;
-    const after = jobFinance(job, listPayments(ctx));
+    const after = jobMoney(ctx, job);
     if (job.status === "awaiting_deposit" && after.depositOutstanding === 0) {
       scoped(ctx).update<Job>("jobs", job.id, { status: "scheduled" });
       statusAdvanced = true;

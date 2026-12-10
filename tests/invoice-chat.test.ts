@@ -38,7 +38,7 @@ describe("Sophie Mackay in Copthorne → the final balance → yeah, draft that"
     await c.say("Prepare me an invoice for Sophie Mackay in Copthorne", "voice");
     expect(c.text).toMatch(/Sophie Mackay has 2 projects\. Which one\?/);
     await c.say("the kitchen one");
-    expect(c.text).toContain("£9,940 is left to invoice (price £14,200, £4,260 already invoiced)");
+    expect(c.text).toContain("£9,940 is left to invoice (contract value £14,200, £4,260 already invoiced)");
     await c.say("the final balance");
     expect(c.text).toMatch(/no VAT, plus VAT or including VAT\?.*when's it due/);
     expect(chips(c)).toEqual(expect.arrayContaining(["No VAT", "14 days"]));

@@ -46,7 +46,7 @@ describe("Editing extras", () => {
     const job = jobOf(luke);
     const contract0 = ok(jobBilling(luke, job.id)).contractValue;
     const x = ok(V.saveVariation(luke, { ...base(job.id), status: "approved", approvalVia: "phone", decisionNote: "Agreed with Sophie" }));
-    expect(ok(jobBilling(luke, job.id)).contractValue).toBe(contract0 + 450);
+    expect(ok(jobBilling(luke, job.id)).contractValue).toBe(contract0! + 450);
 
     const e = ok(V.saveVariation(luke, { ...base(job.id), id: x.id, amount: 520, status: "approved", approvalVia: "phone" }));
     expect(e).toMatchObject({ status: "proposed", needsReapproval: true, amount: 520 });
@@ -60,7 +60,7 @@ describe("Editing extras", () => {
 
     // Re-approval brings the new amount into the total.
     ok(V.decideVariation(luke, x.id, { status: "approved", approvalVia: "email" }));
-    expect(ok(jobBilling(luke, job.id)).contractValue).toBe(contract0 + 520);
+    expect(ok(jobBilling(luke, job.id)).contractValue).toBe(contract0! + 520);
   });
 
   it("changing only the notes keeps the approval; VAT treatment or wording changes need re-approval", () => {
@@ -119,7 +119,7 @@ describe("Removing extras", () => {
     expect(getDb().prepare("SELECT COUNT(*) n FROM variations WHERE id = ?").get(x.id)).toEqual({ n: 1 }); // still stored
     const back = ok(V.restoreVariation(luke, x.id));
     expect(back).toMatchObject({ status: "approved", decisionNote: "On site" });
-    expect(ok(jobBilling(luke, job.id)).contractValue).toBe(contract0 + 450);
+    expect(ok(jobBilling(luke, job.id)).contractValue).toBe(contract0! + 450);
   });
 });
 

@@ -397,6 +397,9 @@ export function updateJob(ctx: Ctx, id: string, patch: unknown): Result<Job> {
     const WD = { saturday: "Monday to Saturday", weekend: "every day including weekends" } as Record<string, string>;
     const wd = p.weekendWork === undefined ? j.weekendWork : (p.weekendWork as string | null) ?? undefined;
     if (wd !== j.weekendWork) dateChanges.push(`working days ${WD[j.weekendWork ?? ""] ?? "Monday to Friday"} → ${WD[wd ?? ""] ?? "Monday to Friday"}`);
+    // A change to the original contract value is recorded on its own, with what it was before.
+    if (p.quotedValue !== undefined && p.quotedValue !== j.quotedValue)
+      audit(ctx, "job.value_changed", `Original contract value on ${j.customerName}'s ${j.title.toLowerCase()} ${j.quotedValue > 0 ? `changed from ${gbp(j.quotedValue)} to ${gbp(p.quotedValue as number)}` : `recorded as ${gbp(p.quotedValue as number)} (previously not recorded)`}`, "job", id);
     if (dateChanges.length) audit(ctx, "job.dates_corrected", `Dates corrected on ${j.customerName}'s ${j.title.toLowerCase()}: ${dateChanges.join(", ")}`, "job", id);
     else audit(ctx, "job.updated", `Updated ${j.customerName}'s ${j.title.toLowerCase()}`, "job", id);
     return getJob(ctx, id)!;

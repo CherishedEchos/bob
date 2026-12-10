@@ -6,6 +6,7 @@ import type {
   Enquiry, EnquirySource, EnquiryStatus, Expense, ExpenseCategory, Invoice, Job, JobStatus, Payment, PaymentMethod,
   PaymentType, Priority, Quote, Snapshot, Task,
 } from "@/lib/types";
+import { commercialPosition, type FinancialData } from "@/lib/job-financials";
 import { daysFromToday, formatDateInline, gbp, hoursSince, todayKey } from "@/lib/utils";
 
 /* ----------------------------- Labels ----------------------------- */
@@ -125,42 +126,51 @@ export function quoteNeedsFollowUp(q: Quote): boolean {
 
 /* ----------------------------- Jobs & money ----------------------------- */
 
-export interface JobFinance {
+export interface JobDeposit {
   depositPaid: number;
   totalPaid: number;
   depositOutstanding: number;
-  balance: number;
-  paidPercent: number;
   depositOverdue: boolean;
   depositDaysUntilDue: number | null;
+}
+
+export interface JobFinance extends JobDeposit {
+  /** Remaining contract balance from the one commercial calculation; null when the contract value isn't confirmed. */
+  balance: number | null;
+  paidPercent: number;
   expenses: number;
+  /** Sent and paid invoice totals. */
   invoiced: number;
+  /** Total contract value and the part not yet invoiced or paid; null when the contract value isn't confirmed. */
+  contract: number | null;
+  uninvoiced: number | null;
 }
 
 export function paymentsForJob(payments: Payment[], jobId: string): Payment[] {
   return payments.filter((p) => p.jobId === jobId).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
 }
 
-export function jobFinance(job: Job, payments: Payment[], expenses: Expense[] = [], invoices: Invoice[] = []): JobFinance {
+/** A project's deposit: required, paid and outstanding. Doesn't depend on the contract value. */
+export function jobDeposit(job: Pick<Job, "id" | "depositRequired" | "depositDueDate">, payments: Payment[]): JobDeposit {
   const mine = payments.filter((p) => p.jobId === job.id);
-  const depositPaid = mine.filter((p) => p.type === "deposit").reduce((s, p) => s + p.amount, 0);
-  const totalPaid = mine.reduce((s, p) => s + p.amount, 0);
-  const depositOutstanding = Math.max(0, job.depositRequired - Math.max(depositPaid, totalPaid));
-  const balance = Math.max(0, round2(job.quotedValue - totalPaid));
-  const paidPercent = job.quotedValue > 0 ? Math.min(100, Math.round((totalPaid / job.quotedValue) * 100)) : 0;
+  const depositPaid = round2(mine.filter((p) => p.type === "deposit").reduce((s, p) => s + p.amount, 0));
+  const totalPaid = round2(mine.reduce((s, p) => s + p.amount, 0));
+  const depositOutstanding = Math.max(0, round2(job.depositRequired - Math.max(depositPaid, totalPaid)));
   const depositDaysUntilDue = job.depositDueDate ? daysFromToday(job.depositDueDate) : null;
+  return { depositPaid, totalPaid, depositOutstanding, depositOverdue: depositOutstanding > 0 && depositDaysUntilDue !== null && depositDaysUntilDue < 0, depositDaysUntilDue };
+}
+
+/** Deposit plus the balance and invoiced figures — all from commercialPosition, the one commercial calculation. */
+export function jobFinance(job: Job, data: Pick<FinancialData, "payments" | "variations" | "finance"> & { expenses?: Expense[]; invoices?: Invoice[] }): JobFinance {
+  const c = commercialPosition(job, { payments: data.payments, variations: data.variations, finance: data.finance, expenses: data.expenses ?? [], bills: [], invoices: data.invoices });
   return {
-    depositPaid,
-    totalPaid,
-    depositOutstanding,
-    balance,
-    paidPercent,
-    depositOverdue: depositOutstanding > 0 && depositDaysUntilDue !== null && depositDaysUntilDue < 0,
-    depositDaysUntilDue,
-    expenses: expenses.filter((e) => e.jobId === job.id).reduce((s, e) => s + e.amount, 0),
-    invoiced: invoices
-      .filter((i) => i.jobId === job.id && i.status !== "void" && i.status !== "draft")
-      .reduce((s, i) => s + i.subtotal, 0),
+    ...jobDeposit(job, data.payments),
+    balance: c.remaining,
+    paidPercent: c.paidPercent ?? 0,
+    expenses: round2((data.expenses ?? []).filter((e) => e.jobId === job.id).reduce((s, e) => s + e.amount, 0)),
+    invoiced: c.invoiced,
+    contract: c.contract,
+    uninvoiced: c.uninvoiced,
   };
 }
 
@@ -183,7 +193,7 @@ export function allocationBlockedReason(j: Pick<Job, "status" | "title">): strin
 export function jobsAwaitingDeposit(data: Pick<Snapshot, "jobs" | "payments">) {
   return data.jobs
     .filter((j) => isActiveJob(j) && j.status !== "quoted")
-    .map((job) => ({ job, finance: jobFinance(job, data.payments) }))
+    .map((job) => ({ job, finance: jobDeposit(job, data.payments) }))
     .filter(({ finance }) => finance.depositOutstanding > 0)
     .sort((a, b) => (a.finance.depositDaysUntilDue ?? 99) - (b.finance.depositDaysUntilDue ?? 99));
 }
@@ -459,7 +469,7 @@ export function jobNextStep(job: Job, data: Pick<Snapshot, "tasks" | "payments">
   if (task) return `${task.title} · ${formatDateInline(task.dueDate)}`;
   if (job.nextAction) return job.nextAction;
   if (finance) {
-    const f = jobFinance(job, data.payments);
+    const f = jobDeposit(job, data.payments);
     if (f.depositOutstanding > 0 && job.status !== "quoted") return `Collect ${gbp(f.depositOutstanding)} deposit`;
   }
   if (job.startDate && job.status === "scheduled") return `Starts ${formatDateInline(job.startDate)}`;

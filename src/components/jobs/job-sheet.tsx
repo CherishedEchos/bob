@@ -13,11 +13,11 @@ import { AddUpdateButton, UpdatesTimeline } from "@/components/updates/updates-t
 import { HANDOVER_STATUS_LABEL, downloadFile, handoverStatus, isFinished, longDate, publishedVersion, type HandoverStatus } from "@/components/reports/handover-wizard";
 import { fileUrl } from "@/lib/files/upload";
 import { FollowUpTrail, SendToCustomer } from "@/components/reports/send-to-customer";
-import { ExtrasPanel } from "@/components/jobs/variations";
+import { ProjectCommercial } from "./project-commercial";
 
 import * as React from "react";
 import { PackageCheck } from "lucide-react";
-import { ChevronRight, Download, FileArchive, Hammer, Loader2, Lock, Mail, Pencil, PoundSterling, ReceiptText, Trash2 } from "lucide-react";
+import { ChevronRight, Download, FileArchive, Loader2, Lock, Mail, Pencil, PoundSterling, ReceiptText, Trash2 } from "lucide-react";
 import type { JobTab } from "@/lib/store/ui";
 import { jobFinancials, projectValue, valueLabel, type JobFinancials } from "@/lib/job-financials";
 import { JobSchedule, SharedInstructions } from "./job-parts";
@@ -78,7 +78,6 @@ export function Section({ title, children, className }: { title: string; childre
  */
 export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobTab }) {
   const { data, actions, can, user, org } = useStore();
-  const ui = useUI();
   const j = data.jobs.find((x) => x.id === id)!;
   const money = can("finance.read");
   const router = useRouter();
@@ -110,9 +109,6 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     setAddExtra((n) => n + 1);
   };
 
-  const invoices = data.invoices.filter((i) => i.jobId === j.id);
-  const fin = jobFinancials(j, { ...data, finance: org.finance });
-  const f = jobFinance(j, data.payments, data.expenses, data.invoices);
   const hStatus = handoverStatus(data.reports.find((r) => r.jobId === j.id), data.reportVersions.filter((v) => v.jobId === j.id));
   const lateStage = j.status === "completed" || j.status === "snagging";
   const handover = manager && (lateStage || hStatus !== "not_started")
@@ -127,9 +123,6 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     { value: "documents", label: "Files", short: "Files" },
     ...(money ? [{ value: "extras" as const, label: "Commercial & extras", short: "Commercial", count: data.variations.filter((v) => v.jobId === j.id && v.status === "proposed" && !v.deletedAt).length || undefined }] : []),
   ];
-  const invoice = () => ui.openForm({ form: "invoice", customerId: j.customerId, jobId: j.id });
-  const payment = () => ui.openForm({ form: "payment", jobId: j.id });
-
   return (
     <div className="mx-auto w-full max-w-[1280px]">
       <ProjectHeader job={j} onSection={setTab} onAddExtra={onAddExtra} dates={dates} setDates={setDates} handover={handover} />
@@ -217,63 +210,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
           </div>
         ) : null}
 
-        {tab === "extras" && money ? (
-          <div className="flex max-w-5xl flex-col gap-6">
-            {/* Agreed value, then Extras (add, edit, approve, remove), then invoices and payments. */}
-            <ExtrasPanel job={j} startAdding={addExtra} />
-            <section className="panel overflow-hidden" aria-label="Invoices and payments">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
-                <div className="min-w-0">
-                  <h2 className="t-section">Invoices &amp; payments</h2>
-                  <p className="mt-0.5 text-[14px] text-muted-foreground">
-                    {fin.received ? `${gbp(fin.received)} received` : "No payments recorded yet"}
-                    {fin.received && fin.outstanding > 0 && j.quotedValue > 0 ? ` · ${gbp(fin.outstanding)} still to come` : ""}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {can("invoices.draft") ? (
-                    <Button size="sm" variant="secondary" onClick={invoice}>
-                      <ReceiptText /> Create invoice draft
-                    </Button>
-                  ) : null}
-                  {can("payments.record") && fin.outstanding > 0 && j.status !== "quoted" ? (
-                    <Button size="sm" variant="secondary" onClick={payment}>
-                      <PoundSterling /> {f.depositOutstanding > 0 ? "Record deposit" : "Record payment"}
-                    </Button>
-                  ) : null}
-                  {can("expenses.write") ? (
-                    <Button size="sm" variant="ghost" onClick={() => ui.openForm({ form: "expense", jobId: j.id })}>
-                      <Hammer /> Add a cost
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-              {invoices.length ? (
-                <ul className="divide-y divide-line">
-                  {invoices.map((i) => (
-                    <li key={i.id}>
-                      <Link href={`/invoices?open=${i.id}`} className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-raised-hover sm:px-6">
-                        <span className="flex min-w-0 items-center gap-2.5 text-[15px] font-medium text-heading">
-                          <ReceiptText className="size-4 shrink-0 text-subtle" aria-hidden />
-                          <span className="truncate">{i.number ?? i.draftRef}</span>
-                          <span className="shrink-0 rounded-full bg-surface-3 px-2 py-0.5 text-[12.5px] font-medium text-muted-foreground">{invoiceStatusLabel(i)}</span>
-                        </span>
-                        <span className="tabular text-[15px] font-semibold text-heading">{gbp(i.total)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="px-5 py-4 text-[14.5px] text-muted-foreground sm:px-6">No invoices on this project yet.</p>
-              )}
-              <div className="border-t border-line px-5 py-3 sm:px-6">
-                <Link href={`/invoices?project=${encodeURIComponent(j.id)}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-heading hover:underline">
-                  Payments, invoices &amp; costs in Money <ChevronRight className="size-4" aria-hidden />
-                </Link>
-              </div>
-            </section>
-          </div>
-        ) : null}
+        {tab === "extras" && money ? <ProjectCommercial job={j} startAdding={addExtra} /> : null}
       </div>
     </div>
   );
@@ -290,16 +227,17 @@ function FinancialDetail({ fin, status }: { fin: JobFinancials; status: string }
   return (
     <div className="grid gap-5 lg:grid-cols-3">
       <section className="panel px-5 py-5 sm:px-6">
-        <h2 className="text-[13.5px] font-medium text-subtle">Total agreed value</h2>
-        <div className={cn("t-figure mt-1", projectValue(fin) === null && "text-subtle")}>{valueLabel(projectValue(fin))}</div>
+        <h2 className="text-[13.5px] font-medium text-subtle">Total contract value <span className="font-normal">· {fin.position.vatLabel}</span></h2>
+        <div className={cn("t-figure mt-1", projectValue(fin) === null && "text-warn-fg")}>{projectValue(fin) === null ? "Not confirmed" : valueLabel(projectValue(fin))}</div>
         <dl className="mt-4 space-y-2 text-[15px]">
-          <div className="flex justify-between"><dt className="text-subtle">Base contract value</dt><dd className="tabular">{fin.priceRecorded ? gbp(fin.price) : <span className="text-[14px] font-medium text-warn-fg">Not recorded</span>}</dd></div>
+          <div className="flex justify-between"><dt className="text-subtle">Original agreed value</dt><dd className="tabular">{fin.priceRecorded ? gbp(fin.price) : <span className="text-[14px] font-medium text-warn-fg">Not recorded</span>}</dd></div>
           <div className="flex justify-between"><dt className="text-subtle">Approved extras</dt><dd className="tabular">{gbp(fin.approvedVariations)}</dd></div>
           <div className="flex justify-between border-t border-line pt-2"><dt className="text-subtle">Payments received</dt><dd className="tabular font-medium text-good-fg">{gbp(fin.received)}</dd></div>
-          <div className="flex justify-between"><dt className="font-medium">Outstanding balance</dt><dd className="tabular font-semibold">{gbp(fin.outstanding)}</dd></div>
+          <div className="flex justify-between"><dt className="font-medium">Remaining balance</dt><dd className="tabular font-semibold">{fin.outstandingKnown ? gbp(fin.outstanding) : <span className="text-[14px] font-medium text-warn-fg">Can&apos;t be calculated</span>}</dd></div>
+          {fin.position.invoicesOutstandingCount ? <div className="flex justify-between"><dt className="text-subtle">Outstanding on invoices</dt><dd className="tabular">{gbp(fin.position.invoicesOutstanding)}</dd></div> : null}
         </dl>
         <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-success" style={{ width: `${fin.paidPercent}%` }} /></div>
-        <p className="mt-1.5 text-[13px] text-subtle">{fin.paidPercent}% of the contract value received</p>
+        <p className="mt-1.5 text-[13px] text-subtle">{fin.outstandingKnown ? `${fin.paidPercent}% of the contract value received` : "Record the original contract value to see what's left"}</p>
       </section>
       <section className="panel px-5 py-5 sm:px-6">
         <h2 className="text-[13.5px] font-medium text-subtle">Recorded costs</h2>
@@ -330,7 +268,7 @@ function FinancialDetail({ fin, status }: { fin: JobFinancials; status: string }
                   <span className="text-[14px] text-subtle">gross margin</span>
                 </div>
                 <p className="mt-3 text-[14px] text-subtle">
-                  Contract value less recorded costs.{" "}
+                  Contract value (ex VAT) less recorded costs.{" "}
                   {fin.missing.length ? `Not confirmed: no ${fin.missing.map((m) => (m === "subcontractors" ? "subcontractor" : m)).join(" or ")} costs recorded, so the real figure is likely lower.` : "Based on all costs recorded."}
                 </p>
               </>
@@ -339,8 +277,8 @@ function FinancialDetail({ fin, status }: { fin: JobFinancials; status: string }
         ) : (
           <>
             <h2 className="text-[13.5px] font-medium text-subtle">Current commercial position</h2>
-            <div className={cn("t-figure mt-1", fin.contractValue - fin.costs.total < 0 && "text-danger-fg")}>{gbp(fin.contractValue - fin.costs.total)}</div>
-            <p className="mt-1 text-[14px] text-subtle">Remaining contract value after recorded costs</p>
+            <div className={cn("t-figure mt-1", fin.contractNet !== null && fin.contractNet - fin.costs.total < 0 && "text-danger-fg", fin.contractNet === null && "text-subtle")}>{fin.contractNet === null ? "—" : gbp(fin.contractNet - fin.costs.total)}</div>
+            <p className="mt-1 text-[14px] text-subtle">Remaining contract value after recorded costs (ex VAT)</p>
             <p className="mt-3 text-[14px] text-subtle">
               This project is still live, so this isn&apos;t a profit figure — it changes as costs are recorded.{" "}
               {fin.costs.total === 0 ? "No costs are recorded yet." : fin.missing.length ? `No ${fin.missing.map((m) => (m === "subcontractors" ? "subcontractor" : m)).join(" or ")} costs recorded yet.` : ""}
@@ -471,7 +409,7 @@ export function ProjectFinancePanel({ job: j, onOpenExtras }: { job: Job; onOpen
   const { data, actions, can, org } = useStore();
   const ui = useUI();
   const money = can("finance.read");
-  const f = jobFinance(j, data.payments, data.expenses, data.invoices);
+  const f = jobFinance(j, { ...data, finance: org.finance });
   const payments = paymentsForJob(data.payments, j.id);
   const expenses = data.expenses.filter((e) => e.jobId === j.id);
   const invoices = data.invoices.filter((i) => i.jobId === j.id);
@@ -482,9 +420,9 @@ export function ProjectFinancePanel({ job: j, onOpenExtras }: { job: Job; onOpen
   const moneyAction =
     money && can("payments.record") && f.depositOutstanding > 0 && j.status !== "quoted"
       ? { label: "Record deposit", icon: PoundSterling, run: payment }
-      : money && can("invoices.draft") && fin.outstanding > 0 && (j.status === "snagging" || j.status === "completed") && !invoices.some((i) => i.status !== "void")
+      : money && can("invoices.draft") && (fin.outstanding > 0 || !fin.outstandingKnown) && (j.status === "snagging" || j.status === "completed") && !invoices.some((i) => i.status !== "void")
         ? { label: "Create invoice draft", icon: ReceiptText, run: invoice }
-        : money && can("payments.record") && fin.outstanding > 0 && j.status !== "quoted"
+        : money && can("payments.record") && (fin.outstanding > 0 || !fin.outstandingKnown) && j.status !== "quoted"
           ? { label: "Record payment", icon: PoundSterling, run: payment }
           : null;
   const paymentStatus = !money
@@ -494,9 +432,11 @@ export function ProjectFinancePanel({ job: j, onOpenExtras }: { job: Job; onOpen
           tone: f.depositOverdue ? ("red" as const) : ("amber" as const),
           text: `${gbp(f.depositOutstanding)} deposit ${f.depositOverdue ? "overdue" : f.depositDaysUntilDue !== null ? (f.depositDaysUntilDue === 0 ? "due today" : `due in ${f.depositDaysUntilDue} day${f.depositDaysUntilDue === 1 ? "" : "s"}`) : "not yet paid"}`,
         }
-      : fin.outstanding === 0 && fin.contractValue > 0
-        ? { tone: "green" as const, text: "Paid in full" }
-        : { tone: "neutral" as const, text: j.depositRequired > 0 ? `Deposit paid · ${gbp(fin.outstanding)} left to pay` : `${gbp(fin.outstanding)} left to pay` };
+      : !fin.outstandingKnown
+        ? { tone: "amber" as const, text: "Original contract value not recorded" }
+        : fin.outstanding === 0 && fin.contractValue > 0
+          ? { tone: "green" as const, text: "Paid in full" }
+          : { tone: "neutral" as const, text: j.depositRequired > 0 ? `Deposit paid · ${gbp(fin.outstanding)} left to pay` : `${gbp(fin.outstanding)} left to pay` };
   if (!money) return null;
   return (
           <div className="flex flex-col gap-5">

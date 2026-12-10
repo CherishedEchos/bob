@@ -28,8 +28,8 @@ export interface CommercialRow {
 /** Money's project rows: every project that isn't lost, still quoted or deleted. */
 export function commercialRows(ctx: Ctx): CommercialRow[] {
   if (!can(ctx.role, "finance.read")) return [];
-  const data = { variations: listVariations(ctx), payments: listPayments(ctx), expenses: listExpenses(ctx), bills: listBills(ctx), finance: ctx.org.finance };
   const invoices = listInvoices(ctx);
+  const data = { variations: listVariations(ctx), payments: listPayments(ctx), expenses: listExpenses(ctx), bills: listBills(ctx), invoices, finance: ctx.org.finance };
   return listJobs(ctx)
     .filter((j) => !j.deletedAt && j.status !== "lost" && j.status !== "quoted")
     .map((job) => {
@@ -53,7 +53,8 @@ export function position(job: Pick<Job, "status">, fin: JobFinancials) {
     return fin.missing.length
       ? { label: "Provisional gross profit", amount: fin.profit, margin: fin.margin, note: `Not confirmed — no ${fin.missing.map((m) => MISSING[m]).join(" or ")} costs recorded, so the real figure is likely lower.` }
       : { label: "Actual gross profit", amount: fin.profit, margin: fin.margin };
-  return { label: "Remaining contract value after recorded costs", amount: round2(fin.contractValue - fin.costs.total), margin: null, note: "Live project — not a profit figure." };
+  if (fin.contractNet === null) return { label: "No value recorded", amount: null, margin: null };
+  return { label: "Remaining contract value after recorded costs (ex VAT)", amount: round2(fin.contractNet - fin.costs.total), margin: null, note: "Live project — not a profit figure." };
 }
 
 /** One project's figures for Ask Bob, labelled exactly as on screen. */
@@ -64,9 +65,13 @@ export function commercialFigures(r: CommercialRow) {
     project: job.title,
     customer: job.customerName,
     status: JOB_STATUS_LABEL[job.status],
-    base_contract_value: fin.priceRecorded ? fin.price : "Not recorded",
+    vat_basis: fin.position.vat === "inc_vat" ? `Figures include VAT at ${fin.position.vatRate}%` : fin.position.vat === "no_vat" ? "No VAT" : "VAT not set up — figures as entered",
+    original_contract_value: fin.priceRecorded ? fin.price : "Not recorded",
     approved_extras: fin.approvedVariations,
-    total_agreed_value: projectValue(fin) ?? "Not recorded",
+    approved_extras_count: fin.position.extrasCount,
+    pending_extras: fin.position.pending.count ? { count: fin.position.pending.count, amount: fin.position.pending.amount, note: "Not included until approved" } : "None",
+    total_contract_value: projectValue(fin) ?? "Not confirmed — the original contract value isn't recorded",
+    total_contract_value_ex_vat: fin.contractNet ?? "Not confirmed",
     recorded_costs: {
       total: fin.costs.total,
       labour: fin.missing.includes("labour") ? "Not recorded" : fin.costs.labour,
@@ -78,11 +83,13 @@ export function commercialFigures(r: CommercialRow) {
     },
     amount_invoiced: r.invoiced,
     payments_received: fin.received,
-    outstanding_balance: fin.outstanding,
-    owed_on_sent_invoices: r.owed,
+    deposits_received: fin.position.deposits,
+    remaining_contract_balance: fin.outstandingKnown ? fin.outstanding : "Cannot be calculated — the original contract value isn't recorded",
+    not_yet_invoiced: fin.position.uninvoiced ?? "Cannot be calculated",
+    outstanding_on_sent_invoices: r.owed,
     position: position(job, fin),
   };
 }
 
 export const COMMERCIAL_WORDING =
-  "Use these labels exactly: Base contract value, Approved extras, Total agreed value, Recorded costs, Amount invoiced. Missing values are 'Not recorded' (never £0). Never call a live project's figure profit — say 'remaining contract value after recorded costs'. A completed project with any cost type missing has a provisional gross profit, never a confirmed one. Figures match Money → Commercial overview.";
+  "Use these labels exactly: Original contract value, Approved extras, Total contract value, Remaining contract balance, Outstanding on sent invoices, Recorded costs, Amount invoiced. Say whether figures include VAT (vat_basis). The remaining contract balance and money outstanding on sent invoices are different things — never present one as the other. Missing values are 'Not recorded' (never £0); when the original contract value isn't recorded the total is 'Not confirmed' and approved extras must never be presented as the whole contract. Never call a live project's figure profit — say 'remaining contract value after recorded costs'. A completed project with any cost type missing has a provisional gross profit, never a confirmed one. Figures match Money → Commercial overview.";

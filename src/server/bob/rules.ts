@@ -12,7 +12,7 @@ import type { Customer, ExpenseCategory, JobStatus, PaymentMethod, PaymentType }
 import { billingLookup } from "@/server/services/billing";
 import type { Card, Chip } from "@/lib/bob/types";
 import { can } from "@/lib/auth/permissions";
-import { ENQUIRY_STATUS_LABEL, JOB_STATUS_LABEL, SOURCE_LABEL, invoiceBalance, isActiveJob, isOpenEnquiry, jobFinance, needsReply, quoteNeedsFollowUp } from "@/lib/derive";
+import { ENQUIRY_STATUS_LABEL, JOB_STATUS_LABEL, SOURCE_LABEL, invoiceBalance, isActiveJob, isOpenEnquiry, jobDeposit, needsReply, quoteNeedsFollowUp } from "@/lib/derive";
 import { addDaysKey, firstName, formatDateInline, gbp, timeAgo, todayKey } from "@/lib/utils";
 import type { Ctx } from "@/server/context";
 import * as R from "@/server/services/records";
@@ -823,7 +823,7 @@ function commercialReply(t: Turn, o: { sort?: "costs" | "profit"; query?: string
   };
   const value = (r: (typeof rows)[number]) => {
     const f = commercialFigures(r);
-    return `Base contract value ${typeof f.base_contract_value === "number" ? gbp(f.base_contract_value) : "Not recorded"}, approved extras ${gbp(f.approved_extras)}, total agreed value ${typeof f.total_agreed_value === "number" ? gbp(f.total_agreed_value) : "Not recorded"}`;
+    return `Original contract value ${typeof f.original_contract_value === "number" ? gbp(f.original_contract_value) : "Not recorded"}, approved extras ${gbp(f.approved_extras)}, total contract value ${typeof f.total_contract_value === "number" ? gbp(f.total_contract_value) : "not confirmed"}${r.fin.position.vat === "inc_vat" ? " (inc VAT)" : ""}`;
   };
   if (o.sort === "costs") {
     const top = rows.filter((r) => r.fin.costs.total > 0).sort((a, b) => b.fin.costs.total - a.fin.costs.total).slice(0, 5);
@@ -843,7 +843,7 @@ function commercialReply(t: Turn, o: { sort?: "costs" | "profit"; query?: string
   const r = rows[0];
   if (!r) return say(t, "Which project? Tell me the customer, street or type of work.");
   const f = commercialFigures(r);
-  say(t, `${r.job.title} (${r.job.customerName}, ${f.status}). ${value(r)}. Recorded costs ${costsLine(r)}. Amount invoiced ${gbp(f.amount_invoiced)}, payments received ${gbp(f.payments_received)}, outstanding balance ${gbp(f.outstanding_balance)}. ${pos(r)}.`, {
+  say(t, `${r.job.title} (${r.job.customerName}, ${f.status}). ${value(r)}. Recorded costs ${costsLine(r)}. Amount invoiced ${gbp(f.amount_invoiced)}, payments received ${gbp(f.payments_received)}, remaining contract balance ${typeof f.remaining_contract_balance === "number" ? gbp(f.remaining_contract_balance) : "can't be calculated without the original contract value"}${r.owed ? `, ${gbp(r.owed)} outstanding on sent invoices` : ""}. ${pos(r)}.`, {
     cards: [{ type: "job_detail", jobId: r.job.id }],
   });
 }
@@ -1226,12 +1226,12 @@ async function paymentFlow(t: Turn, f: PaymentFlow) {
     f.jobId = r.jobs[0].id;
   }
   const job = R.getJob(ctx, f.jobId)!;
-  const fin = jobFinance(job, F.listPayments(ctx));
+  const fin = F.jobMoney(ctx, job);
   const lower = f.text.toLowerCase();
   if (f.amount === undefined) f.amount = findAmounts(f.text)[0];
   if (!f.ptype) f.ptype = /\bdeposit\b/.test(lower) ? "deposit" : /\b(final|balance|in full|rest)\b/.test(lower) ? "final" : "stage";
   if (f.amount === undefined && f.ptype === "deposit" && fin.depositOutstanding > 0) f.amount = fin.depositOutstanding;
-  if (f.amount === undefined && f.ptype === "final" && fin.balance > 0) f.amount = fin.balance;
+  if (f.amount === undefined && f.ptype === "final" && fin.balance !== null && fin.balance > 0) f.amount = fin.balance;
   if (f.amount === undefined) return ask(t, f, `How much did ${job.customerName} pay?`);
   const method = f.method ?? detectMethod(f.text) ?? "bank_transfer";
   const receivedAt = /\byesterday\b/.test(lower) ? addDaysKey(-1) : todayKey();
@@ -1278,7 +1278,7 @@ async function draftFlow(t: Turn, f: DraftFlow) {
     const finance = can(ctx.role, "finance.read");
     const quote = R.listQuotes(ctx).find((q) => q.customerId === c.id && quoteNeedsFollowUp(q)) ?? R.listQuotes(ctx).find((q) => q.customerId === c.id && q.status === "sent");
     const jobs = R.listJobs(ctx).filter((j) => j.customerId === c.id && isActiveJob(j));
-    const depositJob = finance ? jobs.find((j) => jobFinance(j, F.listPayments(ctx)).depositOutstanding > 0) : undefined;
+    const depositJob = finance ? jobs.find((j) => jobDeposit(j, F.listPayments(ctx)).depositOutstanding > 0) : undefined;
     const overdue = finance ? F.listInvoices(ctx).find((i) => i.customerId === c.id && i.status === "sent" && invoiceBalance(i) > 0 && i.dueDate && i.dueDate < todayKey()) : undefined;
     const openEnquiry = R.listEnquiries(ctx).find((e) => e.customerId === c.id && isOpenEnquiry(e));
     if (overdue) {
@@ -1286,7 +1286,7 @@ async function draftFlow(t: Turn, f: DraftFlow) {
       jobId = overdue.jobId;
       about = `${c.name} about overdue invoice ${overdue.number ?? overdue.draftRef}`;
     } else if (depositJob) {
-      const amt = jobFinance(depositJob, F.listPayments(ctx)).depositOutstanding;
+      const amt = jobDeposit(depositJob, F.listPayments(ctx)).depositOutstanding;
       draft = depositReminderDraft(org, c, depositJob, amt);
       jobId = depositJob.id;
       about = `${c.name} about the ${gbp(amt)} deposit for the ${depositJob.title.toLowerCase()}`;
@@ -1348,10 +1348,11 @@ async function jobLookupFlow(t: Turn, f: LookupFlow) {
   if (j.nextAction) text += ` Next: ${lowerFirst(j.nextAction)}.`;
   if (j.notes[0]) text += ` Latest note: "${j.notes[0].text}"`;
   if (can(t.ctx.role, "finance.read")) {
-    const fin = jobFinance(j, F.listPayments(t.ctx), R.listExpenses(t.ctx));
+    const fin = F.jobMoney(t.ctx, j);
+    const expenses = R.listExpenses(t.ctx).filter((e) => e.jobId === j.id).reduce((s, e) => s + e.amount, 0);
     const row = commercialRows(t.ctx).find((r) => r.job.id === j.id);
-    const total = row ? commercialFigures(row).total_agreed_value : j.quotedValue || "Not recorded";
-    text += ` Money: ${gbp(fin.totalPaid)} paid of a total agreed value of ${typeof total === "number" ? gbp(total) : total}${fin.depositOutstanding ? `, deposit of ${gbp(fin.depositOutstanding)} still due` : ""}${fin.expenses ? `; ${gbp(fin.expenses)} of costs recorded` : ""}.`;
+    const total = row ? commercialFigures(row).total_contract_value : "Not recorded";
+    text += ` Money: ${gbp(fin.totalPaid)} paid of a total contract value of ${typeof total === "number" ? gbp(total) : total}${fin.depositOutstanding ? `, deposit of ${gbp(fin.depositOutstanding)} still due` : ""}${expenses ? `; ${gbp(expenses)} of costs recorded` : ""}.`;
   }
   say(t, text, { cards: [{ type: "job_detail", jobId: j.id }], chips: [{ kind: "open", label: "Open project", record: "job", id: j.id }] });
 }
@@ -1400,7 +1401,7 @@ async function depositCheckFlow(t: Turn, f: DepositFlow) {
   if (!id) return;
   const j = R.getJob(t.ctx, id)!;
   const pays = F.listPayments(t.ctx);
-  const fin = jobFinance(j, pays);
+  const fin = jobDeposit(j, pays);
   const depositPays = pays.filter((p) => p.jobId === j.id && p.type === "deposit");
   const m = Rep.moneyOwed(t.ctx);
   let text: string;

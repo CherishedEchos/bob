@@ -468,9 +468,14 @@ function ProjectDetailsForm({ jobId }: { jobId: string }) {
 /* -------------------------------- Payment -------------------------------- */
 
 function PaymentForm({ prefill }: { prefill: Extract<FormPrefill, { form: "payment" }> }) {
-  const { actions, data } = useStore();
+  const { actions, data, org } = useStore();
   const ui = useUI();
-  const owing = data.jobs.filter((j) => jobFinance(j, data.payments).balance > 0);
+  const money = (j: (typeof data.jobs)[number]) => jobFinance(j, { ...data, finance: org.finance });
+  // Projects with something left to pay — or, with no confirmed contract value, any live project (never assumed paid).
+  const owing = data.jobs.filter((j) => {
+    const b = money(j).balance;
+    return b === null ? j.status !== "quoted" && j.status !== "lost" && !j.deletedAt : b > 0 || j.id === prefill.jobId;
+  });
   const f = useFormState({
     jobId: prefill.jobId ?? owing[0]?.id ?? "",
     invoiceId: "",
@@ -483,7 +488,7 @@ function PaymentForm({ prefill }: { prefill: Extract<FormPrefill, { form: "payme
   const { values, errors, set } = f;
   const [checking, setChecking] = React.useState(false);
   const job = data.jobs.find((j) => j.id === values.jobId);
-  const fin = job ? jobFinance(job, data.payments) : null;
+  const fin = job ? money(job) : null;
   const openInvoices = data.invoices.filter((i) => i.jobId === values.jobId && i.status === "sent");
 
   React.useEffect(() => {
@@ -518,7 +523,7 @@ function PaymentForm({ prefill }: { prefill: Extract<FormPrefill, { form: "payme
       </Field>
       {fin ? (
         <p className="text-[15px] text-muted-foreground">
-          {gbp(fin.balance)} left to pay{fin.depositOutstanding ? ` · deposit outstanding ${gbp(fin.depositOutstanding)}` : ""}
+          {fin.balance === null ? "Left to pay can't be worked out — the original contract value isn't recorded" : `${gbp(fin.balance)} left to pay`}{fin.depositOutstanding ? ` · deposit outstanding ${gbp(fin.depositOutstanding)}` : ""}
         </p>
       ) : null}
       <div className="grid grid-cols-2 gap-4">

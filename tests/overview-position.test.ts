@@ -63,14 +63,15 @@ describe("commercial position (inc VAT)", () => {
     expect(c.contract).toBe(1000);
   });
 
-  it("paid in full and overpaid; the old ex-VAT figure is left as it was", () => {
+  it("paid in full and overpaid; every screen's contract value is the same VAT-inclusive figure", () => {
     const paid = commercialPosition(job, { ...base, finance: VAT_EX, payments: [pay(1200)] });
     expect(paid.paidInFull).toBe(true);
     expect(paid.remaining).toBe(0);
     const over = commercialPosition(job, { ...base, finance: VAT_EX, payments: [pay(1250)] });
     expect(over.overpaid).toBe(50);
     expect(over.remaining).toBe(0);
-    expect(jobFinancials(job, { ...base, finance: VAT_EX }).contractValue).toBe(1000);
+    expect(jobFinancials(job, { ...base, finance: VAT_EX }).contractValue).toBe(1200);
+    expect(jobFinancials(job, { ...base, finance: VAT_EX }).contractNet).toBe(1000);
   });
 
   it("no price recorded: agreed is null (Not recorded), never £0; nothing paid isn't 'paid in full'", () => {

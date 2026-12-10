@@ -126,7 +126,7 @@ describe("Extras", () => {
     const after = jobFinancials(job, snap());
     expect(after.contractValue).toBe(before.contractValue + 450);
     expect(extrasSummary(job, snap().variations).revised).toBe(after.contractValue);
-    expect(ok(jobBilling(ryan, job.id)).remainingToInvoice).toBeCloseTo(billBefore.remainingToInvoice + 450, 2);
+    expect(ok(jobBilling(ryan, job.id)).remainingToInvoice).toBeCloseTo(billBefore.remainingToInvoice! + 450, 2);
     const total = (r: ReturnType<typeof reportCostSummary>) => r.lines.find((l) => l.key === "total")?.amount ?? job.quotedValue;
     expect(total(reportCostSummary(job, snap()))).toBe(total(reportBefore) + 450);
     // Approving again changes nothing (counted once).

@@ -22,8 +22,7 @@
  * Motion: 150ms ease-out, none when the person prefers reduced motion.
  */
 import * as React from "react";
-import Link from "next/link";
-import { Camera, Check, ChevronDown, ChevronRight, Pencil, Phone, Plus } from "lucide-react";
+import { Camera, Check, ChevronDown, Pencil, Plus } from "lucide-react";
 import type { Booking, Job, JobFile, JobUpdate } from "@/lib/types";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
@@ -40,84 +39,14 @@ import { fileUrl } from "@/lib/files/upload";
 import { byEntryDateDesc, entryDateOf } from "@/lib/diary-date";
 import { AddUpdateDialog } from "@/components/updates/add-update";
 import { EditLogisticsDialog } from "./logistics";
+import { CallButton, CARD, EASE, FOCUS, FOCUS_DARK, GoLink, RowAction, SectionHead } from "./project-ui";
 import { type ProjectSection } from "./project-page";
 
 const LIVE = (j: Pick<Job, "status">) => !["completed", "lost", "quoted"].includes(j.status);
-const tel = (n: string) => `tel:${n.replace(/\s/g, "")}`;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
 /* --------------------------------- system --------------------------------- */
-
-/** Motion: one curve and duration everywhere, off for reduced motion. */
-const EASE = "transition-[background-color,color,box-shadow,transform,opacity] duration-150 ease-out motion-reduce:transition-none motion-reduce:transform-none";
-const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card";
-const FOCUS_DARK = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-charcoal";
-/** A white surface: a hairline ring, no shadow. */
-const CARD = "min-w-0 rounded-xl bg-card p-4 ring-1 ring-line sm:p-5";
-
-function SectionHead({ title, meta, action }: { title: string; meta?: React.ReactNode; action?: React.ReactNode }) {
-  return (
-    <div className="mb-3 flex min-h-8 items-center justify-between gap-3">
-      <h2 className="flex min-w-0 items-baseline gap-2 text-[14px] font-semibold tracking-[-0.006em] text-heading">
-        {title}
-        {meta ? <span className="truncate text-[13px] font-normal text-subtle">{meta}</span> : null}
-      </h2>
-      {action}
-    </div>
-  );
-}
-
-/** Quiet "Go somewhere ›". */
-function GoLink({ onClick, children, dark, testId }: { onClick: () => void; children: React.ReactNode; dark?: boolean; testId?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      data-testid={testId}
-      className={cn(
-        "group -mr-2 inline-flex h-8 shrink-0 items-center gap-0.5 rounded-md px-2 text-[13px] font-medium active:scale-[0.98]",
-        EASE,
-        dark ? cn("text-white/60 hover:bg-white/[0.08] hover:text-white active:bg-white/[0.12]", FOCUS_DARK) : cn("text-muted-foreground hover:bg-surface-3 hover:text-heading active:bg-surface-3", FOCUS),
-      )}
-    >
-      {children}
-      <ChevronRight className="size-3.5 opacity-70 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:opacity-100 motion-reduce:transition-none" aria-hidden />
-    </button>
-  );
-}
-
-/** The one action on a list row. */
-function RowAction({ onClick, href, children }: { onClick?: () => void; href?: string; children: React.ReactNode }) {
-  const cls = cn("group inline-flex h-8 shrink-0 items-center gap-0.5 rounded-md px-2.5 text-[13px] font-semibold text-heading ring-1 ring-inset ring-line hover:bg-surface-2 hover:ring-line-strong active:scale-[0.98] active:bg-surface-3", EASE, FOCUS);
-  const body = (
-    <>
-      {children}
-      <ChevronRight className="size-3.5 text-subtle transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-heading motion-reduce:transition-none" aria-hidden />
-    </>
-  );
-  return href ? (
-    <Link href={href} className={cls}>
-      {body}
-    </Link>
-  ) : (
-    <button type="button" onClick={onClick} className={cls}>
-      {body}
-    </button>
-  );
-}
-
-/** A small call button with the same tooltip as the header's actions. */
-function CallButton({ phone, name }: { phone: string; name: string }) {
-  return (
-    <a href={tel(phone)} aria-label={`Call ${name}`} className={cn("group/tip relative grid size-8 shrink-0 place-items-center rounded-md text-subtle hover:bg-surface-3 hover:text-heading active:scale-95", EASE, FOCUS)}>
-      <Phone className="size-[15px]" aria-hidden />
-      <span role="tooltip" className="pointer-events-none absolute bottom-full right-0 z-20 mb-1.5 whitespace-nowrap rounded-md bg-charcoal px-2 py-1 text-[12px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-visible/tip:opacity-100 motion-reduce:transition-none">
-        Call {firstName(name)}
-      </span>
-    </a>
-  );
-}
 
 /* -------------------------------- Schedule -------------------------------- */
 

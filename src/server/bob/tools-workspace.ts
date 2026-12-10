@@ -401,7 +401,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
         if (b.ok) {
           const row = commercialRows(ctx).find((r) => r.job.id === j.id);
           out.money = {
-            ...(row ? { base_contract_value: commercialFigures(row).base_contract_value, approved_extras: commercialFigures(row).approved_extras, total_agreed_value: commercialFigures(row).total_agreed_value, position: commercialFigures(row).position } : {}),
+            ...(row ? (({ vat_basis, original_contract_value, approved_extras, pending_extras, total_contract_value, remaining_contract_balance, outstanding_on_sent_invoices, position }) => ({ vat_basis, original_contract_value, approved_extras, pending_extras, total_contract_value, remaining_contract_balance, outstanding_on_sent_invoices, position }))(commercialFigures(row)) : {}),
             price: b.value.price,
             approved_variations: b.value.approvedVariations,
             contract_value: b.value.contractValue,

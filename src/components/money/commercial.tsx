@@ -36,7 +36,7 @@ export function VatNote() {
     f.vatRegistered === false
       ? "Not VAT registered — amounts have no VAT."
       : f.vatRegistered
-        ? `Project values and costs are shown ${f.pricesAre === "inclusive" ? "including" : "excluding"} VAT, as prices are quoted; extras entered the other way are converted so everything is on one basis. Invoice totals include VAT.`
+        ? `Contract values, payments and invoices include VAT at ${f.vatRate ?? 0}% — each extra uses its own VAT treatment. Costs are as recorded; figures after costs are ex VAT.`
         : "VAT isn't set up in Settings yet — amounts are shown as entered.";
   return <p className="text-[13.5px] text-subtle">{text}</p>;
 }
@@ -58,6 +58,7 @@ function useProjectRows() {
 }
 
 export function CommercialOverview() {
+  const { org } = useStore();
   const rows = useProjectRows();
   const [scope, setScope] = React.useState<Scope>("live");
   const [q, setQ] = React.useState("");
@@ -83,7 +84,7 @@ export function CommercialOverview() {
   return (
     <div className="flex flex-col gap-4">
       <section aria-label="Commercial summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Figure label="Total agreed value" value={gbp(sum((r) => r.fin.contractValue))} sub={unpriced ? `Base + approved extras · ${unpriced} with no value recorded` : "Base + approved extras"} />
+        <Figure label="Total contract value" value={gbp(sum((r) => r.fin.contractValue))} sub={`${org.finance.vatRegistered && org.finance.vatRate ? "Inc. VAT · " : ""}original + approved extras${unpriced ? ` · ${unpriced} not confirmed` : ""}`} />
         <Figure label="Recorded costs" value={gbp(sum((r) => r.fin.costs.total))} sub={noCosts ? `${noCosts} project${noCosts === 1 ? "" : "s"} with no costs recorded` : "Costs and supplier bills"} />
         <Figure label="Outstanding invoices" value={gbp(sum((r) => r.owed))} sub="Sent and not yet paid" />
         <Figure label="Payments received" value={gbp(sum((r) => r.fin.received))} tone="good" sub="Against these projects" />
@@ -190,10 +191,11 @@ function Position({ job, fin }: { job: Job; fin: JobFinancials }) {
         {gbp(fin.profit!)} · {fin.margin}% margin{fin.missing.length ? " · provisional, costs incomplete" : ""}
       </span>
     );
-  const left = fin.contractValue - fin.costs.total;
+  if (fin.contractNet === null) return <span className="text-subtle">No value recorded</span>;
+  const left = fin.contractNet - fin.costs.total;
   return (
     <span className={cn(left < 0 && "text-danger-fg")}>
-      {gbp(left)} <span className="text-subtle">left after recorded costs</span>
+      {gbp(left)} <span className="text-subtle">left after recorded costs (ex VAT)</span>
     </span>
   );
 }

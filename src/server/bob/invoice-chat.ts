@@ -129,11 +129,11 @@ export const isInvoiceRequest = (text: string) => INVOICE_REQUEST.test(text) && 
 
 /** A short, factual position for the job — the numbers come from the billing service. */
 function position(b: JobBilling): string {
-  const bits = [`price ${gbp(b.price)}`];
-  if (b.approvedVariations.length) bits.push(`${gbp(b.approvedVariations.reduce((s, v) => s + v.amount, 0))} of approved variations`);
+  const bits = [b.contractValue === null ? "original contract value not recorded" : `contract value ${gbp(b.contractValue)}${b.vat.registered && b.vat.rate ? " inc VAT" : ""}`];
+  if (b.approvedVariations.length) bits.push(`${b.approvedVariations.length} approved extra${b.approvedVariations.length === 1 ? "" : "s"} included`);
   if (b.invoicedTotal) bits.push(`${gbp(b.invoicedTotal)} already invoiced`);
   if (b.paymentsWithoutInvoice) bits.push(`${gbp(b.paymentsWithoutInvoice)}${b.depositPaid && b.paymentsWithoutInvoice <= b.depositPaid + 0.01 ? " deposit" : ""} paid`);
-  return `${gbp(b.remainingToInvoice)} is left to invoice (${bits.join(", ")}).${b.unpaidOnInvoices ? ` Separately, ${gbp(b.unpaidOnInvoices)} is still unpaid on invoices already sent${b.invoices.some((i) => i.overdue) ? ", some of it overdue" : ""}.` : ""}`;
+  return `${b.remainingToInvoice === null ? "Bob can't work out what's left to invoice" : `${gbp(b.remainingToInvoice)} is left to invoice`} (${bits.join(", ")}).${b.unpaidOnInvoices ? ` Separately, ${gbp(b.unpaidOnInvoices)} is still unpaid on invoices already sent${b.invoices.some((i) => i.overdue) ? ", some of it overdue" : ""}.` : ""}`;
 }
 
 /** "Sophie Mackay's fitted wardrobes", but keep "Oak Road kitchen" as named. */
@@ -244,7 +244,7 @@ export async function runInvoice(io: InvoiceIO, f: InvoiceFlow, replaceId?: stri
   // 4) VAT and terms — from Settings, or one short question (remembered for this conversation).
   const amountsAre = ctx.org.finance.vatRegistered === false ? "no_vat" : (f.amountsAre ?? mem.amountsAre);
   const dueDate = f.dueDate ?? (mem.dueInDays ? parseDueTerms(`${mem.dueInDays} days`)?.date : undefined);
-  const amount = f.basis === "final_balance" ? (f.amount ?? b.remainingToInvoice) : f.basis === "deposit" ? (f.amount ?? b.options.find((o) => o.basis === "deposit")?.amount) : f.amount;
+  const amount = f.basis === "final_balance" ? (f.amount ?? b.remainingToInvoice ?? undefined) : f.basis === "deposit" ? (f.amount ?? b.options.find((o) => o.basis === "deposit")?.amount) : f.amount;
   const out = saveDraftFromConversation(ctx, { jobId: b.job.id, basis: f.basis, amount, amountsAre, vatRate: f.vatRate, dueDate, invoiceId: replaceId });
   if (!out.ok) {
     if (out.code === "missing") {

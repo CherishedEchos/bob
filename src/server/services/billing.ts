@@ -16,6 +16,7 @@ import "server-only";
  */
 import type { Invoice, Job, Payment, Variation } from "@/lib/types";
 import { invoiceBalance, round2 } from "@/lib/derive";
+import { commercialPosition } from "@/lib/job-financials";
 import { addDaysKey, gbp, todayKey } from "@/lib/utils";
 import { scoped } from "@/server/db";
 import { fail, ok, type Ctx, type Result } from "@/server/context";
@@ -45,7 +46,8 @@ export interface JobBilling {
   customer: { id: string; name: string; hasEmail: boolean };
   price: number;
   approvedVariations: { description: string; amount: number; amountsAre: Variation["amountsAre"] }[];
-  contractValue: number;
+  /** Original + approved extras, VAT-inclusive where VAT applies; null when the original value isn't recorded. */
+  contractValue: number | null;
   depositRequired: number;
   depositPaid: number;
   depositInvoiced: boolean;
@@ -55,8 +57,9 @@ export interface JobBilling {
   drafts: BillingInvoice[];
   invoicedTotal: number;
   unpaidOnInvoices: number;
-  remainingToInvoice: number;
-  leftToPay: number;
+  /** Null when the contract value isn't confirmed (never worked out from extras alone). */
+  remainingToInvoice: number | null;
+  leftToPay: number | null;
   /** Everything has been invoiced already (there's a sent/paid invoice and nothing left). */
   fullyInvoiced: boolean;
   vat: { registered: boolean | null; rate: number | null; termsDays: number | null };
@@ -89,18 +92,20 @@ export function jobBilling(ctx: Ctx, jobId: string): Result<JobBilling> {
   const payments = db.list<Payment>("payments", { where: "job_id = ?", params: [jobId] });
   const issued = all.filter((i) => i.status === "sent" || i.status === "paid");
   const drafts = all.filter((i) => i.status === "draft");
-  const contractValue = round2(job.quotedValue + variations.reduce((s, v) => s + v.amount, 0));
-  const invoicedTotal = round2(issued.reduce((s, i) => s + i.total, 0));
+  // The one commercial calculation: each extra on its own VAT treatment, everything VAT-inclusive like invoice totals.
+  const c = commercialPosition(job, { variations, payments, invoices: all, expenses: [], bills: [], finance: ctx.org.finance });
+  const contractValue = c.contract;
+  const invoicedTotal = c.invoiced;
   const paymentsTotal = round2(payments.reduce((s, p) => s + p.amount, 0));
   const paymentsWithoutInvoice = round2(payments.filter((p) => !p.invoiceId).reduce((s, p) => s + p.amount, 0));
   const depositPaid = round2(payments.filter((p) => p.type === "deposit").reduce((s, p) => s + p.amount, 0));
   const depositInvoiced = issued.some(isDepositInvoice);
-  const remainingToInvoice = Math.max(0, round2(contractValue - invoicedTotal - paymentsWithoutInvoice));
+  const remainingToInvoice = c.uninvoiced;
   const unpaidOnInvoices = round2(issued.reduce((s, i) => s + invoiceBalance(i), 0));
   const options: JobBilling["options"] = [];
-  if (remainingToInvoice > 0) options.push({ basis: "final_balance", amount: remainingToInvoice, label: `the final balance, ${gbp(remainingToInvoice)}` });
+  if (remainingToInvoice !== null && remainingToInvoice > 0) options.push({ basis: "final_balance", amount: remainingToInvoice, label: `the final balance, ${gbp(remainingToInvoice)}` });
   const depositDue = round2(job.depositRequired - depositPaid);
-  if (job.depositRequired > 0 && depositDue > 0 && !depositInvoiced && depositDue <= remainingToInvoice + 0.01) options.push({ basis: "deposit", amount: depositDue, label: `the deposit, ${gbp(depositDue)}` });
+  if (job.depositRequired > 0 && depositDue > 0 && !depositInvoiced && (remainingToInvoice === null || depositDue <= remainingToInvoice + 0.01)) options.push({ basis: "deposit", amount: depositDue, label: `the deposit, ${gbp(depositDue)}` });
   return ok({
     job: { id: job.id, title: job.title, site: job.siteAddress || job.location, town: job.location, status: job.status },
     customer: { id: job.customerId, name: customer?.name ?? job.customerName, hasEmail: !!customer?.email },
@@ -117,8 +122,8 @@ export function jobBilling(ctx: Ctx, jobId: string): Result<JobBilling> {
     invoicedTotal,
     unpaidOnInvoices,
     remainingToInvoice,
-    leftToPay: Math.max(0, round2(contractValue - paymentsTotal)),
-    fullyInvoiced: remainingToInvoice <= 0 && issued.length > 0,
+    leftToPay: c.remaining,
+    fullyInvoiced: remainingToInvoice !== null && remainingToInvoice <= 0 && issued.length > 0,
     vat: { registered: ctx.org.finance.vatRegistered, rate: ctx.org.finance.vatRate, termsDays: ctx.org.finance.defaultPaymentTermsDays },
     options,
   });
@@ -270,9 +275,11 @@ export function planDraft(ctx: Ctx, input: DraftInput): DraftPlan {
   const fin = ctx.org.finance;
 
   let amount = input.amount;
-  if (input.basis === "final_balance") amount = amount ?? bill.remainingToInvoice;
+  if (input.basis === "final_balance" && bill.remainingToInvoice === null && amount === undefined)
+    return { ok: false, code: "nothing_left", message: `The original contract value isn't recorded on ${job.title}, so Bob can't work out the final balance. Record it in Commercial & extras, or tell me the amount to invoice.` };
+  if (input.basis === "final_balance") amount = amount ?? bill.remainingToInvoice ?? undefined;
   if (input.basis === "deposit") amount = amount ?? bill.options.find((o) => o.basis === "deposit")?.amount;
-  if (!input.invoiceId && input.basis === "final_balance" && bill.remainingToInvoice <= 0)
+  if (!input.invoiceId && input.basis === "final_balance" && bill.remainingToInvoice !== null && bill.remainingToInvoice <= 0)
     return { ok: false, code: "nothing_left", message: bill.fullyInvoiced ? `Everything on ${job.title} has already been invoiced (${bill.invoices.map((i) => `${i.ref}, ${i.status}, ${gbp(i.total)}`).join("; ")}).` : `There's nothing left to invoice on ${job.title}.` };
   if (input.basis === "deposit" && !amount) return { ok: false, code: "nothing_left", message: bill.depositInvoiced ? "The deposit has already been invoiced." : bill.depositRequired ? "The deposit has already been paid." : "This project has no deposit set." };
 
@@ -290,7 +297,7 @@ export function planDraft(ctx: Ctx, input: DraftInput): DraftPlan {
   const description = input.description?.trim() || `${job.title}, ${job.siteAddress || job.location}${input.basis === "final_balance" ? " — final balance" : input.basis === "deposit" ? " — deposit" : ""}`;
   const draftInput = { customerId: job.customerId, jobId: job.id, description, amount: round2(amount!), amountsAre: amountsAre!, vatRate: input.vatRate, dueDate: dueDate! };
   const notes: string[] = [];
-  if (input.basis === "amount" && amount! > bill.remainingToInvoice + 0.01 && !input.invoiceId) notes.push(`That's more than the ${gbp(bill.remainingToInvoice)} left to invoice on this project.`);
+  if (input.basis === "amount" && bill.remainingToInvoice !== null && amount! > bill.remainingToInvoice + 0.01 && !input.invoiceId) notes.push(`That's more than the ${gbp(bill.remainingToInvoice)} left to invoice on this project.`);
   if (bill.unpaidOnInvoices > 0) notes.push(`Separately, ${gbp(bill.unpaidOnInvoices)} is still unpaid on invoices already sent.`);
   if (!input.invoiceId) {
     const existing = scoped(ctx).list<Invoice>("invoices", { where: "job_id = ? AND status = 'draft'", params: [job.id], order: "created_at DESC" });

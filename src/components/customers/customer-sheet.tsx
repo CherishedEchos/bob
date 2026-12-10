@@ -173,7 +173,7 @@ function CustomerDetail({ id }: { id: string }) {
                     <div className="truncate text-[15px] font-medium">{j.title}</div>
                     <div className="text-[14.5px] text-muted-foreground">
                       {j.location}
-                      {can("finance.read") ? ` · ${valueLabel(projectValue(jobFinancials(j, { ...data, finance: org.finance })))}${projectValue(jobFinancials(j, { ...data, finance: org.finance })) === null ? "" : ` · ${jobFinancials(j, { ...data, finance: org.finance }).paidPercent}% paid`}` : ""}
+                      {can("finance.read") ? moneyLine(jobFinancials(j, { ...data, finance: org.finance })) : ""}
                     </div>
                   </div>
                   <span className="flex shrink-0 items-center gap-2">
@@ -278,4 +278,10 @@ function CustomerDetail({ id }: { id: string }) {
       ) : null}
     </div>
   );
+}
+
+/** " · £5,832 · 25% paid", or " · Not confirmed" when the original contract value isn't recorded. */
+function moneyLine(f: ReturnType<typeof jobFinancials>) {
+  const v = projectValue(f);
+  return v === null ? ` · ${valueLabel(v)}` : ` · ${valueLabel(v)} · ${f.paidPercent}% paid`;
 }
