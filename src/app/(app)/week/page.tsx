@@ -187,9 +187,8 @@ function Diary() {
   const forPerson = (personId?: string) => (personId ? [personId] : personFilter && personFilter !== "unassigned" ? [personFilter] : undefined);
   /** Allocate Resource: people on a live project. */
   const add = (day?: string, personId?: string) => ui.openForm({ form: "booking", date: day ?? defaultDay, personIds: forPerson(personId) });
-  /** An unassigned project: Admins allocate people to it (from its first day in view); others open the project. */
   // An unassigned project chosen in the calendar: Admins go straight to Edit team (full project or specific days).
-  const allocateTo = (jobId: string, _day: string) => (manage ? ui.openForm({ form: "team", jobId }) : ui.openJob(jobId));
+  const allocateTo = (jobId: string) => (manage ? ui.openForm({ form: "team", jobId }) : ui.openJob(jobId));
   /** + Add entry: anything else on the calendar (also what a tap on an empty slot opens). */
   const addEntry = (day?: string, personId?: string) => ui.openForm({ form: "entry", date: day ?? defaultDay, personIds: forPerson(personId) });
 
