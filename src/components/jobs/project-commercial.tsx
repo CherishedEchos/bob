@@ -35,7 +35,7 @@ function Figure({ label, value, size, tone, testId, note }: { label: React.React
   return (
     <div className="min-w-0" data-testid={testId}>
       <div className="flex items-center gap-1.5 text-[12px] font-medium text-subtle">{label}</div>
-      <div className={cn("mt-1 truncate font-semibold leading-tight tracking-[-0.025em] tabular-nums", size, tone === "paid" ? "text-paid" : tone === "muted" ? "text-[17px] font-medium tracking-normal text-warn-fg" : "text-heading")}>{value}</div>
+      <div className={cn("mt-1 font-semibold leading-tight tracking-[-0.025em] tabular-nums", tone === "muted" ? "text-[15px] font-medium leading-snug tracking-normal text-warn-fg @[26rem]:text-[17px]" : cn("truncate", size, tone === "paid" ? "text-paid" : "text-heading"))}>{value}</div>
       {note ? <div className="mt-1 text-[12px] text-subtle">{note}</div> : null}
     </div>
   );
@@ -57,9 +57,9 @@ function ContractPanel({ job: j, c, onRecordValue }: { job: Job; c: CommercialPo
           <Figure size={size} label="Contract value" testId="contract" tone={c.contract === null ? "muted" : undefined} value={c.contract === null ? "Not confirmed" : gbp(c.contract)} />
           <Figure size={size} label={<><span aria-hidden className="size-1.5 rounded-full bg-paid" />Received</>} testId="received" tone={c.paymentsCount ? "paid" : undefined} value={c.paymentsCount ? gbp(c.received) : <span className="text-subtle">£0</span>} />
           {c.paidInFull ? (
-            <Figure size={size} label="Remaining balance" testId="paid-in-full" value={<span className="inline-flex items-center gap-1 text-paid"><Check className="size-[0.85em]" aria-hidden />£0</span>} />
+            <Figure size={size} label={<><span className="@[26rem]:hidden">Remaining</span><span className="hidden @[26rem]:inline">Remaining balance</span></>} testId="paid-in-full" value={<span className="inline-flex items-center gap-1 text-paid"><Check className="size-[0.85em]" aria-hidden />£0</span>} />
           ) : (
-            <Figure size={size} label="Remaining balance" testId="remaining" tone={c.remaining === null ? "muted" : undefined} value={c.remaining === null ? "Can't be calculated" : gbp(c.remaining)} />
+            <Figure size={size} label={<><span className="@[26rem]:hidden">Remaining</span><span className="hidden @[26rem]:inline">Remaining balance</span></>} testId="remaining" tone={c.remaining === null ? "muted" : undefined} value={c.remaining === null ? "Can't be calculated" : gbp(c.remaining)} />
           )}
         </div>
       </div>

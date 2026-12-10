@@ -21,7 +21,7 @@ export const CARD = "min-w-0 rounded-xl bg-card p-4 ring-1 ring-line sm:p-5";
 
 export function SectionHead({ title, meta, action }: { title: string; meta?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="mb-3 flex min-h-8 items-center justify-between gap-3">
+    <div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <h2 className="flex min-w-0 items-baseline gap-2 text-[14px] font-semibold tracking-[-0.006em] text-heading">
         <span className="shrink-0 whitespace-nowrap">{title}</span>
         {meta ? <span className="truncate text-[13px] font-normal text-subtle">{meta}</span> : null}
