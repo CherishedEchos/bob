@@ -152,7 +152,7 @@ export function FilesPanel({ jobId, enquiryId, compact = false, only, allowVideo
       </ul>
     );
     const head = (title: string, n: number) => (
-      <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-2 text-[12.5px] font-semibold text-subtle sm:px-5">
+      <div className="flex items-center gap-2 border-b border-line bg-surface-2/60 px-4 py-2 text-[12px] font-semibold text-subtle sm:px-5">
         <span className="text-heading">{title}</span> <span className="tabular font-medium">{n}</span>
         {title === "Documents" ? (
           <span className="ml-auto hidden w-[240px] grid-cols-[110px_1fr] gap-3 font-medium sm:grid" aria-hidden>
@@ -164,7 +164,7 @@ export function FilesPanel({ jobId, enquiryId, compact = false, only, allowVideo
       </div>
     );
     return (
-      <div className="overflow-hidden rounded-lg bg-card ring-1 ring-line" data-testid="file-library">
+      <div className="min-w-0 overflow-hidden rounded-xl bg-card ring-1 ring-line" data-testid="file-library">
         {/* Toolbar: Upload, search, category filters, grid/list. */}
         <div className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2">
@@ -174,12 +174,12 @@ export function FilesPanel({ jobId, enquiryId, compact = false, only, allowVideo
                 <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search files" aria-label="Search files" className="h-10 pl-9 lg:h-9" />
               </div>
             ) : (
-              <p className="min-w-0 flex-1 text-[14.5px] text-muted-foreground">Drawings, documents, photos and videos for this project.</p>
+              <h2 className="min-w-0 flex-1 text-[14px] font-semibold tracking-[-0.006em] text-heading">Files</h2>
             )}
             {all.length && media.length + docs.length ? (
               <div className="ml-auto hidden items-center rounded-md p-0.5 ring-1 ring-inset ring-line sm:flex" role="group" aria-label="View">
                 {(["grid", "list"] as const).map((v) => (
-                  <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn("h-8 rounded-[5px] px-2.5 text-[13px] font-medium", view === v ? "bg-surface-3 text-heading" : "text-subtle hover:text-heading")}>
+                  <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn("h-8 rounded-[5px] px-2.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none", view === v ? "bg-surface-3 text-heading" : "text-subtle hover:text-heading")}>
                     {v === "grid" ? "Grid" : "List"}
                   </button>
                 ))}
@@ -196,14 +196,9 @@ export function FilesPanel({ jobId, enquiryId, compact = false, only, allowVideo
         </div>
 
         {!all.length ? (
-          <div className="flex items-center gap-3 px-4 py-5 sm:px-5" data-testid="files-empty">
-            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-2 text-subtle ring-1 ring-inset ring-line">
-              <FileText className="size-4" />
-            </span>
-            <span className="text-[14.5px] text-muted-foreground">
-              {canUpload ? "No files yet. Upload drawings, quotes and documents, or photos and short videos from site — on a phone you can use the camera." : "Files added by the team will show here."}
-            </span>
-          </div>
+          <p className="px-4 py-3 text-[14px] text-muted-foreground sm:px-5" data-testid="files-empty">
+            No files yet{canUpload ? " — drawings, documents, photos and short videos." : "."}
+          </p>
         ) : !groups.length ? (
           <p className="px-4 py-5 text-[14.5px] text-muted-foreground sm:px-5">No files match. Try a different search or filter.</p>
         ) : (
@@ -223,8 +218,8 @@ export function FilesPanel({ jobId, enquiryId, compact = false, only, allowVideo
                   <ul className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 sm:grid-cols-3 sm:px-5 lg:grid-cols-4 xl:grid-cols-5">
                     {media.map(({ current: f }) => (
                       <li key={f.id} className="group relative min-w-0">
-                        <button type="button" onClick={() => open(f)} className="relative block w-full overflow-hidden rounded-md ring-1 ring-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`View ${f.title ?? f.filename}`}>
-                          <Thumb file={f} className="aspect-[4/3] w-full transition-transform duration-300 group-hover:scale-[1.02]" />
+                        <button type="button" onClick={() => open(f)} className="relative block w-full overflow-hidden rounded-lg bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" aria-label={`View ${f.title ?? f.filename}`}>
+                          <Thumb file={f} className="aspect-[4/3] w-full transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none" />
                           {f.mimeType.startsWith("video/") ? (
                             <span aria-hidden className="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-[11.5px] font-semibold text-white">
                               <PlayCircle className="size-3" /> Video

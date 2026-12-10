@@ -11,7 +11,9 @@
  *    allocated and where their allocations stop, so the extra days can be resourced.
  */
 import * as React from "react";
-import { CalendarClock, CalendarPlus, Check, History, Pencil } from "lucide-react";
+import { CalendarClock, CalendarPlus, Check, ChevronDown, History, Pencil } from "lucide-react";
+import { projectDays } from "@/lib/project-team";
+import { BTN_QUIET, EASE, FOCUS, Line } from "./project-ui";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
 import type { ExtensionReason, Job, WeekendWork } from "@/lib/types";
@@ -81,59 +83,50 @@ export function ProjectSchedulePanel({ job: j }: { job: Job }) {
       </form>
     );
 
+  const working = j.startDate ? projectDays(j).length : 0;
+  const weeks = s.currentDuration && s.currentDuration > 21 ? ` · ${Math.round(s.currentDuration / 7)} weeks` : "";
   return (
-    <div className="mt-3">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[15.5px]">
+    <div data-testid="project-dates">
+      <dl className="divide-y divide-line">
         {s.extended ? (
           <>
-            <span>
-              <span className="text-subtle">Original </span>
-              <strong className="font-semibold text-heading">
-                {show(s.originalStart)} – {show(s.originalEnd)}
-              </strong>
-            </span>
-            <span>
-              <span className="text-subtle">Now finishing </span>
-              <strong className="font-semibold text-heading">{show(s.currentEnd)}</strong>
-            </span>
-            <button type="button" onClick={() => setHistory((h) => !h)} aria-expanded={history} className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[14px] font-semibold text-amber-800 ring-1 ring-amber-200">
-              <CalendarClock className="size-3.5" aria-hidden /> +{s.extensionDays} day{s.extensionDays === 1 ? "" : "s"} · {s.extensions.length} extension{s.extensions.length === 1 ? "" : "s"}
-            </button>
+            <Line label="Original dates" value={`${show(s.originalStart)} – ${show(s.originalEnd)}`} muted />
+            <Line label="Revised finish" value={show(s.currentEnd)} strong testId="revised-finish" />
+            <div className="flex items-baseline justify-between gap-4 py-1.5">
+              <dt className="text-[13.5px] text-muted-foreground">Extended</dt>
+              <dd>
+                <button type="button" onClick={() => setHistory((h) => !h)} aria-expanded={history} data-testid="extension-history-toggle" className={cn("-mr-2 inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[14px] font-semibold text-heading hover:bg-surface-2", EASE, FOCUS)}>
+                  <CalendarClock className="size-3.5 text-warn-fg" aria-hidden /> +{s.extensionDays} day{s.extensionDays === 1 ? "" : "s"} · {s.extensions.length} extension{s.extensions.length === 1 ? "" : "s"}
+                  <ChevronDown className={cn("size-3.5 text-subtle transition-transform duration-150 motion-reduce:transition-none", history && "rotate-180")} aria-hidden />
+                </button>
+              </dd>
+            </div>
           </>
         ) : (
           <>
-            <span>
-              <span className="text-subtle">Start </span>
-              <strong className={cn("font-semibold", j.startDate ? "text-heading" : "text-subtle")}>{show(j.startDate)}</strong>
-            </span>
-            <span>
-              <span className="text-subtle">Finish </span>
-              <strong className={cn("font-semibold", j.endDate ? "text-heading" : "text-subtle")}>{show(j.endDate)}</strong>
-            </span>
+            <Line label="Start" value={j.startDate ? show(j.startDate) : <span className="text-subtle">Not set</span>} strong={!!j.startDate} />
+            <Line label="Finish" value={j.endDate ? show(j.endDate) : <span className="text-subtle">Not set</span>} strong={!!j.endDate} />
           </>
         )}
-        {j.completedOn ? (
-          <span>
-            <span className="text-subtle">Completed </span>
-            <strong className="font-semibold text-heading">{show(j.completedOn)}</strong>
-            {s.overrunDays ? <span className="text-warn-fg"> · {s.overrunDays} days after the planned finish</span> : null}
-          </span>
-        ) : null}
-        <span className="flex flex-wrap items-center gap-1">
+        {working ? <Line label="Working days" value={`${working}${weeks}${j.weekendWork === "saturday" ? " · includes Saturdays" : j.weekendWork === "weekend" ? " · includes weekends" : ""}`} /> : null}
+        {j.completedOn ? <Line label="Completed" value={<>{show(j.completedOn)}{s.overrunDays ? <span className="text-warn-fg"> · {s.overrunDays} days late</span> : null}</>} /> : null}
+      </dl>
+      {canExtend || write ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {canExtend ? (
-            <Button size="sm" variant="secondary" onClick={() => setExtending(true)}>
-              <CalendarPlus /> Extend project
-            </Button>
-          ) : null}
-          {write ? (
-            <button type="button" onClick={() => setEditing(true)} className="inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-[14.5px] font-medium text-accent-fg hover:bg-surface-3 lg:h-9">
-              <Pencil className="size-4" aria-hidden /> Edit dates
+            <button type="button" onClick={() => setExtending(true)} className={BTN_QUIET} data-testid="extend-project">
+              <CalendarPlus className="size-3.5" aria-hidden /> Extend project
             </button>
           ) : null}
-        </span>
-      </div>
+          {write ? (
+            <button type="button" onClick={() => setEditing(true)} className={cn("inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-muted-foreground hover:bg-surface-3 hover:text-heading", EASE, FOCUS)}>
+              <Pencil className="size-3.5" aria-hidden /> Edit dates
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {history && s.extended ? (
-        <ol className="mt-3 divide-y divide-line rounded-xl ring-1 ring-line" aria-label="Extension history">
+        <ol className="mt-2 divide-y divide-line rounded-lg bg-surface-2/60 ring-1 ring-inset ring-line" aria-label="Extension history">
           {[...s.extensions].reverse().map((e) => (
             <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3.5 py-2.5 text-[14.5px]">
               <History className="size-3.5 shrink-0 self-center text-subtle" aria-hidden />

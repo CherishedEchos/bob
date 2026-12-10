@@ -11,7 +11,7 @@ import "server-only";
 import type { Customer, ExpenseCategory, JobStatus, PaymentMethod, PaymentType } from "@/lib/types";
 import { billingLookup } from "@/server/services/billing";
 import type { Card, Chip } from "@/lib/bob/types";
-import { can } from "@/lib/auth/permissions";
+import { can, canSeeInternalNotes } from "@/lib/auth/permissions";
 import { ENQUIRY_STATUS_LABEL, JOB_STATUS_LABEL, SOURCE_LABEL, invoiceBalance, isActiveJob, isOpenEnquiry, jobDeposit, needsReply, quoteNeedsFollowUp } from "@/lib/derive";
 import { addDaysKey, firstName, formatDateInline, gbp, timeAgo, todayKey } from "@/lib/utils";
 import type { Ctx } from "@/server/context";
@@ -1346,7 +1346,7 @@ async function jobLookupFlow(t: Turn, f: LookupFlow) {
   if (j.startDate) bits.push(`${j.startDate <= todayKey() ? "started" : "starts"} ${formatDateInline(j.startDate)}`);
   let text = `${bits.join(", ")}.`;
   if (j.nextAction) text += ` Next: ${lowerFirst(j.nextAction)}.`;
-  if (j.notes[0]) text += ` Latest note: "${j.notes[0].text}"`;
+  if (j.notes[0] && canSeeInternalNotes(t.ctx.role)) text += ` Latest note: "${j.notes[0].text}"`;
   if (can(t.ctx.role, "finance.read")) {
     const fin = F.jobMoney(t.ctx, j);
     const expenses = R.listExpenses(t.ctx).filter((e) => e.jobId === j.id).reduce((s, e) => s + e.amount, 0);

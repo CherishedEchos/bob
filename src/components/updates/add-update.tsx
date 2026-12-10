@@ -12,7 +12,8 @@
  * crew use the same dialog from My work.
  */
 import * as React from "react";
-import { AlertCircle, Camera, CheckCircle2, ImagePlus, Loader2, RotateCw, X } from "lucide-react";
+import { AlertCircle, Camera, CheckCircle2, ImagePlus, Loader2, Mic, RotateCw, Square, X } from "lucide-react";
+import { useSpeechRecognition } from "@/lib/voice/use-speech";
 import type { JobFile, JobUpdate, ProgressStatus, UpdateStage } from "@/lib/types";
 import { PROGRESS_DOT, PROGRESS_LABEL, PROGRESS_VALUES } from "@/lib/project-progress";
 import { fileUrl, newClientRef, precheck, uploadFile } from "@/lib/files/upload";
@@ -61,6 +62,9 @@ export function AddUpdateDialog({
   onSaved: () => void | Promise<void>;
 }) {
   const [note, setNote] = React.useState(existing?.note ?? "");
+  // Dictation adds to the note; nothing is saved until Save, so a mishearing can be fixed first.
+  const heard = (t: string) => t && setNote((n) => (n.trim() ? `${n.trim()} ${t}` : t));
+  const speech = useSpeechRecognition({ onAutoSend: heard, onManualStop: heard });
   const [stage, setStage] = React.useState<UpdateStage | undefined>(existing?.stage);
   const [progress, setProgress] = React.useState<ProgressStatus | undefined>(existing?.progress);
   const [reason, setReason] = React.useState(existing?.progressReason ?? "");
@@ -144,8 +148,23 @@ export function AddUpdateDialog({
             <Input id={`${id}-date`} type="date" max={today} value={entryDate} onChange={(e) => setEntryDate(e.target.value)} className="w-[180px] text-[16px]" />
           </div>
           <div>
-            <Label htmlFor={`${id}-note`}>What&apos;s happened? (optional)</Label>
-            <Textarea id={`${id}-note`} rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Worktops fitted and sealed. Sink goes in tomorrow." className="text-[16px]" />
+            <div className="flex items-end justify-between gap-2">
+              <Label htmlFor={`${id}-note`}>What&apos;s happened? (optional)</Label>
+              {speech.supported ? (
+                <button
+                  type="button"
+                  onClick={() => (speech.listening ? speech.stop() : speech.start())}
+                  aria-label={speech.listening ? "Stop dictating" : "Dictate the update"}
+                  data-testid="dictate-update"
+                  className={cn("mb-1.5 inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none", speech.listening ? "bg-charcoal text-white" : "text-heading ring-1 ring-inset ring-line-strong hover:bg-surface-2")}
+                >
+                  {speech.listening ? <Square className="size-3.5" aria-hidden /> : <Mic className="size-3.5" aria-hidden />} {speech.listening ? "Stop" : "Speak"}
+                </button>
+              ) : null}
+            </div>
+            <Textarea id={`${id}-note`} rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder={speech.listening ? "Listening…" : "e.g. Worktops fitted and sealed. Sink goes in tomorrow."} className="text-[16px]" />
+            {speech.interim ? <p className="mt-1 text-[14px] italic text-muted-foreground">{speech.interim}</p> : null}
+            {speech.error ? <p className="mt-1 text-[14px] text-danger-fg">{speech.error}</p> : null}
           </div>
           <fieldset>
             <legend className="mb-1.5 text-[15px] font-medium text-foreground/90">Stage (optional)</legend>

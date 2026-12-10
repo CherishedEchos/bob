@@ -2,22 +2,21 @@
 
 import { ProjectLogisticsPanel } from "./logistics";
 import { ProjectSite } from "@/components/locations/locations";
-import { logisticsEnabled } from "@/lib/logistics";
-import { Block, ProjectHeader, SectionNav, TeamList, type ProjectSection } from "./project-page";
+import { logisticsBlockedReason, logisticsEnabled, logisticsFor } from "@/lib/logistics";
+import { ProjectHeader, SectionNav, TeamList, type ProjectSection } from "./project-page";
 import { ProjectOverview } from "./project-overview";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Job } from "@/lib/types";
 import { FilesPanel } from "@/components/files/files-panel";
-import { AddUpdateButton, UpdatesTimeline } from "@/components/updates/updates-timeline";
 import { HANDOVER_STATUS_LABEL, downloadFile, handoverStatus, isFinished, longDate, publishedVersion, type HandoverStatus } from "@/components/reports/handover-wizard";
 import { fileUrl } from "@/lib/files/upload";
 import { FollowUpTrail, SendToCustomer } from "@/components/reports/send-to-customer";
 import { ProjectCommercial } from "./project-commercial";
 
 import * as React from "react";
-import { PackageCheck } from "lucide-react";
-import { ChevronRight, Download, FileArchive, Loader2, Lock, Mail, Pencil, PoundSterling, ReceiptText, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, FileArchive, Loader2, Mail, Pencil, PoundSterling, ReceiptText, Trash2 } from "lucide-react";
+import { BTN_DARK, BTN_QUIET, CARD, EASE, FOCUS, SectionHead } from "./project-ui";
 import type { JobTab } from "@/lib/store/ui";
 import { jobFinancials, projectValue, valueLabel, type JobFinancials } from "@/lib/job-financials";
 import { JobSchedule, SharedInstructions } from "./job-parts";
@@ -33,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { MoneyRow } from "@/components/common/bits";
-import { NotesPanel } from "@/components/common/notes";
+import { ProjectActivity } from "./project-activity";
 
 /** A folded section inside a record: title + one-line summary, tap to open. */
 export function Fold({ title, summary, children, defaultOpen = false, last = false }: { title: string; summary?: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean; last?: boolean }) {
@@ -53,6 +52,24 @@ export function Fold({ title, summary, children, defaultOpen = false, last = fal
           {children}
         </div>
       ) : null}
+    </section>
+  );
+}
+
+/** A card that opens to show more (used for the full list of calendar bookings). */
+function CardFold({ title, summary, children }: { title: string; summary?: string; children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false);
+  const id = React.useId();
+  return (
+    <section className="min-w-0 overflow-hidden rounded-xl bg-card ring-1 ring-line" aria-label={title} data-testid="calendar-bookings">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className={cn("flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2 sm:px-5", EASE, FOCUS)}>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold text-heading">{title}</span>
+          {summary && !open ? <span className="mt-0.5 block truncate text-[13px] text-subtle">{summary}</span> : null}
+        </span>
+        <ChevronDown className={cn("size-4 shrink-0 text-subtle transition-transform duration-150 motion-reduce:transition-none", open && "rotate-180")} aria-hidden />
+      </button>
+      {open ? <div id={id} className="border-t border-line px-4 pb-4 pt-3 sm:px-5">{children}</div> : null}
     </section>
   );
 }
@@ -77,7 +94,7 @@ export function Section({ title, children, className }: { title: string; childre
  * in the right section.
  */
 export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobTab }) {
-  const { data, actions, can, user, org } = useStore();
+  const { data, can, user, org } = useStore();
   const j = data.jobs.find((x) => x.id === id)!;
   const money = can("finance.read");
   const router = useRouter();
@@ -131,82 +148,49 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
       <div id="job-tabpanel" role="tabpanel" style={{ scrollMarginTop: 72 }} aria-labelledby={`tab-${tab}`} className="mt-6 pb-10">
         {tab === "overview" ? <ProjectOverview job={j} onSection={setTab} handoverStarted={hStatus !== "not_started"} handover={handover} onEditDates={() => setDates(true)} /> : null}
 
-        {tab === "updates" ? (
-          <div className="max-w-3xl rounded-lg bg-card px-4 py-5 ring-1 ring-line sm:px-6">
-            <Block title="Activity" action={<AddUpdateButton job={j} label="Add update" variant="secondary" size="sm" />}>
-              <p className="mb-5 text-[14px] text-muted-foreground">Updates and photos from site, newest first. Dictate with the keyboard&apos;s microphone.</p>
-              <UpdatesTimeline job={j} withPhotos />
-            </Block>
-          </div>
-        ) : null}
+        {tab === "updates" ? <ProjectActivity job={j} /> : null}
 
         {tab === "schedule" ? (
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
-            <div className="min-w-0 divide-y divide-line rounded-lg bg-card ring-1 ring-line [&>section]:px-4 [&>section]:py-5 sm:[&>section]:px-6">
-              <Block title="Project dates">
+          <div className="flex flex-col gap-3 sm:gap-4 lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start" data-testid="team-schedule">
+            <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
+              <section className={CARD} aria-label="Project dates">
+                <SectionHead title="Project dates" />
                 <ProjectSchedulePanel job={j} />
-              </Block>
+              </section>
               <TeamList job={j} />
-              {logisticsEnabled(org) ? (
-                <Block title="Delivery & collection" label="Delivery and collection">
-                  <div className="-mt-3 [&>div]:border-t-0">
+              {logisticsEnabled(org) && (logisticsFor(data.bookings, j.id).delivery || logisticsFor(data.bookings, j.id).waste || (can("schedule.manage") && !logisticsBlockedReason(j))) ? (
+                <section className={CARD} aria-label="Delivery and collection" data-testid="schedule-logistics">
+                  <SectionHead title="Delivery & collection" />
+                  <div className="[&>div]:mt-0 [&>div]:border-t-0 [&>div]:pt-0">
                     <ProjectLogisticsPanel job={j} />
                   </div>
-                </Block>
+                </section>
               ) : null}
-              <div className="[&>section]:border-t-0">
-                <Fold title="All calendar bookings" summary="Times, notes, calendar entries and past days">
-                  <JobSchedule job={j} hideAllocate />
-                </Fold>
-              </div>
+              <CardFold title="Calendar bookings" summary="Every booking with times, notes and past days">
+                <JobSchedule job={j} hideAllocate />
+              </CardFold>
             </div>
-            <aside className="min-w-0 divide-y divide-line rounded-lg bg-card ring-1 ring-line">
-              <Block title="Site" className="px-4 py-4 sm:px-5">
+            <aside className="flex min-w-0 flex-col gap-3 sm:gap-4">
+              <section className={CARD} aria-label="Site">
+                <SectionHead title="Site" />
                 <ProjectSite job={j} />
-              </Block>
-              <div className="[&>section]:border-t-0 [&>section]:px-4 sm:[&>section]:px-5">
-                <SharedInstructions job={j} showAddress={false} />
-              </div>
+              </section>
+              <SharedInstructions job={j} showAddress={false} card />
             </aside>
           </div>
         ) : null}
 
         {tab === "materials" ? (
-          <div className="flex max-w-5xl flex-col gap-5">
+          <div className="flex flex-col gap-3 sm:gap-4">
             <ProjectTasks job={j} />
             <ProjectMaterials job={j} />
           </div>
         ) : null}
 
         {tab === "documents" ? (
-          <div className="flex max-w-5xl flex-col gap-6">
-            {manager && (lateStage || hStatus !== "not_started" || initialTab === "handover" || initialTab === "report") ? <HandoverSummary job={j} status={hStatus} /> : null}
-            {manager && !(lateStage || hStatus !== "not_started" || initialTab === "handover" || initialTab === "report") ? (
-              <section aria-label="Customer handover" className="flex flex-col gap-3 rounded-lg bg-card px-4 py-3.5 ring-1 ring-line sm:flex-row sm:items-center sm:px-5">
-                <span className="flex min-w-0 flex-1 items-center gap-3">
-                  <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-2 text-subtle ring-1 ring-inset ring-line">
-                    <PackageCheck className="size-4" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[14.5px] font-semibold text-heading">Customer handover</span>
-                    <span className="block text-[13.5px] text-muted-foreground">A branded report for {j.customerName} with photos, the work done and documents. Usually made at snagging or completion.</span>
-                  </span>
-                </span>
-                <Link href={`/jobs/${encodeURIComponent(j.id)}/handover`} className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md bg-card px-3.5 text-[14px] font-semibold text-heading ring-1 ring-inset ring-line-strong hover:bg-raised-hover sm:h-9">
-                  Create handover
-                </Link>
-              </section>
-            ) : null}
+          <div className="flex flex-col gap-3 sm:gap-4" data-testid="project-files">
+            {manager && hStatus !== "not_started" ? <HandoverSummary job={j} status={hStatus} /> : null}
             <FilesPanel jobId={j.id} library allowVideo />
-            {manager ? (
-              <section aria-label="Internal notes" className="rounded-lg bg-card px-4 py-4 ring-1 ring-line sm:px-5">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <h2 className="text-[15.5px] font-semibold tracking-[-0.01em] text-heading">Internal notes</h2>
-                  <span className="inline-flex items-center gap-1 text-[13px] font-medium text-subtle"><Lock className="size-3.5" aria-hidden /> Office only</span>
-                </div>
-                <NotesPanel notes={j.notes} onAdd={(t) => actions.addJobNote(j.id, t)} />
-              </section>
-            ) : null}
           </div>
         ) : null}
 
@@ -300,7 +284,7 @@ function HandoverSummary({ job, status }: { job: Job; status: HandoverStatus }) 
   const pub = publishedVersion(report, versions);
   const href = `/jobs/${encodeURIComponent(job.id)}/handover`;
   const finished = isFinished(status);
-  const tone = status === "completed" || status === "sent" || status === "changes" ? "bg-emerald-500/12 text-good-fg" : status === "in_progress" ? "bg-copper-500/12 text-accent-fg" : "bg-surface-3 text-muted-foreground";
+  const dot = status === "completed" || status === "sent" || status === "changes" ? "bg-status-green" : status === "in_progress" ? "bg-copper-500" : "bg-status-grey";
 
   const pdf = async () => {
     if (!pub) return;
@@ -324,15 +308,18 @@ function HandoverSummary({ job, status }: { job: Job; status: HandoverStatus }) 
   const emailed = data.followUps.some((f) => f.jobId === job.id && f.status === "sent");
 
   return (
-    <div className="panel max-w-2xl px-5 py-5 sm:px-6">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <h2 className="t-section">Customer handover</h2>
-        <span data-testid="handover-status" className={cn("rounded-full px-2.5 py-0.5 text-[13.5px] font-semibold", tone)}>{status === "changes" ? "Completed" : HANDOVER_STATUS_LABEL[status]}</span>
-        {status === "changes" ? <span className="rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[13.5px] font-semibold text-warn-fg">Unpublished changes</span> : null}
+    <section className={CARD} aria-label="Customer handover" data-testid="handover-summary">
+      <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="text-[14px] font-semibold tracking-[-0.006em] text-heading">Customer handover</h2>
+        <span data-testid="handover-status" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+          <span aria-hidden className={cn("size-1.5 rounded-full", dot)} />
+          {status === "changes" ? "Completed" : HANDOVER_STATUS_LABEL[status]}
+        </span>
+        {status === "changes" ? <span className="text-[13px] font-medium text-warn-fg">Unpublished changes</span> : null}
       </div>
 
       {finished && report ? (
-        <dl className="mt-3 space-y-1.5 text-[15px]">
+        <dl className="mt-2 space-y-1 text-[14px]">
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">Completed</dt>
             <dd className="font-medium text-heading">
@@ -355,48 +342,39 @@ function HandoverSummary({ job, status }: { job: Job; status: HandoverStatus }) 
           </div>
         </dl>
       ) : (
-        <p className="mt-1.5 text-[15px] text-muted-foreground">
+        <p className="mt-1 text-[14px] text-muted-foreground">
           {status === "not_started" ? `A branded report for ${job.customerName} with photos, what was done and the documents — Bob does most of the writing.` : `Last changed by ${report?.updatedBy} ${report ? timeAgo(report.updatedAt) : ""}. Pick up where you left off, then Finish handover.`}
         </p>
       )}
 
       {status === "changes" ? (
-        <p role="status" className="mt-3 rounded-xl bg-amber-500/10 px-3.5 py-2.5 text-[15px] text-warn-fg ring-1 ring-amber-500/25">
+        <p role="status" className="mt-3 rounded-lg bg-amber-500/[0.07] px-3 py-2 text-[14px] text-warn-fg ring-1 ring-inset ring-amber-500/20">
           The report has been edited since version {pub?.version} was finished. Those changes aren&apos;t in the PDF yet — open the handover and Finish it again to publish them.
         </p>
       ) : null}
 
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        {finished && status !== "changes" && !emailed ? (
-          <Button className="h-11 text-[15px] sm:px-5" variant={sending ? "secondary" : "default"} onClick={() => setSending((v) => !v)}>
-            <Mail /> Send to customer
-          </Button>
-        ) : null}
-        <Button asChild variant={finished ? "secondary" : "default"} className="h-11 text-[15px] sm:px-5">
-          <Link href={finished ? `${href}?step=5` : href}>
-            <PackageCheck /> {status === "not_started" ? "Create handover report" : finished ? "View handover" : "Continue handover"}
+      {finished ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {status !== "changes" && !emailed ? (
+            <button type="button" className={BTN_DARK} onClick={() => setSending((v) => !v)} aria-expanded={sending}>
+              <Mail className="size-3.5" aria-hidden /> Send to customer
+            </button>
+          ) : null}
+          <button type="button" className={BTN_QUIET} disabled={!!busy || !pub} onClick={() => void pdf()}>
+            {busy === "pdf" ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Download className="size-3.5" aria-hidden />} Download PDF
+          </button>
+          <button type="button" className={BTN_QUIET} disabled={!!busy} onClick={() => void pack()}>
+            {busy === "pack" ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <FileArchive className="size-3.5" aria-hidden />} Handover pack
+          </button>
+          <Link href={`${href}?step=3`} className={BTN_QUIET}>
+            <Pencil className="size-3.5" aria-hidden /> Edit report
           </Link>
-        </Button>
-        {finished ? (
-          <>
-            <Button variant="secondary" className="h-11 text-[15px]" disabled={!!busy || !pub} onClick={() => void pdf()}>
-              {busy === "pdf" ? <Loader2 className="animate-spin" /> : <Download />} Download PDF
-            </Button>
-            <Button variant="secondary" className="h-11 text-[15px]" disabled={!!busy} onClick={() => void pack()}>
-              {busy === "pack" ? <Loader2 className="animate-spin" /> : <FileArchive />} Download handover pack
-            </Button>
-            <Button asChild variant="secondary" className="h-11 text-[15px]">
-              <Link href={`${href}?step=3`}>
-                <Pencil /> Edit report
-              </Link>
-            </Button>
-          </>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {sending ? <SendToCustomer job={job} onClose={() => setSending(false)} /> : null}
       <FollowUpTrail job={job} />
-      {versions.length > 1 ? <p className="mt-2 text-[14px] text-subtle">{versions.length} versions kept — all are listed in the handover.</p> : null}
-    </div>
+      {versions.length > 1 ? <p className="mt-2 text-[13px] text-subtle">{versions.length} versions kept — all are listed in the handover.</p> : null}
+    </section>
   );
 }
 

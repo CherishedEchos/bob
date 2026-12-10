@@ -26,14 +26,13 @@ import { JOB_STATUSES, JOB_STATUS_LABEL, canAllocateTo } from "@/lib/derive";
 import { JOB_TONE, STATUS_DOT } from "@/components/common/status";
 import { cn, firstName, todayKey, addDaysKey } from "@/lib/utils";
 import { formatDayShort, relativeDay } from "@/lib/dates";
-import { projectTeam, allocationSummary, compactDays, dayRuns } from "@/lib/project-team";
+import { projectTeam, compactDays, dayRuns } from "@/lib/project-team";
 import { attentionItems } from "@/lib/project-overview";
 import { logisticsBlockedReason, logisticsEnabled, RESPONSIBILITY_LABEL } from "@/lib/logistics";
 import { ACCEPT } from "@/lib/files/upload";
 import { Menu, type MenuItem } from "@/components/ui/menu";
-import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
-import { Avatar } from "@/components/layout/app-shell";
+import { BTN_QUIET, CallButton, CARD, EASE, FOCUS, SectionHead } from "./project-ui";
 import { UploadQueue } from "@/components/files/upload-queue";
 import { AddUpdateDialog } from "@/components/updates/add-update";
 import { EditDatesDialog, ExtendDialog } from "./extend-project";
@@ -51,6 +50,7 @@ export type ProjectSection = "overview" | "updates" | "schedule" | "materials" |
 
 const mapsDir = (j: Pick<Job, "siteAddress" | "location">) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(j.siteAddress || j.location)}`;
 const tel = (n: string) => `tel:${n.replace(/\s/g, "")}`;
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const LIVE = (j: Pick<Job, "status">) => !["completed", "lost", "quoted"].includes(j.status);
 
 export function dateRange(j: Pick<Job, "startDate" | "endDate">): string | null {
@@ -393,55 +393,116 @@ export function EmptyLine({ icon: Icon, text, action }: { icon: React.ComponentT
 
 /* ---------------------------- Team & schedule ---------------------------- */
 
-/** Everyone on the project: their days, what they do, how to reach them. */
+/** What someone does: trade, and whether they're a subcontractor (and with whom). */
+function roleOf(p: Person): string {
+  const bits = [p.trade, p.kind === "subcontractor" ? (p.company ? `Subcontractor, ${p.company}` : "Subcontractor") : null, ...(p.responsibilities ?? []).map((r) => RESPONSIBILITY_LABEL[r])].filter(Boolean);
+  return bits.join(" · ");
+}
+
+/**
+ * Everyone on the project, in two groups so it's obvious who's there throughout and who's in for particular days:
+ * name, role, their dates and a call button. Today's people are marked. No avatars.
+ */
 export function TeamList({ job: j }: { job: Job }) {
   const { data, can } = useStore();
   const ui = useUI();
   const team = useTeam(j);
   const manage = can("schedule.manage") && canAllocateTo(j);
   const today = todayKey();
+  const live = LIVE(j);
   const end = j.endDate ?? j.startDate;
   const from = j.startDate && j.startDate > today ? j.startDate : today;
-  const gaps = LIVE(j) && j.startDate && end && from <= end ? attentionItems({ job: j, bookings: data.bookings as Booking[], tasks: [], materials: [], variations: [], today, logistics: false, money: false, manager: false, handoverStarted: true, fmt: formatDayShort }).find((i) => i.kind === "unassigned") : undefined;
+  const gaps = live && j.startDate && end && from <= end ? attentionItems({ job: j, bookings: data.bookings as Booking[], tasks: [], materials: [], variations: [], today, logistics: false, money: false, manager: false, handoverStarted: true, fmt: formatDayShort }).find((i) => i.kind === "unassigned") : undefined;
+  const [open, setOpen] = React.useState<string | null>(null);
+  type M = (typeof team)[number];
+  const onToday = (t: M) => live && (t.days.includes(today) || t.outside.includes(today));
+  const firstDay = (t: M) => t.days[0] ?? t.outside[0] ?? "";
+  const full = team.filter((t) => t.mode === "full").sort((a, b) => a.person.name.localeCompare(b.person.name));
+  const days = team.filter((t) => t.mode !== "full").sort((a, b) => firstDay(a).localeCompare(firstDay(b)) || a.person.name.localeCompare(b.person.name));
+  const here = team.filter(onToday).length;
+
+  const row = (t: M) => {
+    const on = onToday(t);
+    const runs = dayRuns(t.days);
+    const expanded = open === t.personId;
+    const role = roleOf(t.person);
+    return (
+      <li key={t.personId} className="py-2.5" data-testid="team-member">
+        <div className="flex items-start gap-3">
+          <span aria-hidden className={cn("mt-[9px] size-1.5 shrink-0 rounded-full", on ? "bg-status-green" : "bg-line-strong")} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-[14.5px] font-semibold text-heading">{t.person.name}</span>
+              {role ? <span className="text-[13px] text-subtle">{role}</span> : null}
+              {on ? <span className="text-[12.5px] font-medium text-good-fg">On site today</span> : null}
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13.5px] text-muted-foreground tabular-nums">
+              {t.mode === "full" ? (
+                <span>{dateRange(j) ?? "Project dates not set"}</span>
+              ) : (
+                <>
+                  <span>{plural(t.days.length, "day")}</span>
+                  {t.days.length ? <span aria-hidden>·</span> : null}
+                  {t.days.length ? <span>{compactDays(t, j)}</span> : null}
+                  {runs.length > 1 ? (
+                    <button type="button" onClick={() => setOpen(expanded ? null : t.personId)} aria-expanded={expanded} className={cn("-my-1 inline-flex h-7 items-center gap-0.5 rounded-md px-1.5 text-[13px] font-medium text-muted-foreground hover:bg-surface-3 hover:text-heading", EASE, FOCUS)}>
+                      {expanded ? "Hide days" : "Show days"}
+                      <ChevronDown className={cn("size-3.5 transition-transform duration-150 motion-reduce:transition-none", expanded && "rotate-180")} aria-hidden />
+                    </button>
+                  ) : null}
+                </>
+              )}
+            </div>
+            {expanded ? (
+              <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label={`${t.person.name}'s days`}>
+                {runs.map(([a, b]) => (
+                  <li key={a} className="rounded-md bg-surface-2 px-2 py-0.5 text-[12.5px] text-foreground ring-1 ring-inset ring-line tabular-nums">
+                    {a === b ? formatDayShort(a) : `${formatDayShort(a)} – ${formatDayShort(b)}`}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {t.outside.length ? (
+              <p className="mt-1 text-[13px] text-warn-fg">
+                Also booked outside the project dates: {dayRuns(t.outside).map(([a, b]) => (a === b ? formatDayShort(a) : `${formatDayShort(a)}–${formatDayShort(b)}`)).join(", ")}
+              </p>
+            ) : null}
+          </div>
+          {t.person.phone ? <CallButton phone={t.person.phone} name={t.person.name} /> : null}
+        </div>
+      </li>
+    );
+  };
+  const group = (title: string, list: M[], id: string) =>
+    list.length ? (
+      <div data-testid={id}>
+        <h3 className="mt-1 text-[12px] font-semibold uppercase tracking-[0.05em] text-subtle">
+          {title} <span className="font-medium tabular-nums">{list.length}</span>
+        </h3>
+        <ul className="divide-y divide-line">{list.map(row)}</ul>
+      </div>
+    ) : null;
+
   return (
-    <Block title="Project team" label="Project team" action={manage ? <Button size="sm" variant="secondary" onClick={() => ui.openForm({ form: "team", jobId: j.id })}><UsersRound /> {team.length ? "Edit team" : "Allocate team"}</Button> : null}>
+    <section className={CARD} aria-label="Project team" data-testid="team-list">
+      <SectionHead
+        title="Project team"
+        meta={team.length ? [plural(team.length, "person").replace("persons", "people"), here ? `${here} on site today` : null].filter(Boolean).join(" · ") : null}
+        action={manage ? (
+          <button type="button" onClick={() => ui.openForm({ form: "team", jobId: j.id })} className={BTN_QUIET}>
+            <UsersRound className="size-3.5" aria-hidden /> {team.length ? "Edit team" : "Allocate team"}
+          </button>
+        ) : null}
+      />
       {team.length ? (
-        <ul className="divide-y divide-line" data-testid="team-list">
-          {team.map((t) => (
-            <li key={t.personId} className="flex items-center gap-3 py-3">
-              <Avatar name={t.person.name} size={36} />
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-[15.5px] font-semibold text-heading">{t.person.name}</span>
-                  {(t.person.responsibilities ?? []).map((r) => (
-                    <span key={r} className="rounded bg-surface-2 px-1.5 text-[12.5px] font-medium text-muted-foreground">{RESPONSIBILITY_LABEL[r]}</span>
-                  ))}
-                </span>
-                <span className="mt-0.5 block text-[14.5px] text-foreground">
-                  {t.mode === "full" ? <span className="font-medium">Full project</span> : <span className="font-medium">Specific days</span>}
-                  <span className="text-muted-foreground"> · {t.mode === "full" ? dateRange(j) : allocationSummary(t, formatDayShort).replace(/^\d+ days?: /, "")}</span>
-                </span>
-                {t.outside.length ? (
-                  <span className="mt-0.5 block text-[13.5px] font-medium text-warn-fg">
-                    Also booked outside the project dates: {dayRuns(t.outside).map(([a, b]) => (a === b ? formatDayShort(a) : `${formatDayShort(a)}–${formatDayShort(b)}`)).join(", ")}
-                  </span>
-                ) : null}
-              </span>
-              {t.person.phone ? (
-                <Button asChild size="sm" variant="ghost">
-                  <a href={tel(t.person.phone)} aria-label={`Call ${t.person.name}`}>
-                    <Phone /> <span className="hidden sm:inline">Call</span>
-                  </a>
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-col gap-3">
+          {group("Full project", full, "team-full")}
+          {group("Specific days", days, "team-days")}
+        </div>
       ) : (
-        <p className="py-2 text-[15px] font-semibold text-warn-fg">Unassigned</p>
+        <p className="text-[14px] font-semibold text-warn-fg">Unassigned</p>
       )}
-      {gaps && team.length ? <p className="mt-1 text-[14.5px] text-warn-fg">{gaps.text}</p> : null}
-    </Block>
+      {gaps && team.length ? <p className="mt-2 text-[13.5px] text-warn-fg">{gaps.text}</p> : null}
+    </section>
   );
 }
-

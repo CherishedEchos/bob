@@ -23,7 +23,7 @@ export function SectionHead({ title, meta, action }: { title: string; meta?: Rea
   return (
     <div className="mb-3 flex min-h-8 items-center justify-between gap-3">
       <h2 className="flex min-w-0 items-baseline gap-2 text-[14px] font-semibold tracking-[-0.006em] text-heading">
-        {title}
+        <span className="shrink-0 whitespace-nowrap">{title}</span>
         {meta ? <span className="truncate text-[13px] font-normal text-subtle">{meta}</span> : null}
       </h2>
       {action}

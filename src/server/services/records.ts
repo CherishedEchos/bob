@@ -12,7 +12,7 @@ import { ENQUIRY_STATUS_LABEL, JOB_STATUS_LABEL, EXPENSE_CATEGORY_LABEL, inferJo
 import { gbp, uid, firstName, formatDateInline } from "@/lib/utils";
 import { getDb, scoped, tx } from "@/server/db";
 import { denied, fail, ok, type Ctx, type Result } from "@/server/context";
-import { can } from "@/lib/auth/permissions";
+import { can, canSeeInternalNotes } from "@/lib/auth/permissions";
 
 const now = () => new Date().toISOString();
 
@@ -451,9 +451,11 @@ export function decideQuotedProject(ctx: Ctx, id: string, outcome: "won" | "lost
   return ok(updated);
 }
 
-export function addJobNote(ctx: Ctx, id: string, text: string): Result<Note> {
+/** Internal (office-only) project note. `system`: written by Bob itself, e.g. measurements carried over when a priced enquiry becomes a project. */
+export function addJobNote(ctx: Ctx, id: string, text: string, opts: { system?: boolean } = {}): Result<Note> {
   const no = denied(ctx, "notes.write");
   if (no) return no;
+  if (!opts.system && !canSeeInternalNotes(ctx.role)) return fail("forbidden", "Internal notes are office-only. Add a project update instead.");
   const j = getJob(ctx, id);
   if (!j) return fail("not_found", "Project not found");
   const parsed = noteInputSchema.safeParse({ text });
@@ -469,6 +471,7 @@ export function addJobNote(ctx: Ctx, id: string, text: string): Result<Note> {
 export function removeJobNote(ctx: Ctx, jobId: string, noteId: string): Result<true> {
   const no = denied(ctx, "notes.write");
   if (no) return no;
+  if (!canSeeInternalNotes(ctx.role)) return fail("forbidden", "Internal notes are office-only.");
   const j = getJob(ctx, jobId);
   if (!j) return fail("not_found", "Project not found");
   tx(() => {

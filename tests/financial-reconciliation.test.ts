@@ -217,3 +217,21 @@ describe("server: payments, billing, Ask Bob and permissions agree", () => {
     expect(R.getJob(ctxFor(N93_OWNER), j.id)!.quotedValue).toBe(4860);
   });
 });
+
+describe("preview scenario: a project with no original contract value (fictional Kestrel data)", () => {
+  it("reads Not recorded / Not confirmed and keeps each extra's own VAT treatment", async () => {
+    const { buildKestrelScenario, KESTREL_ORG } = await import("@/server/db/seed-kestrel");
+    const s = buildKestrelScenario();
+    const j = s.jobs.find((x) => x.id === s.job("ashby"))! as Job;
+    const d = data({ finance: KESTREL_ORG.finance, variations: s.variations, payments: s.payments });
+    const c = commercialPosition(j, d);
+    expect(c.agreed).toBeNull();
+    expect(c.extrasCount).toBe(3);
+    expect(c.extras).toBe(640 * 1.2 + 380 * 1.2 + 260); // two + VAT, one no VAT
+    expect(c.contract).toBeNull();
+    expect(c.remaining).toBeNull();
+    expect(s.bookings.some((b) => b.jobId === j.id)).toBe(false); // no team yet
+    expect(s.tasks.filter((t) => t.relatedId === j.id).length).toBeGreaterThan(0);
+    expect(s.materials.filter((m) => m.jobId === j.id).length).toBeGreaterThan(0);
+  });
+});

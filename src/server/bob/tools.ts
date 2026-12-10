@@ -15,7 +15,7 @@ import * as Bill from "@/server/services/billing";
 import { z } from "zod";
 import type { Customer, Enquiry, EnquiryMessage, Invoice, Job } from "@/lib/types";
 import type { ActionLine, ActionNotice, ActionPreview, ActionView, Card } from "@/lib/bob/types";
-import { can, type Permission } from "@/lib/auth/permissions";
+import { can, canSeeInternalNotes, type Permission } from "@/lib/auth/permissions";
 import {
   ENQUIRY_STATUS_LABEL, EXPENSE_CATEGORY_LABEL, JOB_STATUS_LABEL, PAYMENT_TYPE_LABEL, computeInvoiceTotals, followUpDue,
   invoiceBalance, isInvoiceOutstanding, isInvoiceOverdue, isOpenEnquiry, needsReply,
@@ -235,7 +235,7 @@ const readTools: ReadTool<unknown>[] = [
         data: {
           ...jobForLLM(ctx, j),
           description: j.description,
-          notes: j.notes.slice(0, 5).map((n) => ({ text: n.text, at: n.createdAt })),
+          notes: canSeeInternalNotes(ctx.role) ? j.notes.slice(0, 5).map((n) => ({ text: n.text, at: n.createdAt })) : undefined,
           invoices: finance ? F.listInvoices(ctx).filter((i) => i.jobId === j.id).map((i) => ({ ref: i.number ?? i.draftRef, status: i.status, total: i.total, balance: invoiceBalance(i), due: i.dueDate })) : undefined,
         },
         cards: [{ type: "job_detail", jobId: j.id }],
