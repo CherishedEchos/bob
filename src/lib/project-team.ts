@@ -16,7 +16,7 @@
  *    someone changes it.
  */
 import type { Booking, Job } from "./types";
-import { addDays, rangeKeys } from "./dates";
+import { addDays, rangeKeys, weekday } from "./dates";
 import { bookingEndDate } from "./schedule";
 
 export type AllocationMode = "full" | "days";
@@ -30,12 +30,30 @@ export interface TeamMemberDraft {
 /** An installation allocation (not a calendar entry, delivery/collection or task). */
 export const isAllocation = (b: Pick<Booking, "title" | "kind" | "taskId">) => !b.title && !b.kind && !b.taskId;
 
-/** The project's planned days, start to completion (none without a start date). */
-export function projectDays(job: Pick<Job, "startDate" | "endDate">): string[] {
+/**
+ * Whether a date is a working day on this project: Monday to Friday, plus Saturday (or the whole weekend)
+ * only when the project designates them. Weekend days that aren't working days are never "unassigned".
+ */
+export function isWorkingDay(job: Pick<Job, "weekendWork">, d: string): boolean {
+  const w = weekday(d); // Mon 0 … Sun 6
+  if (w < 5) return true;
+  if (w === 5) return job.weekendWork === "saturday" || job.weekendWork === "weekend";
+  return job.weekendWork === "weekend";
+}
+
+/** The project's planned working days, start to completion (none without a start date). */
+export function projectDays(job: Pick<Job, "startDate" | "endDate" | "weekendWork">): string[] {
   if (!job.startDate) return [];
   const end = job.endDate && job.endDate >= job.startDate ? job.endDate : job.startDate;
-  return rangeKeys(job.startDate, end);
+  const all = rangeKeys(job.startDate, end);
+  const working = all.filter((d) => isWorkingDay(job, d));
+  // A project booked entirely on non-working days (e.g. a one-off Saturday job) still has its own dates.
+  return working.length ? working : all;
 }
+
+/** Inside the project's dates (start to completion, weekends included). */
+const inDates = (job: Pick<Job, "startDate" | "endDate">, d: string) =>
+  !!job.startDate && d >= job.startDate && d <= (job.endDate && job.endDate >= job.startDate ? job.endDate : job.startDate);
 
 /** Consecutive runs in a set of days: ["14","15","17"] → [["14","15"],["17","17"]]. */
 export function dayRuns(days: Iterable<string>): [string, string][] {
@@ -60,7 +78,7 @@ export interface TeamMember {
 }
 
 /** The project's current team, one entry per person, read from its allocations. */
-export function projectTeam(job: Pick<Job, "id" | "startDate" | "endDate">, bookings: Booking[]): TeamMember[] {
+export function projectTeam(job: Pick<Job, "id" | "startDate" | "endDate" | "weekendWork">, bookings: Booking[]): TeamMember[] {
   const range = projectDays(job);
   const inRange = new Set(range);
   const byPerson = new Map<string, { days: Set<string>; bookings: Booking[] }>();
@@ -76,12 +94,12 @@ export function projectTeam(job: Pick<Job, "id" | "startDate" | "endDate">, book
   return [...byPerson].map(([personId, m]) => {
     const all = [...m.days].sort();
     const days = all.filter((d) => inRange.has(d));
-    return { personId, mode: range.length && days.length === range.length ? "full" : "days", days, outside: all.filter((d) => !inRange.has(d)), bookings: m.bookings } satisfies TeamMember;
+    return { personId, mode: range.length && days.length === range.length ? "full" : "days", days, outside: all.filter((d) => !inDates(job, d)), bookings: m.bookings } satisfies TeamMember;
   });
 }
 
 /** The days a draft member should end up allocated (within the project dates). */
-export function draftDays(m: Pick<TeamMemberDraft, "mode" | "days">, job: Pick<Job, "startDate" | "endDate">): string[] {
+export function draftDays(m: Pick<TeamMemberDraft, "mode" | "days">, job: Pick<Job, "startDate" | "endDate" | "weekendWork">): string[] {
   const range = projectDays(job);
   if (m.mode === "full") return range;
   const inRange = new Set(range);
@@ -104,7 +122,7 @@ export function allocationSummary(m: Pick<TeamMember, "mode" | "days">, fmt: (d:
  * these in the Team view's Unassigned row, so the project stays visible across its whole
  * duration: allocated days on people's rows, the rest under Unassigned.
  */
-export function uncoveredRuns(job: Pick<Job, "id" | "startDate" | "endDate">, bookings: Booking[], from: string, to: string): [string, string][] {
+export function uncoveredRuns(job: Pick<Job, "id" | "startDate" | "endDate" | "weekendWork">, bookings: Booking[], from: string, to: string): [string, string][] {
   const covered = new Set<string>();
   for (const b of bookings) {
     if (b.jobId !== job.id || !isAllocation(b) || !b.personIds.length) continue;

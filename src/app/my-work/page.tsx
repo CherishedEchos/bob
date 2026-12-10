@@ -359,7 +359,7 @@ function WorkerUpdates({ jobId, jobTitle, updates, files, onSaved }: { jobId: st
           })}
         </ul>
       ) : null}
-      {open ? <AddUpdateDialog jobId={jobId} jobTitle={jobTitle} onClose={() => setOpen(false)} onSaved={onSaved} /> : null}
+      {open ? <AddUpdateDialog jobId={jobId} jobTitle={jobTitle} showProgress onClose={() => setOpen(false)} onSaved={onSaved} /> : null}
     </div>
   );
 }

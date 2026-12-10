@@ -3,7 +3,8 @@
 import { ProjectLogisticsPanel } from "./logistics";
 import { ProjectSite } from "@/components/locations/locations";
 import { logisticsEnabled } from "@/lib/logistics";
-import { Block, ProjectHeader, ProjectOverview, SectionNav, TeamList, type ProjectSection } from "./project-page";
+import { Block, ProjectHeader, SectionNav, TeamList, type ProjectSection } from "./project-page";
+import { ProjectOverview } from "./project-overview";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Job } from "@/lib/types";

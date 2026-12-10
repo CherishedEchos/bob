@@ -10,10 +10,12 @@
  * Only seeded when BOB_DEMO_ORGS includes "oakline" (the flooring preview
  * service). It uses the standard Bob records — no flooring-specific features.
  */
+import fs from "node:fs";
+import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type {
   ActivityEntry, Bill, Booking, Customer, Enquiry, EnquirySource, EnquiryStatus, Expense, Invoice, Job, Material, OrgConfig,
-  Payment, Person, Priority, Quote, Role, Task,
+  JobFile, JobUpdate, Payment, Person, Priority, Quote, Role, Task,
 } from "@/lib/types";
 import { DEFAULT_TIME_ZONE, addDays, dateKeyIn, weekStart } from "@/lib/dates";
 import { hashPassword, randomToken, sha256 } from "@/server/auth/password";
@@ -455,6 +457,39 @@ export function seedOaklineData(db: DatabaseSync, insert: InsertFn, orgId: strin
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), createdBy: OAKLINE_USERS[1].name,
       kind, anchorDate: plannedAgainst, dateMode: extra || movedBy ? "agreed" : "suggested",
     } as Booking);
+  }
+
+  // The dental practice is fitted on Saturdays (surgeries open in the week), so Saturdays are working days there.
+  db.prepare("UPDATE jobs SET weekend_work = 'saturday' WHERE org_id = ? AND id = ?").run(orgId, s.job("dental_woking"));
+
+  // Project updates from site, some with the team's confirmed progress (fictional). The herringbone job's
+  // latest update carries an illustrative photo (public/demo/flooring.jpg, labelled as such).
+  const ago = (h: number) => new Date(Date.now() - h * H).toISOString();
+  const updates: (Pick<JobUpdate, "note" | "stage" | "progress" | "progressReason"> & { key: string; jobKey: string; by: string; hours: number; photo?: boolean })[] = [
+    { key: "h1", jobKey: "lvt_guildford", by: "Noah Sutton", hours: 30, note: "Old tiles up and bagged. Subfloor primed — moisture reading 62%, fine for LVT.", stage: "in_progress" },
+    { key: "h2", jobKey: "lvt_guildford", by: OAKLINE_USERS[0].name, hours: 5, note: "Smoothing compound has cured. First run of herringbone set out from the hallway centre line, border goes in tomorrow.", stage: "in_progress", progress: "on_track", photo: true },
+    { key: "w1", jobKey: "dental_woking", by: OAKLINE_USERS[2].name, hours: 50, note: "Surgery 1 finished: vinyl down, coved and welded. Practice manager has signed it off.", stage: "in_progress", progress: "on_track" },
+    { key: "w2", jobKey: "dental_woking", by: OAKLINE_USERS[2].name, hours: 20, note: "Surgery 2 subfloor needed more levelling than expected around the old chair base.", stage: "in_progress", progress: "at_risk", progressReason: "Extra levelling in surgery 2 — Saturday may not be enough for the seams" },
+    { key: "g1", jobKey: "lvt_godalming", by: "Noah Sutton", hours: 70, note: "Ply down and LVT laid. Back-door threshold strip needs refitting once the new door seal is in.", stage: "finished" },
+  ];
+  for (const u of updates) {
+    const id = `${K}_upd_${u.key}`;
+    insert(db, "job_updates", orgId, { id, jobId: s.job(u.jobKey), note: u.note, stage: u.stage, progress: u.progress, progressReason: u.progressReason, authorName: u.by, createdAt: ago(u.hours), updatedAt: ago(u.hours), entryDate: ago(u.hours).slice(0, 10), clientRef: `seed:${id}` } as JobUpdate & { clientRef: string });
+    if (!u.photo) continue;
+    let original: Buffer, thumb: Buffer;
+    try {
+      original = fs.readFileSync(path.join(process.cwd(), "public", "demo", "flooring.jpg"));
+      thumb = fs.readFileSync(path.join(process.cwd(), "public", "demo", "flooring-thumb.jpg"));
+    } catch {
+      continue; // images not on disk: the update stands on its own
+    }
+    const fid = `${K}_fil_${u.key}`;
+    insert(db, "job_files", orgId, {
+      id: fid, jobId: s.job(u.jobKey), updateId: id, category: "progress", title: "Herringbone set out", filename: "flooring-illustration.jpg", mimeType: "image/jpeg", bytes: original.length,
+      description: "Illustrative image — demo only", groupId: fid, visibility: "team", previewable: true, hasThumb: true, width: 1200, height: 800, uploadedBy: u.by, createdAt: ago(u.hours), clientRef: `seed:${fid}`,
+    } as JobFile & { clientRef: string });
+    db.prepare("INSERT OR REPLACE INTO file_blobs (file_id, org_id, kind, data, created_at) VALUES (?, ?, 'original', ?, ?)").run(fid, orgId, original, ago(u.hours));
+    db.prepare("INSERT OR REPLACE INTO file_blobs (file_id, org_id, kind, data, created_at) VALUES (?, ?, 'thumb', ?, ?)").run(fid, orgId, thumb, ago(u.hours));
   }
 
   // The subcontractor who has accepted their invite (a fictional My work login), and one invite not yet accepted.

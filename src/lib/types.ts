@@ -269,7 +269,14 @@ export interface Job {
   sharedNotes?: string;
   /** Site access: side gate, where to park, which entrance. Shown to people booked; never in calendar feeds. */
   accessNote?: string;
+  /**
+   * Weekend days that are working days on this project. Absent = Monday to Friday, so Saturdays and
+   * Sundays are never flagged as unassigned or counted as working days unless designated here.
+   */
+  weekendWork?: WeekendWork;
 }
+
+export type WeekendWork = "saturday" | "weekend";
 
 export type QuoteStatus = "draft" | "sent" | "accepted" | "declined";
 
@@ -635,11 +642,20 @@ export interface JobFile {
 export type UpdateStage = "before" | "in_progress" | "finished";
 
 /** A dated update on a job: a short note and/or photos (the photos are JobFiles with updateId). */
+/**
+ * Team-confirmed progress, set (optionally) with a project update. Never worked out from the dates:
+ * elapsed time is not progress. "not_confirmed" clears an earlier status.
+ */
+export type ProgressStatus = "on_track" | "at_risk" | "delayed" | "not_confirmed";
+
 export interface JobUpdate {
   id: ID;
   jobId: ID;
   note?: string;
   stage?: UpdateStage;
+  /** Optional progress confirmed with this update, and an optional reason. Who and when are the update's author and createdAt. */
+  progress?: ProgressStatus;
+  progressReason?: string;
   authorName: string;
   authorUserId?: ID;
   createdAt: string;

@@ -12,7 +12,7 @@
  */
 import type { Booking, Job, Material, Task, Variation } from "./types";
 import { addDays, rangeKeys } from "./dates";
-import { isAllocation, uncoveredRuns } from "./project-team";
+import { isAllocation, isWorkingDay, projectDays, uncoveredRuns } from "./project-team";
 import { logisticsFlags, isLogistics } from "./logistics";
 
 const endOf = (b: Pick<Booking, "date" | "endDate">) => b.endDate ?? b.date;
@@ -31,7 +31,7 @@ export interface UpcomingDay {
  * Up to `limit` days from `from` (today, or the project start if later) that have
  * something on: an allocation, a delivery/collection, an entry, or an unassigned project day.
  */
-export function upcomingDays(job: Pick<Job, "id" | "startDate" | "endDate">, bookings: Booking[], from: string, opts: { horizon?: number; limit?: number } = {}): UpcomingDay[] {
+export function upcomingDays(job: Pick<Job, "id" | "startDate" | "endDate" | "weekendWork">, bookings: Booking[], from: string, opts: { horizon?: number; limit?: number } = {}): UpcomingDay[] {
   const horizon = opts.horizon ?? 21;
   const limit = opts.limit ?? 5;
   const start = job.startDate && job.startDate > from ? job.startDate : from;
@@ -45,14 +45,15 @@ export function upcomingDays(job: Pick<Job, "id" | "startDate" | "endDate">, boo
     const inProject = !!job.startDate && d >= job.startDate && !!projectEnd && d <= projectEnd;
     const logistics = mine.filter((b) => isLogistics(b) && b.date === d);
     const entries = mine.filter((b) => !!b.title && on(b));
-    const unassigned = inProject && !people.length;
+    // Weekend days are only unassigned when they are working days on this project.
+    const unassigned = inProject && !people.length && isWorkingDay(job, d);
     if (people.length || logistics.length || entries.length || unassigned) out.push({ date: d, personIds: people, unassigned, logistics, entries });
     if (out.length >= limit) break;
   }
   return out;
 }
 
-export type AttentionKind = "no_dates" | "unassigned" | "logistics" | "overdue_tasks" | "materials" | "extras" | "handover" | "site";
+export type AttentionKind = "no_dates" | "unassigned" | "logistics" | "logistics_unassigned" | "overdue_tasks" | "materials" | "extras" | "handover" | "site";
 
 export interface AttentionItem {
   kind: AttentionKind;
@@ -101,6 +102,15 @@ export function attentionItems(i: AttentionInput): AttentionItem[] {
   if (i.logistics && live) {
     const flags = logisticsFlags(j, i.bookings);
     if (flags.length) out.push({ kind: "logistics", count: flags.length, text: flags.length === 1 ? `The ${flags[0]!.kind === "delivery" ? "delivery" : "collection"} date needs checking` : "Delivery and collection dates need checking" });
+    const nobody = i.bookings.filter((b) => b.jobId === j.id && isLogistics(b) && b.date >= today && !b.personIds.length).sort((a, b) => a.date.localeCompare(b.date));
+    if (nobody.length) {
+      const name = (b: Booking) => (b.kind === "delivery" ? "delivery" : "waste collection");
+      out.push({
+        kind: "logistics_unassigned",
+        count: nobody.length,
+        text: nobody.length === 1 ? `Nobody assigned to the ${name(nobody[0]!)}: ${fmt(nobody[0]!.date)}` : `Nobody assigned to the delivery or collection: ${nobody.map((b) => fmt(b.date)).join(", ")}`,
+      });
+    }
   }
   const overdue = i.tasks.filter((t) => t.relatedType === "job" && t.relatedId === j.id && !t.done && t.dueDate < today);
   if (overdue.length) out.push({ kind: "overdue_tasks", count: overdue.length, text: overdue.length === 1 ? `Overdue task: ${overdue[0]!.title}` : `${overdue.length} overdue tasks` });
@@ -115,11 +125,25 @@ export function attentionItems(i: AttentionInput): AttentionItem[] {
   return out;
 }
 
-/** "Day 3 of 5", "Starts in 4 days", "Finished 2 days ago" — or nothing when it isn't useful. */
-export function progressLabel(j: Pick<Job, "startDate" | "endDate" | "status">, today: string): string | undefined {
+/**
+ * Where today sits in the planned dates, in working days (weekends only when the project works them).
+ * Schedule facts only: this is elapsed time, never how far the work has got.
+ */
+export function scheduleFacts(j: Pick<Job, "startDate" | "endDate" | "weekendWork">, today: string): { workingDays: number; day?: number; startsIn?: number; pastBy?: number } | null {
+  if (!j.startDate) return null;
+  const end = j.endDate && j.endDate >= j.startDate ? j.endDate : j.startDate;
+  const days = projectDays(j);
+  if (today < j.startDate) return { workingDays: days.length, startsIn: rangeKeys(today, j.startDate).length - 1 };
+  if (today > end) return { workingDays: days.length, pastBy: rangeKeys(end, today).length - 1 };
+  const i = days.indexOf(today);
+  return { workingDays: days.length, day: i >= 0 ? i + 1 : undefined };
+}
+
+/** "Day 3 of 5", "Starts in 4 days", "2 days past the planned finish" — or nothing when it isn't useful. */
+export function progressLabel(j: Pick<Job, "startDate" | "endDate" | "status" | "weekendWork">, today: string): string | undefined {
   if (!j.startDate || !LIVE(j)) return undefined;
   const end = j.endDate ?? j.startDate;
-  const total = rangeKeys(j.startDate, end).length;
+  const total = projectDays(j).length;
   if (today < j.startDate) {
     const n = rangeKeys(today, j.startDate).length - 1;
     return n === 1 ? "Starts tomorrow" : `Starts in ${n} days`;
@@ -128,7 +152,8 @@ export function progressLabel(j: Pick<Job, "startDate" | "endDate" | "status">, 
     const n = rangeKeys(end, today).length - 1;
     return `${n} day${n === 1 ? "" : "s"} past the planned finish`;
   }
-  return `Day ${rangeKeys(j.startDate, today).length} of ${total}`;
+  const day = projectDays(j).indexOf(today);
+  return day >= 0 ? `Day ${day + 1} of ${total}` : `${total} working day${total === 1 ? "" : "s"}`;
 }
 
 export { isAllocation };

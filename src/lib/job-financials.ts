@@ -108,3 +108,72 @@ export function liveWorkValue(jobs: Pick<Job, "id" | "quotedValue" | "status">[]
   }
   return { total: round2(total), unpriced };
 }
+
+/**
+ * The commercial position the project page shows: what the customer owes and has paid, built on
+ * jobFinancials (agreed price, payments) and extraOnBasis (each extra's own VAT treatment) rather than
+ * a separate calculation.
+ *
+ *  - VAT registered: every figure is VAT-inclusive, because payments are what the customer actually
+ *    paid. The agreed price is grossed up from the workspace basis (Settings → "prices are"); each
+ *    approved extra uses its own treatment, so an extra marked "No VAT" stays as entered (mixed rates).
+ *  - Not VAT registered (or a 0% rate): figures as entered, labelled "No VAT".
+ *  - VAT not set up yet: figures as entered, labelled so nobody reads them as inc. or ex. VAT.
+ *  - Pending (proposed) extras are never in the agreed or contract value; they're counted separately.
+ *  - Remaining = contract value − received, never negative; an overpayment is reported, not hidden.
+ *  - No base price recorded: agreed/contract are null ("Not recorded"), never £0.
+ */
+export type VatBasis = "inc_vat" | "no_vat" | "not_set_up";
+export interface CommercialPosition {
+  vat: VatBasis;
+  /** "inc VAT", "No VAT" or "VAT not set up": shown beside the figures. */
+  vatLabel: string;
+  vatRate: number | null;
+  agreed: number | null;
+  extras: number;
+  extrasCount: number;
+  contract: number | null;
+  received: number;
+  /** Of which deposits (payments recorded as a deposit). */
+  deposits: number;
+  paymentsCount: number;
+  remaining: number | null;
+  overpaid: number;
+  paidInFull: boolean;
+  pending: { count: number; amount: number };
+}
+
+export function commercialPosition(job: Pick<Job, "id" | "quotedValue" | "status">, data: FinancialData): CommercialPosition {
+  const f = jobFinancials(job, data);
+  const fin = data.finance;
+  const rate = fin?.vatRegistered && fin.vatRate ? fin.vatRate : 0;
+  const vat: VatBasis = rate > 0 ? "inc_vat" : fin?.vatRegistered === false || (fin?.vatRegistered && fin.vatRate === 0) ? "no_vat" : "not_set_up";
+  const exclusive = fin?.pricesAre !== "inclusive";
+  const gross = (onBasis: number) => (rate && exclusive ? round2(onBasis * (1 + rate / 100)) : round2(onBasis));
+  const extraGross = (v: Variation) => (v.amountsAre === "no_vat" ? round2(v.amount) : gross(extraOnBasis(v, fin)));
+  const mine = data.variations.filter((v) => v.jobId === job.id && !v.deletedAt);
+  const approved = mine.filter((v) => v.status === "approved");
+  const proposed = mine.filter((v) => v.status === "proposed");
+  const extras = round2(approved.reduce((s, v) => s + extraGross(v), 0));
+  const agreed = f.priceRecorded ? gross(f.price) : null;
+  const contract = agreed === null && !extras ? null : round2((agreed ?? 0) + extras);
+  const pays = data.payments.filter((p) => p.jobId === job.id);
+  const received = f.received;
+  const diff = contract === null ? null : round2(contract - received);
+  return {
+    vat,
+    vatLabel: vat === "inc_vat" ? "inc VAT" : vat === "no_vat" ? "No VAT" : "VAT not set up",
+    vatRate: rate || null,
+    agreed,
+    extras,
+    extrasCount: approved.length,
+    contract,
+    received,
+    deposits: round2(pays.filter((p) => p.type === "deposit").reduce((s, p) => s + p.amount, 0)),
+    paymentsCount: pays.length,
+    remaining: diff === null ? null : Math.max(0, diff),
+    overpaid: diff !== null && diff < 0 ? -diff : 0,
+    paidInFull: contract !== null && contract > 0 && diff !== null && diff <= 0,
+    pending: { count: proposed.length, amount: round2(proposed.reduce((s, v) => s + extraGross(v), 0)) },
+  };
+}

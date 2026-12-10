@@ -32,7 +32,11 @@ export const projectTeamInputSchema = z.object({
   members: z.array(member).max(40).default([]),
   confirmOverlap: z.boolean().default(false),
 });
-const checkSchema = projectTeamInputSchema.extend({ startDate: dateKey, endDate: dateKey.optional().or(z.literal("")).transform((v) => v || undefined) });
+const checkSchema = projectTeamInputSchema.extend({
+  startDate: dateKey,
+  endDate: dateKey.optional().or(z.literal("")).transform((v) => v || undefined),
+  weekendWork: z.enum(["saturday", "weekend"]).optional().or(z.literal("")).transform((v) => v || undefined),
+});
 
 const now = () => new Date().toISOString();
 const span = (runs: [string, string][]) => runs.map(([a, b]) => (a === b ? formatDayShort(a) : `${formatDayShort(a)}–${formatDayShort(b)}`)).join(", ");
@@ -62,7 +66,7 @@ export function checkProjectTeam(ctx: Ctx, input: unknown): Result<{ clashes: Cl
   const parsed = checkSchema.safeParse(input);
   if (!parsed.success) return fail("invalid", "Check the team and the project dates.");
   const v = parsed.data;
-  const dates = { startDate: v.startDate, endDate: v.endDate };
+  const dates = { startDate: v.startDate, endDate: v.endDate, weekendWork: v.weekendWork };
   const added = new Map(v.members.map((m) => [m.personId, draftDays(m, dates)]));
   return ok({ clashes: clashesFor(ctx, added, new Set()) });
 }

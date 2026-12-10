@@ -341,6 +341,7 @@ export function createJob(ctx: Ctx, input: unknown): Result<Job> {
       status: v.status,
       startDate: v.startDate,
       endDate: v.endDate,
+      weekendWork: v.startDate ? v.weekendWork : undefined,
       depositDueDate: v.depositDueDate,
       nextAction: v.nextAction,
       notes: [],
@@ -393,6 +394,9 @@ export function updateJob(ctx: Ctx, id: string, patch: unknown): Result<Job> {
     scoped(ctx).update<Job>("jobs", id, p as Partial<Job>);
     // Editing dates is the correction route (genuine mistakes) — recorded as such, never as an extension.
     const dateChanges = [start !== j.startDate && `start ${j.startDate ?? "not set"} → ${start ?? "not set"}`, end !== j.endDate && `finish ${j.endDate ?? "not set"} → ${end ?? "not set"}`].filter(Boolean);
+    const WD = { saturday: "Monday to Saturday", weekend: "every day including weekends" } as Record<string, string>;
+    const wd = p.weekendWork === undefined ? j.weekendWork : (p.weekendWork as string | null) ?? undefined;
+    if (wd !== j.weekendWork) dateChanges.push(`working days ${WD[j.weekendWork ?? ""] ?? "Monday to Friday"} → ${WD[wd ?? ""] ?? "Monday to Friday"}`);
     if (dateChanges.length) audit(ctx, "job.dates_corrected", `Dates corrected on ${j.customerName}'s ${j.title.toLowerCase()}: ${dateChanges.join(", ")}`, "job", id);
     else audit(ctx, "job.updated", `Updated ${j.customerName}'s ${j.title.toLowerCase()}`, "job", id);
     return getJob(ctx, id)!;

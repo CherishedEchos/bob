@@ -14,7 +14,7 @@ import * as React from "react";
 import { CalendarClock, CalendarPlus, Check, History, Pencil } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
-import type { ExtensionReason, Job } from "@/lib/types";
+import type { ExtensionReason, Job, WeekendWork } from "@/lib/types";
 import { EXTENSION_REASONS, REASON_LABEL, calendarDays, projectSchedule } from "@/lib/extensions";
 import { addDays } from "@/lib/dates";
 import { cn, timeAgo } from "@/lib/utils";
@@ -227,6 +227,45 @@ export function ExtendDialog({ job: j, currentEnd, onClose }: { job: Job; curren
   );
 }
 
+const WEEKEND_OPTIONS: { value: WeekendWork | null; label: string; short: string }[] = [
+  { value: null, label: "Monday to Friday", short: "Mon–Fri" },
+  { value: "saturday", label: "Monday to Saturday", short: "+ Saturday" },
+  { value: "weekend", label: "Every day, weekends included", short: "+ Weekends" },
+];
+
+/**
+ * Which days are working days on the project. Weekend days that aren't working days are never
+ * flagged as unassigned, and "full project" allocations skip them.
+ */
+export function WeekendWorkPicker({ value, onChange, className }: { value: WeekendWork | null; onChange: (v: WeekendWork | null) => void; className?: string }) {
+  return (
+    <fieldset className={className}>
+      <legend className="mb-1.5 text-[14px] font-medium text-heading">Working days</legend>
+      <div role="radiogroup" aria-label="Working days" className="inline-flex rounded-lg bg-surface-2 p-1 ring-1 ring-line">
+        {WEEKEND_OPTIONS.map((o) => {
+          const on = (value ?? null) === o.value;
+          return (
+            <button
+              key={o.short}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              title={o.label}
+              onClick={() => onChange(o.value)}
+              className={cn(
+                "min-h-10 rounded-md px-3 text-[14px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none lg:min-h-8",
+                on ? "bg-card text-heading shadow-sm ring-1 ring-line" : "text-muted-foreground hover:text-heading active:bg-card/60",
+              )}
+            >
+              {o.short}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 /**
  * Correct the project's dates (for genuine mistakes). Same save and wording as the
  * schedule panel's Edit dates; extending the project has its own dialog so the original plan is kept.
@@ -236,12 +275,13 @@ export function EditDatesDialog({ job: j, onClose, onExtend }: { job: Job; onClo
   const { actions } = useStore();
   const [start, setStart] = React.useState(j.startDate ?? "");
   const [end, setEnd] = React.useState(j.endDate ?? "");
+  const [weekend, setWeekend] = React.useState<WeekendWork | null>(j.weekendWork ?? null);
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const save = async () => {
     if (start && end && end < start) return setError("The completion date can't be before the start.");
     setBusy(true);
-    const res = await actions.updateJob(j.id, { startDate: start || null, endDate: end || null });
+    const res = await actions.updateJob(j.id, { startDate: start || null, endDate: end || null, weekendWork: start ? weekend : null });
     setBusy(false);
     if (!res.ok) return setError(Object.values(res.errors)[0] ?? "Couldn't save the dates");
     toast(j.startDate ? "Dates corrected" : "Dates saved", "success");
@@ -265,6 +305,7 @@ export function EditDatesDialog({ job: j, onClose, onExtend }: { job: Job; onClo
               <Input id="dates-end" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
             </Field>
           </div>
+          {start ? <WeekendWorkPicker value={weekend} onChange={setWeekend} /> : null}
           {j.startDate ? (
             <p className="text-[13.5px] text-subtle">
               For correcting a mistake. Team allocations stay as they are.

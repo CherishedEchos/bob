@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { FileViewer } from "@/components/files/files-panel";
 import { AddUpdateDialog, STAGE_LABEL } from "./add-update";
+import { PROGRESS_DOT, PROGRESS_LABEL } from "@/lib/project-progress";
 import { byEntryDateDesc, entryDateOf } from "@/lib/diary-date";
 
 export function AddUpdateButton({ job, className, label = "Project diary", variant, size }: { job: Job; className?: string; label?: string; variant?: "secondary" | "ghost"; size?: "sm" }) {
@@ -25,7 +26,7 @@ export function AddUpdateButton({ job, className, label = "Project diary", varia
       <Button className={className} variant={variant} size={size} onClick={() => setOpen(true)}>
         <NotebookPen /> {label}
       </Button>
-      {open ? <AddUpdateDialog jobId={job.id} jobTitle={job.title} onClose={() => setOpen(false)} onSaved={refresh} /> : null}
+      {open ? <AddUpdateDialog jobId={job.id} jobTitle={job.title} showProgress={["in_progress", "snagging", "scheduled", "awaiting_deposit"].includes(job.status)} onClose={() => setOpen(false)} onSaved={refresh} /> : null}
     </>
   );
 }
@@ -116,6 +117,15 @@ export function UpdatesTimeline({ job, limit, withPhotos = false }: { job: Job; 
                 ) : null}
               </div>
               {u.note ? <p className="mt-1 whitespace-pre-wrap text-[15.5px] leading-relaxed text-foreground">{u.note}</p> : null}
+              {u.progress ? (
+                <p className="mt-1.5 flex items-center gap-2 text-[14px] text-muted-foreground">
+                  <span aria-hidden className={cn("size-2 shrink-0 rounded-full", PROGRESS_DOT[u.progress])} />
+                  <span>
+                    Progress: <span className="font-semibold text-heading">{PROGRESS_LABEL[u.progress]}</span>
+                    {u.progressReason ? ` · ${u.progressReason}` : ""}
+                  </span>
+                </p>
+              ) : null}
               {photos.length ? <Thumbs photos={photos} /> : null}
             </li>
           );

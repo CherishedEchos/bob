@@ -88,7 +88,7 @@ export function TeamAllocator({
 }: {
   value: TeamMemberDraft[];
   onChange: (v: TeamMemberDraft[]) => void;
-  dates: Pick<Job, "startDate" | "endDate">;
+  dates: Pick<Job, "startDate" | "endDate" | "weekendWork">;
   /** The project being edited (its own allocations don't count as clashes). */
   jobId?: string;
   /** In New project: a little tighter. */
@@ -199,7 +199,7 @@ export function TeamAllocator({
 }
 
 /** Same rules as the server: each picked person needs at least one day. */
-export const teamDraftError = (v: TeamMemberDraft[], dates: Pick<Job, "startDate" | "endDate">, people: Person[]) => {
+export const teamDraftError = (v: TeamMemberDraft[], dates: Pick<Job, "startDate" | "endDate" | "weekendWork">, people: Person[]) => {
   const empty = v.find((m) => m.mode === "days" && !draftDays(m, dates).length);
   return empty ? `Choose at least one day for ${people.find((p) => p.id === empty.personId)?.name ?? "each person"}, or take them off the team.` : null;
 };

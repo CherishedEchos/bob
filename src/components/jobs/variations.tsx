@@ -57,7 +57,7 @@ export function ExtrasPanel({ job, startAdding }: { job: Job; startAdding?: numb
           <div key={c.label} className={i ? "border-t border-line px-5 py-4 sm:border-l sm:border-t-0" : "px-5 py-4"}>
             <div className="text-[13.5px] font-medium text-muted-foreground">{c.label}</div>
             <div className={`mt-0.5 tabular ${c.strong ? "text-[30px]" : "text-[24px]"} font-semibold leading-tight ${c.cls}`} data-testid={c.strong ? "revised-total" : undefined}>
-              {c.empty ? <span className="text-[20px] text-warn-fg">Not recorded</span> : <>{c.prefix ?? ""}{gbp(c.value)}</>}
+              {c.empty ? <span className="text-[20px] text-warn-fg">Not recorded</span> : c.prefix && !c.value ? <span className="text-[20px] font-medium text-subtle">No extras</span> : <>{c.prefix ?? ""}{gbp(c.value)}</>}
             </div>
             {c.label === "Original agreed value" && c.empty && sum.approved ? <div className="mt-0.5 text-[13px] text-warn-fg">Base price not recorded</div> : null}
           </div>

@@ -50,6 +50,8 @@ export const TABLES = {
     // Saved site location (added Dec 2026, additive). siteAddress/what3words/accessNote stay as this project's own
     // copy, so editing a saved location never silently rewrites a project's history.
     locationId: "text",
+    // Weekend working days (added Dec 2026, additive, nullable): absent = Monday to Friday.
+    weekendWork: "text",
   },
   quotes: {
     customerId: "text", jobId: "text", enquiryId: "text", description: "text", amount: "real", status: "text",
@@ -120,6 +122,8 @@ export const TABLES = {
     clientRef: "text", deletedAt: "text",
     // Project diary date (added Dec 2026, additive, nullable): older entries fall back to created_at's date.
     entryDate: "text",
+    // Team-confirmed progress (added Dec 2026, additive, nullable): optional on any update.
+    progress: "text", progressReason: "text",
   },
   variations: {
     jobId: "text", description: "text", amount: "real", amountsAre: "text", status: "text", invoiceId: "text", approvedAt: "text",

@@ -12,7 +12,7 @@ import {
   ENQUIRY_SOURCES, EXPENSE_CATEGORY_LABEL, JOB_STATUSES, JOB_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_TYPE_LABEL, SOURCE_LABEL,
   computeInvoiceTotals, invoiceBalance, jobFinance,
 } from "@/lib/derive";
-import type { ExpenseCategory, PaymentMethod, PaymentType, VatTreatment } from "@/lib/types";
+import type { ExpenseCategory, PaymentMethod, PaymentType, VatTreatment, WeekendWork } from "@/lib/types";
 import type { FieldErrors } from "@/lib/validation";
 import { addDaysKey, cn, gbp, todayKey, formatDateInline } from "@/lib/utils";
 import { Dialog, DialogContent } from "@/components/ui/sheet";
@@ -28,6 +28,7 @@ import { ClashList, LogisticsFields, draftInput, emptyDraft, type LogisticsDraft
 import { LOGISTICS_KINDS, LOGISTICS_LABEL, logisticsEnabled } from "@/lib/logistics";
 import { AlertTriangle } from "lucide-react";
 import { EditTeamForm, TeamAllocator, teamDraftError } from "@/components/jobs/project-team";
+import { WeekendWorkPicker } from "@/components/jobs/extend-project";
 import type { TeamMemberDraft } from "@/lib/project-team";
 
 const TITLES: Record<FormPrefill["form"], [string, string]> = {
@@ -155,6 +156,7 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
     status: "scheduled",
     startDate: "",
     endDate: "",
+    weekendWork: "",
     depositDueDate: "",
     siteAddress: v.siteAddress ?? "",
     what3words: v.what3words ?? "",
@@ -172,7 +174,7 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
   };
   React.useEffect(() => setSite(null), [values.customerId]);
 
-  const dates = { startDate: values.startDate || undefined, endDate: values.endDate || values.startDate || undefined };
+  const dates = { startDate: values.startDate || undefined, endDate: values.endDate || values.startDate || undefined, weekendWork: (values.weekendWork || undefined) as WeekendWork | undefined };
   const live = values.status !== "quoted" && values.status !== "completed";
   const wantsTeam = teamOn && live && allocate && !!values.startDate && team.length > 0;
   const wantsLogistics = logisticsOn && values.status !== "quoted" && LOGISTICS_KINDS.some((k) => logistics[k].required);
@@ -189,7 +191,7 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
     if (!confirmOverlap && (wantsTeam || wantsLogistics)) {
       const found: NonNullable<typeof clashes> = [];
       if (wantsTeam) {
-        const t = await actions.run<{ clashes: NonNullable<typeof clashes> }>("checkProjectTeam", { input: { startDate: values.startDate, endDate: values.endDate, members: team } });
+        const t = await actions.run<{ clashes: NonNullable<typeof clashes> }>("checkProjectTeam", { input: { startDate: values.startDate, endDate: values.endDate, weekendWork: values.weekendWork, members: team } });
         if (t.ok) found.push(...t.value.clashes);
       }
       if (wantsLogistics) {
@@ -344,6 +346,7 @@ function JobForm({ prefill }: { prefill: Extract<FormPrefill, { form: "job" }> }
             <Input id="jf-end" type="date" min={values.startDate || undefined} value={values.endDate} onChange={set("endDate")} aria-invalid={!!errors.endDate} />
           </Field>
         </div>
+        {values.startDate ? <WeekendWorkPicker value={(values.weekendWork || null) as WeekendWork | null} onChange={(w) => f.setValues((s) => ({ ...s, weekendWork: w ?? "" }))} className="mt-3" /> : null}
       </section>
 
       {/* 3. Allocate project team (optional) */}
