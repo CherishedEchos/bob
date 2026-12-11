@@ -111,15 +111,14 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
     if (money && (initialTab === "financials" || initialTab === "money")) router.replace(`/invoices?project=${encodeURIComponent(id)}`);
   }, [initialTab, money, id]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => setTabState(allowed(initialTab)), [initialTab, id, money]); // eslint-disable-line react-hooks/exhaustive-deps
-  React.useEffect(() => {
-    if (!initialTab || initialTab === "overview") return;
-    const t = setTimeout(() => document.getElementById("job-tabpanel")?.scrollIntoView({ block: "start", behavior: "smooth" }), 150);
-    return () => clearTimeout(t);
-  }, [initialTab, id]);
+  // Switching tabs never moves the page: the header and tabs stay exactly where they are. The one exception is
+  // when the reader has already scrolled past the start of the tab content (e.g. "All activity" at the foot of the
+  // Overview) — then the new tab opens at its own top, just under the tab bar, instead of part-way down.
   const setTab = (t: ProjectSection) => {
     setTabState(t);
     router.replace(`/jobs/${encodeURIComponent(id)}${t === "overview" ? "" : `?tab=${t}`}`, { scroll: false });
-    if (typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches) setTimeout(() => document.getElementById("job-tabpanel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    const panel = typeof document !== "undefined" ? document.getElementById("job-tabpanel") : null;
+    if (panel && panel.getBoundingClientRect().top < 0) requestAnimationFrame(() => panel.scrollIntoView({ block: "start", behavior: "auto" }));
   };
   const onAddExtra = () => {
     setTab("extras");
