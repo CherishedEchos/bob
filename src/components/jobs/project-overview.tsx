@@ -52,20 +52,133 @@ const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse
 
 type Seg = "past" | "today" | "future";
 
-/** Scheduled working days (or weeks, for longer projects) and where today sits. Time, never work done. */
-function timeline(j: Job, today: string): { segs: Seg[]; unit: "day" | "week"; index?: number; total: number } | null {
+const addDays = (key: string, n: number) => new Date(Date.parse(key) + n * 864e5).toISOString().slice(0, 10);
+
+/**
+ * Scheduled working days (or weeks, for longer projects) and where today sits. Time, never work done.
+ * Each segment carries the dates it stands for: one working day, or a week's first to last scheduled working
+ * day (Saturdays / weekends only where the project works them).
+ */
+function timeline(j: Job, today: string): { segs: Seg[]; spans: [string, string][]; unit: "day" | "week"; index?: number; total: number } | null {
   if (!j.startDate) return null;
   const end = j.endDate && j.endDate >= j.startDate ? j.endDate : j.startDate;
   const days = projectDays(j);
   if (days.length <= 15) {
     const i = days.indexOf(today);
-    return { unit: "day", total: days.length, index: i >= 0 ? i + 1 : undefined, segs: days.map((d) => (d === today ? "today" : d < today ? "past" : "future")) };
+    return { unit: "day", total: days.length, index: i >= 0 ? i + 1 : undefined, spans: days.map((d) => [d, d]), segs: days.map((d) => (d === today ? "today" : d < today ? "past" : "future")) };
   }
   const weeks = Math.floor(dayDiff(j.startDate, end) / 7) + 1;
   const inside = today >= j.startDate && today <= end;
   const w = inside ? Math.floor(dayDiff(j.startDate, today) / 7) + 1 : undefined;
   const cur = today < j.startDate ? 0 : today > end ? weeks + 1 : (w ?? 0);
-  return { unit: "week", total: weeks, index: w, segs: Array.from({ length: weeks }, (_, k) => (k + 1 === cur ? "today" : k + 1 < cur ? "past" : "future")) };
+  const spans = Array.from({ length: weeks }, (_, k): [string, string] => {
+    const from = addDays(j.startDate!, k * 7);
+    const to = addDays(j.startDate!, k * 7 + 6) > end ? end : addDays(j.startDate!, k * 7 + 6);
+    const worked = days.filter((d) => d >= from && d <= to);
+    return worked.length ? [worked[0], worked[worked.length - 1]] : [from, to];
+  });
+  return { unit: "week", total: weeks, index: w, spans, segs: Array.from({ length: weeks }, (_, k) => (k + 1 === cur ? "today" : k + 1 < cur ? "past" : "future")) };
+}
+
+/**
+ * The scheduled timeline strip. Hover (mouse), tap (touch) or focus a segment to see the date it stands for;
+ * arrow keys move along it, Escape closes. One quiet tooltip, no legend. Colours unchanged: elapsed light grey,
+ * today / this week orange, upcoming dark grey.
+ */
+function ScheduledTimeline({ t, done, thisYear, label }: { t: NonNullable<ReturnType<typeof timeline>>; done: boolean; thisYear: string; label: string }) {
+  const [active, setActive] = React.useState<number | null>(null);
+  const [focusIdx, setFocusIdx] = React.useState(() => Math.max(0, t.segs.indexOf("today")));
+  const wrap = React.useRef<HTMLDivElement>(null);
+  const btns = React.useRef<(HTMLButtonElement | null)[]>([]);
+  // How the current press started: a tap toggles its tooltip; focus from a press must not open-then-close it.
+  const press = React.useRef<string | null>(null);
+  // A tap elsewhere closes a tapped-open tooltip.
+  React.useEffect(() => {
+    if (active === null) return;
+    const close = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setActive(null); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [active]);
+  const day = (k: string) => `${formatDayShort(k)}${k.slice(0, 4) !== thisYear ? ` ${k.slice(0, 4)}` : ""}`;
+  const describe = (i: number) => {
+    const [a, b] = t.spans[i];
+    const when = a === b ? day(a) : `${formatDayShort(a)} – ${day(b)}`;
+    const now = !done && t.segs[i] === "today";
+    const note = now ? (t.unit === "day" ? "Today" : "This week") : `Scheduled ${t.unit} ${i + 1} of ${t.total}`;
+    return { when, note, now };
+  };
+  const move = (i: number) => {
+    const n = Math.min(t.segs.length - 1, Math.max(0, i));
+    setFocusIdx(n);
+    setActive(n);
+    btns.current[n]?.focus();
+  };
+  const tip = active !== null ? describe(active) : null;
+  const pos = active !== null ? (active + 0.5) / t.segs.length : 0;
+  return (
+    <div className="mt-4" ref={wrap}>
+      <div className="mb-1.5 text-[11.5px] font-medium text-white/40" id="sched-timeline-label">Scheduled timeline</div>
+      <div className="relative" role="group" aria-labelledby="sched-timeline-label" aria-describedby="sched-timeline-desc">
+        <span id="sched-timeline-desc" className="sr-only">{label}. Scheduled time, not work completed.</span>
+        {tip ? (
+          <div
+            role="tooltip"
+            id="sched-timeline-tip"
+            className={cn(
+              "pointer-events-none absolute bottom-full z-10 mb-2 whitespace-nowrap rounded-md bg-[#0f1012] px-2.5 py-1.5 text-left shadow-[0_6px_20px_rgba(0,0,0,0.35)] ring-1 ring-white/10",
+              pos < 0.2 ? "left-0" : pos > 0.8 ? "right-0" : "-translate-x-1/2",
+            )}
+            style={pos >= 0.2 && pos <= 0.8 ? { left: `${pos * 100}%` } : undefined}
+          >
+            <div className="text-[12.5px] font-semibold text-white tabular-nums">{tip.when}</div>
+            <div className={cn("text-[11.5px]", tip.now ? "font-medium text-copper-300" : "text-white/55")}>{tip.note}</div>
+          </div>
+        ) : null}
+        <div className="flex gap-[3px]">
+          {t.segs.map((g, i) => {
+            const d = describe(i);
+            return (
+              <button
+                key={i}
+                ref={(el) => { btns.current[i] = el; }}
+                type="button"
+                tabIndex={i === focusIdx ? 0 : -1}
+                aria-label={`${d.when}, ${d.note}`}
+                aria-describedby={active === i ? "sched-timeline-tip" : undefined}
+                className="group -my-[7px] min-w-0 flex-1 cursor-default rounded-full py-[7px] focus-visible:outline-none"
+                onPointerEnter={(e) => { if (e.pointerType === "mouse") setActive(i); }}
+                onPointerLeave={(e) => { if (e.pointerType === "mouse") setActive(null); }}
+                onPointerDown={(e) => { press.current = e.pointerType; }}
+                onClick={() => {
+                  const touch = press.current !== null && press.current !== "mouse";
+                  press.current = null;
+                  setFocusIdx(i);
+                  setActive((a) => (touch && a === i ? null : i));
+                }}
+                onFocus={() => { setFocusIdx(i); if (press.current === null) setActive(i); }}
+                onBlur={() => setActive((a) => (a === i ? null : a))}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(i + 1); }
+                  else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); move(i - 1); }
+                  else if (e.key === "Home") { e.preventDefault(); move(0); }
+                  else if (e.key === "End") { e.preventDefault(); move(t.segs.length - 1); }
+                  else if (e.key === "Escape") setActive(null);
+                }}
+              >
+                <span
+                  className={cn(
+                    "block h-[5px] rounded-full transition-[filter,box-shadow] duration-150 group-hover:brightness-125 group-focus-visible:ring-2 group-focus-visible:ring-white/70 group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-charcoal motion-reduce:transition-none",
+                    done ? "bg-white/45" : g === "today" ? "bg-copper-500" : g === "past" ? "bg-white/55" : "bg-white/[0.11]",
+                    active === i && "brightness-125",
+                  )}
+                />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function SchedulePanel({ job: j, onSection, onEditDates, onUpdate, mayUpdate }: { job: Job; onSection: (s: ProjectSection) => void; onEditDates: () => void; onUpdate: () => void; mayUpdate: boolean }) {
@@ -156,14 +269,8 @@ function SchedulePanel({ job: j, onSection, onEditDates, onUpdate, mayUpdate }: 
           </div>
 
           {/* Scheduled time: elapsed segments light, future ones faint, today the only orange. */}
-          <div className="mt-4" role="img" aria-label={`Scheduled time: ${position ?? ""}${countdown ? `, ${countdown.text.toLowerCase()}` : ""}`}>
-            <div className="flex gap-[3px]">
-              {t.segs.map((g, i) => (
-                <span key={i} className={cn("h-[5px] min-w-0 flex-1 rounded-full", done ? "bg-white/45" : g === "today" ? "bg-copper-500" : g === "past" ? "bg-white/55" : "bg-white/[0.11]")} />
-              ))}
-            </div>
-            {workingWeek ? <div className="mt-2 text-[12px] text-white/45">Working {workingWeek}</div> : null}
-          </div>
+          <ScheduledTimeline t={t} done={done} thisYear={thisYear} label={`${position ?? ""}${countdown ? `, ${countdown.text.toLowerCase()}` : ""}`} />
+          {workingWeek ? <div className="mt-2 text-[12px] text-white/45">Working {workingWeek}</div> : null}
         </>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
