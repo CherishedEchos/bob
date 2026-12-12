@@ -27,6 +27,8 @@ import { IconToggle, PageTabs } from "@/components/ui/tabs";
 import { JobCover, useJobCovers } from "@/components/jobs/job-cover";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { ProjectActionsMenu } from "@/components/jobs/project-actions";
+// Live projects: shared with the Overview dashboard so the counts always match.
+import { isLiveJob } from "@/lib/dashboard";
 
 /** Two filters only: work on the go, and work that's finished. Quotes live in Enquiries. */
 type View = "active" | "completed";
@@ -35,7 +37,6 @@ const VIEW_LABEL: Record<View, string> = { active: "Live projects", completed: "
 const VIEW_KEY = "bob.jobs.layout";
 
 /** Live: won work that isn't finished or lost. Projects still marked Quoted are listed under Tenders, not here. */
-const isLiveJob = (j: Job) => !["completed", "lost", "quoted"].includes(j.status) && !j.archivedAt;
 // Archived projects (kept for their money records) are off both lists; search still finds them.
 const isCompletedJob = (j: Job) => j.status === "completed" && !j.archivedAt;
 
