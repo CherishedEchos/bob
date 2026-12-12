@@ -4,7 +4,7 @@ import * as React from "react";
 import { AlarmClock, ChevronRight, HardHat, Mail, MapPin, Phone, ReceiptText, ShieldAlert, Pencil } from "lucide-react";
 import { api, useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
-import { invoiceBalance, invoiceStatusLabel } from "@/lib/derive";
+import { invoiceStatusLabel } from "@/lib/derive";
 import { jobFinancials, projectValue, valueLabel } from "@/lib/job-financials";
 import type { Snapshot } from "@/lib/types";
 import { addDaysKey, firstName, gbp, timeAgo } from "@/lib/utils";
@@ -40,7 +40,6 @@ function CustomerDetail({ id }: { id: string }) {
   const jobs = data.jobs.filter((j) => j.customerId === id);
   const enquiries = data.enquiries.filter((e) => e.customerId === id);
   const invoices = data.invoices.filter((i) => i.customerId === id);
-  const owed = invoices.filter((i) => i.status === "sent").reduce((s, i) => s + invoiceBalance(i), 0);
   const [confirmErase, setConfirmErase] = React.useState(false);
   const locations = (data.locations ?? []).filter((l) => l.customerId === id);
   const [tab, setTab] = React.useState<"details" | "locations" | "projects">("details");
@@ -138,7 +137,6 @@ function CustomerDetail({ id }: { id: string }) {
         <dl className="mt-4 space-y-1 text-[15px] text-muted-foreground">
             {c.phone ? <div>Phone: <span className="text-foreground/90">{c.phone}</span></div> : null}
             {c.email ? <div>Email: <span className="text-foreground/90">{c.email}</span></div> : null}
-            {can("finance.read") && owed ? <div>Owes on invoices: <span className="font-semibold text-warn-fg">{gbp(owed)}</span></div> : null}
           </dl>
           {c.kind === "commercial" && c.contacts?.length ? (
             <div className="mt-4">

@@ -1,7 +1,6 @@
 "use client";
 
 import { ProjectLogisticsPanel } from "./logistics";
-import { ProjectSite } from "@/components/locations/locations";
 import { logisticsBlockedReason, logisticsEnabled, logisticsFor } from "@/lib/logistics";
 import { ProjectHeader, SectionNav, TeamList, type ProjectSection } from "./project-page";
 import { ProjectOverview } from "./project-overview";
@@ -19,7 +18,7 @@ import { ChevronDown, ChevronRight, Download, FileArchive, Loader2, Mail, Pencil
 import { BTN_DARK, BTN_QUIET, CARD, EASE, FOCUS, SectionHead } from "./project-ui";
 import type { JobTab } from "@/lib/store/ui";
 import { jobFinancials, projectValue, valueLabel, type JobFinancials } from "@/lib/job-financials";
-import { JobSchedule, SharedInstructions } from "./job-parts";
+import { JobSchedule } from "./job-parts";
 import { ProjectMaterials, ProjectTasks } from "./project-work";
 import { ProjectSchedulePanel } from "./extend-project";
 import { useStore } from "@/lib/store/store";
@@ -88,7 +87,7 @@ export function Section({ title, children, className }: { title: string; childre
  *
  * A compact header (name, status, customer, site address → directions, dates,
  * team, one "+ Add" and one actions menu), then six sections:
- *   Overview · Activity · Team & schedule · Tasks & materials · Files · Commercial
+ *   Overview · Project diary · Team & project dates · Tasks & materials · Files · Commercial
  * Commercial is for people who can see money; office-only parts (internal notes,
  * the customer handover) only show for the office. Older ?tab= links still land
  * in the right section.
@@ -112,7 +111,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
   }, [initialTab, money, id]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => setTabState(allowed(initialTab)), [initialTab, id, money]); // eslint-disable-line react-hooks/exhaustive-deps
   // Switching tabs never moves the page: the header and tabs stay exactly where they are. The one exception is
-  // when the reader has already scrolled past the start of the tab content (e.g. "All activity" at the foot of the
+  // when the reader has already scrolled past the start of the tab content (e.g. "Project diary" at the foot of the
   // Overview) — then the new tab opens at its own top, just under the tab bar, instead of part-way down.
   const setTab = (t: ProjectSection) => {
     setTabState(t);
@@ -133,8 +132,8 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
   const openCount = data.materials.filter((m) => m.jobId === j.id && m.status === "to_order").length + data.tasks.filter((t) => !t.done && t.relatedType === "job" && t.relatedId === j.id && t.dueDate < todayKey()).length;
   const sections: { value: ProjectSection; label: string; short: string; count?: number }[] = [
     { value: "overview", label: "Overview", short: "Overview" },
-    { value: "updates", label: "Activity", short: "Activity" },
-    { value: "schedule", label: "Team & schedule", short: "Team" },
+    { value: "updates", label: "Project diary", short: "Diary" },
+    { value: "schedule", label: "Team & project dates", short: "Team" },
     { value: "materials", label: "Tasks & materials", short: "Tasks", count: openCount || undefined },
     { value: "documents", label: "Files", short: "Files" },
     ...(money ? [{ value: "extras" as const, label: "Commercial & extras", short: "Commercial", count: data.variations.filter((v) => v.jobId === j.id && v.status === "proposed" && !v.deletedAt).length || undefined }] : []),
@@ -150,8 +149,7 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
         {tab === "updates" ? <ProjectActivity job={j} /> : null}
 
         {tab === "schedule" ? (
-          <div className="flex flex-col gap-3 sm:gap-4 lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start" data-testid="team-schedule">
-            <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
+          <div className="flex min-w-0 flex-col gap-3 sm:gap-4" data-testid="team-schedule">
               <section className={CARD} aria-label="Project dates">
                 <SectionHead title="Project dates" />
                 <ProjectSchedulePanel job={j} />
@@ -168,14 +166,6 @@ export function JobWorkspace({ id, initialTab }: { id: string; initialTab?: JobT
               <CardFold title="Calendar bookings" summary="Every booking with times, notes and past days">
                 <JobSchedule job={j} hideAllocate />
               </CardFold>
-            </div>
-            <aside className="flex min-w-0 flex-col gap-3 sm:gap-4">
-              <section className={CARD} aria-label="Site">
-                <SectionHead title="Site" />
-                <ProjectSite job={j} />
-              </section>
-              <SharedInstructions job={j} showAddress={false} card />
-            </aside>
           </div>
         ) : null}
 

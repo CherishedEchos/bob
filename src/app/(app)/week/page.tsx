@@ -275,14 +275,11 @@ function Diary() {
 
   return (
     <div className="flex flex-col gap-3 lg:-mb-8 lg:-mt-2">
-      {/* Header: title and today's picture on the left; Ask Bob and Add on the right (desktop). */}
+      {/* Header: title and today's picture on the left; Add on the right. Ask Bob lives in the sidebar (and below the agenda on phones). */}
       <header className="flex items-center gap-3 lg:items-end lg:gap-5">
         <div className="min-w-0 flex-1">
           <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-heading lg:text-[22px]">Calendar</h1>
           <p className="mt-0.5 hidden truncate text-[13.5px] text-subtle sm:block">{summaryLine}</p>
-        </div>
-        <div className="hidden w-[min(360px,32vw)] lg:block">
-          <AskBobDiaryBar inline />
         </div>
         {addMenu(cn(pageActionClass, "h-11 px-3.5 lg:h-9 lg:px-3.5 lg:text-[14px]"), true)}
       </header>

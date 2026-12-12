@@ -230,11 +230,11 @@ function SchedulePanel({ job: j, onSection, onEditDates, onUpdate, mayUpdate }: 
   return (
     <section
       className="@container relative min-w-0 overflow-hidden rounded-xl bg-charcoal bg-[linear-gradient(165deg,#2b2d31_0%,#212225_46%,#1b1c1f_100%)] p-4 text-white ring-1 ring-black/30 sm:p-5"
-      aria-label="Schedule"
+      aria-label="Project duration"
       data-testid="overview-schedule"
     >
       <div className="mb-4 flex min-h-8 items-center justify-between gap-3">
-        <h2 className="text-[14px] font-semibold tracking-[-0.006em] text-white/90">Schedule</h2>
+        <h2 className="text-[14px] font-semibold tracking-[-0.006em] text-white/90">Project duration</h2>
         <div className="flex items-center gap-0.5">
           {canDates && j.startDate ? (
             <button type="button" onClick={onEditDates} aria-label="Edit dates" title="Edit dates" className={cn("grid size-8 place-items-center rounded-md text-white/55 hover:bg-white/[0.08] hover:text-white active:scale-95 active:bg-white/[0.12]", EASE, FOCUS_DARK)}>
@@ -243,7 +243,7 @@ function SchedulePanel({ job: j, onSection, onEditDates, onUpdate, mayUpdate }: 
           ) : null}
           <GoLink dark onClick={() => onSection("schedule")}>
             <span className="sm:hidden">Team</span>
-            <span className="hidden sm:inline">Team &amp; schedule</span>
+            <span className="hidden sm:inline">Team &amp; project dates</span>
           </GoLink>
         </div>
       </div>
@@ -566,7 +566,7 @@ function LatestFromSite({ job: j, onSection, onAdd, mayAdd }: { job: Job; onSect
   const rel = u ? relativeDay(when, today) : "";
   return (
     <section className={CARD} aria-label="Latest from site" data-testid="latest-from-site">
-      <SectionHead title="Latest from site" meta={updates.length > 1 ? plural(updates.length, "update") : null} action={u ? <GoLink onClick={() => onSection("updates")}>All activity</GoLink> : null} />
+      <SectionHead title="Latest from site" meta={updates.length > 1 ? plural(updates.length, "update") : null} action={u ? <GoLink onClick={() => onSection("updates")}>Project diary</GoLink> : null} />
       {u ? (
         <article className="flex flex-col gap-3.5 sm:flex-row sm:gap-5">
           {photo ? (

@@ -215,9 +215,10 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   // ── 11. Saved locations shown consistently (desktop) ──
   const sjob = d.jobs.find((j) => j.locationId && !j.deletedAt && d.bookings.some((x) => x.jobId === j.id)) ?? d.jobs.find((j) => j.locationId);
   const sloc = d.locations.find((l) => l.id === sjob.locationId);
-  await p.goto(`${BASE}/jobs/${sjob.id}?tab=schedule`); await p.getByTestId('project-site').first().waitFor({ timeout: 30000 }).catch(() => {});
-  const site = await p.getByTestId('project-site').first().innerText().catch(() => '');
-  check('11 Team & schedule shows location, address, Directions (and what3words)', site.includes(sloc.name) && site.includes(sloc.address.split(',')[0]) && /Directions/.test(site) && (!sloc.what3words || site.includes(sloc.what3words)), site.replace(/\n/g, ' · '));
+  await p.goto(`${BASE}/jobs/${sjob.id}`); await p.getByTestId('header-facts').first().waitFor({ timeout: 30000 }).catch(() => {});
+  const site = await p.getByTestId('header-facts').first().innerText().catch(() => '');
+  const dir = await p.getByRole('link', { name: 'Directions' }).count();
+  check('11 Project header shows the site address and Directions', site.includes(sjob.siteAddress ? sjob.siteAddress.split(',')[0] : sloc.address.split(',')[0]) && dir > 0, site.replace(/\n/g, ' · '));
   await shot(p, 'rel-11-resources-desktop');
   const sb = d.bookings.find((x) => x.jobId === sjob.id);
   await p.goto(`${BASE}/week?d=${sb.date}`); await p.waitForTimeout(2000);

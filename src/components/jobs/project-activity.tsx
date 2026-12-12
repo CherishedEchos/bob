@@ -106,7 +106,7 @@ export function ProjectActivity({ job: j }: { job: Job }) {
   return (
     <div className="flex flex-col gap-3 sm:gap-4" data-testid="project-activity">
       {office ? (
-        <div role="tablist" aria-label="Activity" className="inline-flex self-start rounded-lg bg-surface-2 p-1 ring-1 ring-inset ring-line lg:hidden">
+        <div role="tablist" aria-label="Project diary" className="inline-flex self-start rounded-lg bg-surface-2 p-1 ring-1 ring-inset ring-line lg:hidden">
           {(["diary", "notes"] as const).map((v) => (
             <button
               key={v}
@@ -117,16 +117,16 @@ export function ProjectActivity({ job: j }: { job: Job }) {
               data-testid={`activity-${v}`}
               className={cn("inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-[13.5px] font-semibold", EASE, FOCUS, view === v ? "bg-card text-heading shadow-sm ring-1 ring-line" : "text-muted-foreground hover:text-heading")}
             >
-              {v === "diary" ? "Site diary" : <><Lock className="size-3.5" aria-hidden /> Internal notes{notes.length ? <span className="tabular-nums text-subtle">{notes.length}</span> : null}</>}
+              {v === "diary" ? "Project diary" : <><Lock className="size-3.5" aria-hidden /> Internal notes{notes.length ? <span className="tabular-nums text-subtle">{notes.length}</span> : null}</>}
             </button>
           ))}
         </div>
       ) : null}
 
       <div className="flex flex-col gap-3 sm:gap-4 lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
-        <section className={cn(CARD, view === "notes" && "hidden lg:block")} aria-label="Site diary" data-testid="site-diary">
+        <section className={cn(CARD, view === "notes" && "hidden lg:block")} aria-label="Project diary" data-testid="site-diary">
           <SectionHead
-            title="Site diary"
+            title="Project diary"
             meta={entries.length ? [plural(updates.length, "update"), photos.length ? plural(photos.length, "photo") : null].filter(Boolean).join(" · ") : null}
             action={<span className="hidden sm:block">{addButton()}</span>}
           />

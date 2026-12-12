@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/projects", destination: "/jobs", permanent: false },
       { source: "/projects/:id", destination: "/jobs/:id", permanent: false },
+      // Locations are managed inside each customer record; the old standalone page goes to Customers.
+      { source: "/locations", destination: "/customers", permanent: false },
     ];
   },
   async headers() {
