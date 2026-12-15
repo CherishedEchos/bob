@@ -23,17 +23,20 @@ const empty = { payments: [], expenses: [], bills: [] };
 
 describe("project values", () => {
   const job = { id: "j1", quotedValue: 0, status: "scheduled" } as Job;
-  it("total agreed value = base + approved extras that haven't been removed", () => {
+  it("approved extras without an original value are never presented as the whole contract", () => {
     const vars = [v({ amount: 2448 }), v({ amount: 500, deletedAt: "2026-12-02" }), v({ amount: 300, status: "proposed" })];
     const f = jobFinancials(job, { variations: vars, ...empty });
     expect(f.approvedVariations).toBe(2448);
     expect(f.priceRecorded).toBe(false);
-    expect(projectValue(f)).toBe(2448);
-    expect(extrasSummary(job, vars)).toMatchObject({ original: 0, approved: 2448, revised: 2448, proposed: 300 });
+    expect(projectValue(f)).toBeNull(); // "Not confirmed" — not £2,448
+    expect(f.outstandingKnown).toBe(false);
+    expect(extrasSummary(job, vars)).toMatchObject({ original: 0, approved: 2448, revised: null, proposed: 300 });
+    const priced = jobFinancials({ ...job, quotedValue: 10000 }, { variations: vars, ...empty });
+    expect(projectValue(priced)).toBe(12448);
   });
   it("nothing priced reads Not recorded, never £0; the live work total counts the unpriced", () => {
     const f = jobFinancials(job, { variations: [], ...empty });
-    expect(valueLabel(projectValue(f))).toBe("Not recorded");
+    expect(valueLabel(projectValue(f))).toBe("Not confirmed");
     const w = liveWorkValue([{ ...job, id: "a", quotedValue: 1000 }, { ...job, id: "b" }], { variations: [], ...empty });
     expect(w).toEqual({ total: 1000, unpriced: 1 });
   });
@@ -199,10 +202,10 @@ describe("live data", () => {
     const snap = buildSnapshot(luke);
     for (const r of rows) {
       const f = jobFinancials(r.job, { ...snap, finance: luke.org.finance });
-      expect(commercialFigures(r).total_agreed_value).toEqual(projectValue(f) ?? "Not recorded");
+      expect(commercialFigures(r).total_contract_value).toEqual(projectValue(f) ?? "Not confirmed — the original contract value isn't recorded");
     }
     const tool = await runReadTool(luke, "get_commercial_overview", { sort_by: "costs" });
-    expect(JSON.stringify(tool)).toMatch(/total_agreed_value/);
+    expect(JSON.stringify(tool)).toMatch(/total_contract_value/);
     expect(commercialRows(ctxFor(N93_STAFF))).toEqual([]);
     const staffChat = await new Chat(ctxFor(N93_STAFF)).say("what's costing us the most?");
     expect(staffChat.text).toMatch(/doesn't have access to money/);

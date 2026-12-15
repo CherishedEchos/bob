@@ -16,7 +16,7 @@ import { ArrowLeft, Search } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { jobFinancials, projectValue, valueLabel, type JobFinancials } from "@/lib/job-financials";
 import { JobStatusBadge } from "@/components/common/status";
-import { JOB_STATUS_LABEL, invoiceBalance, invoiceStatusLabel, isInvoiceOutstanding } from "@/lib/derive";
+import { JOB_STATUS_LABEL, invoiceStatusLabel } from "@/lib/derive";
 import { cn, formatDateKey, gbp } from "@/lib/utils";
 import { EmptyState, Tabs } from "@/components/common/bits";
 import { Input } from "@/components/ui/input";
@@ -35,9 +35,9 @@ export function VatNote() {
   const text =
     f.vatRegistered === false
       ? "Not VAT registered — amounts have no VAT."
-      : f.vatRegistered
-        ? `Project values and costs are shown ${f.pricesAre === "inclusive" ? "including" : "excluding"} VAT, as prices are quoted; extras entered the other way are converted so everything is on one basis. Invoice totals include VAT.`
-        : "VAT isn't set up in Settings yet — amounts are shown as entered.";
+      : f.vatRegistered && f.vatRate && f.pricesAre
+        ? `Contract values, payments and invoices include VAT at ${f.vatRate ?? 0}% — each extra uses its own VAT treatment. Costs are as recorded; figures after costs are ex VAT.`
+        : "VAT unconfirmed — Settings doesn't yet say whether you're VAT registered or how prices are quoted, so nothing is assumed: contract values and balances are as entered with no VAT added. Payments and invoices are as recorded; each extra shows its own VAT treatment.";
   return <p className="text-[13.5px] text-subtle">{text}</p>;
 }
 
@@ -49,15 +49,15 @@ function useProjectRows() {
         .filter((j) => !j.deletedAt && j.status !== "lost" && j.status !== "quoted")
         .map((j) => {
           const fin = jobFinancials(j, { ...data, finance: org.finance });
-          const invoices = data.invoices.filter((i) => i.jobId === j.id && i.status !== "void");
-          const owed = invoices.filter(isInvoiceOutstanding).reduce((s, i) => s + invoiceBalance(i), 0);
-          return { job: j, fin, invoiced: invoices.filter((i) => i.status !== "draft").reduce((s, i) => s + i.total, 0), owed };
+          // Read from the one commercial calculation, so Money agrees with the project page and Ask Bob.
+          return { job: j, fin, invoiced: fin.position.invoiced, owed: fin.position.invoicesOutstanding };
         }),
     [data, org.finance],
   );
 }
 
 export function CommercialOverview() {
+  const { org } = useStore();
   const rows = useProjectRows();
   const [scope, setScope] = React.useState<Scope>("live");
   const [q, setQ] = React.useState("");
@@ -83,7 +83,7 @@ export function CommercialOverview() {
   return (
     <div className="flex flex-col gap-4">
       <section aria-label="Commercial summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Figure label="Total agreed value" value={gbp(sum((r) => r.fin.contractValue))} sub={unpriced ? `Base + approved extras · ${unpriced} with no value recorded` : "Base + approved extras"} />
+        <Figure label="Total contract value" value={gbp(sum((r) => r.fin.contractValue))} sub={`${org.finance.vatRegistered && org.finance.vatRate && org.finance.pricesAre ? "Inc. VAT · " : org.finance.vatRegistered === false ? "" : "VAT unconfirmed · "}original + approved extras${unpriced ? ` · ${unpriced} not confirmed` : ""}`} />
         <Figure label="Recorded costs" value={gbp(sum((r) => r.fin.costs.total))} sub={noCosts ? `${noCosts} project${noCosts === 1 ? "" : "s"} with no costs recorded` : "Costs and supplier bills"} />
         <Figure label="Outstanding invoices" value={gbp(sum((r) => r.owed))} sub="Sent and not yet paid" />
         <Figure label="Payments received" value={gbp(sum((r) => r.fin.received))} tone="good" sub="Against these projects" />
@@ -190,10 +190,11 @@ function Position({ job, fin }: { job: Job; fin: JobFinancials }) {
         {gbp(fin.profit!)} · {fin.margin}% margin{fin.missing.length ? " · provisional, costs incomplete" : ""}
       </span>
     );
-  const left = fin.contractValue - fin.costs.total;
+  if (fin.contractNet === null) return <span className="text-subtle">No value recorded</span>;
+  const left = fin.contractNet - fin.costs.total;
   return (
     <span className={cn(left < 0 && "text-danger-fg")}>
-      {gbp(left)} <span className="text-subtle">left after recorded costs</span>
+      {gbp(left)} <span className="text-subtle">left after recorded costs (ex VAT)</span>
     </span>
   );
 }

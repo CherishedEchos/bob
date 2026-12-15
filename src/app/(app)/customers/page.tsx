@@ -4,7 +4,7 @@ import * as React from "react";
 import { Search, Users } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
-import { ENQUIRY_STATUS_LABEL, JOB_STATUS_LABEL, invoiceBalance, isActiveJob, needsReply, wantsCallback } from "@/lib/derive";
+import { ENQUIRY_STATUS_LABEL, JOB_STATUS_LABEL, isActiveJob, needsReply, wantsCallback } from "@/lib/derive";
 import type { Snapshot } from "@/lib/types";
 import { gbp, timeAgo, todayKey } from "@/lib/utils";
 import { relativeDayInline } from "@/lib/dates";
@@ -55,7 +55,6 @@ export default function CustomersPage() {
       {list.length ? (
         <ul className="panel divide-y divide-line overflow-hidden">
           {list.map((c) => {
-            const owed = data.invoices.filter((i) => i.customerId === c.id && i.status === "sent").reduce((s, i) => s + invoiceBalance(i), 0);
             const openEnquiry = data.enquiries.find((e) => e.customerId === c.id && needsReply(e));
             return (
               <ListRow
@@ -66,7 +65,6 @@ export default function CustomersPage() {
                   <PersonAvatar name={c.name} size={40} />
                 }
                 title={c.name}
-                aside={can("finance.read") && owed ? <span className="font-semibold text-warn-fg">{gbp(owed)} owed</span> : undefined}
                 meta={
                   <>
                     <span className="block truncate">

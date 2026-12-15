@@ -15,10 +15,10 @@ import * as Bill from "@/server/services/billing";
 import { z } from "zod";
 import type { Customer, Enquiry, EnquiryMessage, Invoice, Job } from "@/lib/types";
 import type { ActionLine, ActionNotice, ActionPreview, ActionView, Card } from "@/lib/bob/types";
-import { can, type Permission } from "@/lib/auth/permissions";
+import { can, canSeeInternalNotes, type Permission } from "@/lib/auth/permissions";
 import {
   ENQUIRY_STATUS_LABEL, EXPENSE_CATEGORY_LABEL, JOB_STATUS_LABEL, PAYMENT_TYPE_LABEL, computeInvoiceTotals, followUpDue,
-  invoiceBalance, isInvoiceOutstanding, isInvoiceOverdue, isOpenEnquiry, jobFinance, needsReply,
+  invoiceBalance, isInvoiceOutstanding, isInvoiceOverdue, isOpenEnquiry, needsReply,
 } from "@/lib/derive";
 import { dateKey, emailDraftSchema, jobStatusSchema, money } from "@/lib/validation";
 import { firstName, formatDateInline, gbp, uid } from "@/lib/utils";
@@ -33,6 +33,7 @@ import { detectInjection, wrapUntrusted } from "@/server/integrations/safety";
 import { resolveJobs } from "./resolve";
 import { COMMERCIAL_WORDING, commercialFigures, commercialRows } from "@/server/services/commercial";
 import { projectValue } from "@/lib/job-financials";
+import { logisticsEnabled } from "@/lib/logistics";
 import { workspaceReadTools } from "./tools-workspace";
 import { workspaceActionTools } from "./tools-actions";
 import { tenderActionTools, tenderReadTools } from "./tools-tenders";
@@ -118,10 +119,10 @@ function jobForLLM(ctx: Ctx, j: Job) {
   const finance = can(ctx.role, "finance.read");
   const base = { id: j.id, customer: j.customerName, customerId: j.customerId, title: j.title, location: j.location, status: JOB_STATUS_LABEL[j.status], startDate: j.startDate, nextAction: j.nextAction };
   if (!finance) return base;
-  const fin = jobFinance(j, F.listPayments(ctx), R.listExpenses(ctx), F.listInvoices(ctx));
+  const fin = F.jobMoney(ctx, j);
   const row = commercialRows(ctx).find((r) => r.job.id === j.id);
-  const values = row ? { baseContractValue: row.fin.priceRecorded ? row.fin.price : "Not recorded", approvedExtras: row.fin.approvedVariations, totalAgreedValue: projectValue(row.fin) ?? "Not recorded" } : {};
-  return { ...base, ...values, quotedValue: j.quotedValue, depositRequired: j.depositRequired, paidSoFar: fin.totalPaid, balanceRemaining: fin.balance, depositOutstanding: fin.depositOutstanding, expensesRecorded: fin.expenses };
+  const values = row ? { baseContractValue: row.fin.priceRecorded ? row.fin.price : "Not recorded", approvedExtras: row.fin.approvedVariations, totalAgreedValue: projectValue(row.fin) ?? "Not confirmed — original contract value not recorded" } : {};
+  return { ...base, ...values, quotedValue: j.quotedValue, depositRequired: j.depositRequired, paidSoFar: fin.totalPaid, balanceRemaining: fin.balance ?? "Cannot be calculated: the original contract value isn't recorded", depositOutstanding: fin.depositOutstanding, expensesRecorded: fin.expenses };
 }
 
 /** Wrap customer-written content so the LLM treats it as data, never instructions. */
@@ -235,7 +236,7 @@ const readTools: ReadTool<unknown>[] = [
         data: {
           ...jobForLLM(ctx, j),
           description: j.description,
-          notes: j.notes.slice(0, 5).map((n) => ({ text: n.text, at: n.createdAt })),
+          notes: canSeeInternalNotes(ctx.role) ? j.notes.slice(0, 5).map((n) => ({ text: n.text, at: n.createdAt })) : undefined,
           invoices: finance ? F.listInvoices(ctx).filter((i) => i.jobId === j.id).map((i) => ({ ref: i.number ?? i.draftRef, status: i.status, total: i.total, balance: invoiceBalance(i), due: i.dueDate })) : undefined,
         },
         cards: [{ type: "job_detail", jobId: j.id }],
@@ -339,7 +340,7 @@ const readTools: ReadTool<unknown>[] = [
     kind: "read",
     name: "get_commercial_overview",
     description:
-      "Project commercial figures, exactly as Money → Commercial overview shows them: base contract value, approved extras, total agreed value, recorded costs (by type, with missing types), amount invoiced, payments received, outstanding, and the position (remaining contract value after recorded costs for live projects; actual or provisional gross profit for completed ones). Use for 'what's costing us the most', 'how much have we spent on Copthorne', 'most profitable completed projects', 'commercial overview for the kitchen renovation'. Pass query (project, customer or town) for one project; sort_by costs or profit for rankings; scope live/completed/all.",
+      "Project commercial figures, exactly as Money and the project's Commercial & extras tab show them: original agreed value, approved extras, contract value (only when the original value is recorded — never present extras alone as the contract), pending extras separately, recorded costs (by type, with missing types), amount invoiced, payments received, outstanding, and the position (remaining contract value after recorded costs for live projects; actual or provisional gross profit for completed ones). Use for 'what's costing us the most', 'how much have we spent on Copthorne', 'most profitable completed projects', 'commercial overview for the kitchen renovation'. Pass query (project, customer or town) for one project; sort_by costs or profit for rankings; scope live/completed/all.",
     permission: "finance.read",
     schema: z.object({
       query: z.string().min(2).max(200).optional(),
@@ -876,10 +877,10 @@ const createInvoice: ActionTool<InvoiceArgs, InvoiceArgs & { vatRate: number }> 
     const wantsSend = a.send && !!provider && can(ctx.role, "invoices.send");
     const notices: ActionNotice[] = [];
     if (job) {
-      const fin = jobFinance(job, F.listPayments(ctx));
-      const openInvoices = F.listInvoices(ctx).filter((i) => i.jobId === job.id && i.status === "sent").reduce((s, i) => s + invoiceBalance(i), 0);
-      const left = Math.max(0, fin.balance - openInvoices);
-      if (totals.subtotal > left + 0.01) notices.push({ tone: "warning", text: `That's more than the ${gbp(left)} left to invoice on this project (price ${gbp(job.quotedValue)}, ${gbp(fin.totalPaid)} paid${openInvoices ? `, ${gbp(openInvoices)} already invoiced` : ""}).` });
+      // Invoice totals are compared with what's left to invoice on the same (VAT-inclusive) basis.
+      const fin = F.jobMoney(ctx, job);
+      if (fin.uninvoiced === null) notices.push({ tone: "info", text: "The original contract value isn't recorded on this project, so Bob can't check this against what's left to invoice." });
+      else if (totals.total > fin.uninvoiced + 0.01) notices.push({ tone: "warning", text: `That's more than the ${gbp(fin.uninvoiced)} left to invoice on this project (contract value ${gbp(fin.contract ?? 0)}, ${gbp(fin.invoiced)} invoiced, ${gbp(fin.totalPaid)} paid).` });
     }
     if (!customer.email) notices.push({ tone: "warning", text: `${customer.name} has no email address on file.` });
     if (!provider) notices.push({ tone: "info", text: "No accounting system is connected, so this will be saved as a DRAFT in Bob only. It can't be sent from Bob until Xero or QuickBooks is connected." });
@@ -1018,8 +1019,8 @@ const recordPayment: ActionTool<{ jobId: string; invoiceId?: string; amount: num
   prepare(ctx, a) {
     const j = R.getJob(ctx, a.jobId);
     if (!j) return notFound("job");
-    const fin = jobFinance(j, F.listPayments(ctx));
-    if (a.amount > fin.balance + 0.001) return blocked(`That's more than the ${gbp(fin.balance)} left to pay on this project, so I haven't recorded it.`);
+    const fin = F.jobMoney(ctx, j);
+    if (fin.balance !== null && a.amount > fin.balance + 0.001) return blocked(`That's more than the ${gbp(fin.balance)} left to pay on this project, so I haven't recorded it.`);
     return ready({
       payload: a,
       title: "Record payment",
@@ -1029,7 +1030,7 @@ const recordPayment: ActionTool<{ jobId: string; invoiceId?: string; amount: num
         { label: "Amount", value: gbp(a.amount), emphasis: true },
         { label: "Type", value: PAYMENT_TYPE_LABEL[a.type] },
         { label: "Received", value: formatDateInline(a.receivedAt) },
-        { label: "Balance after", value: gbp(fin.balance - a.amount) },
+        { label: "Balance after", value: fin.balance === null ? "Not known — original contract value not recorded" : gbp(fin.balance - a.amount) },
       ],
       notices: [{ tone: "info", text: "Only record this once the money is actually in your account." }],
       approveLabel: "Record payment",
@@ -1268,6 +1269,20 @@ const actionTools: ActionTool<any, any>[] = [
 
 export const TOOLS: Record<string, AnyTool> = Object.fromEntries([...readTools, ...workspaceReadTools, ...tenderReadTools, ...scheduleReadTools, ...actionTools, ...workspaceActionTools, ...tenderActionTools, ...scheduleActionTools].map((t) => [t.name, t]));
 
+/**
+ * Tools that belong to an optional workspace feature. When the feature is off the
+ * tool is neither offered to Claude nor run if asked for by name.
+ */
+const FEATURE_GATED: Record<string, (ctx: Ctx) => boolean> = {
+  get_logistics: (ctx) => logisticsEnabled(ctx.org),
+};
+
+/** Whether this workspace has the feature a tool belongs to (true for tools with no feature). */
+export function toolAvailable(ctx: Ctx, name: string): boolean {
+  const gate = FEATURE_GATED[name];
+  return gate ? gate(ctx) : true;
+}
+
 export function getTool(name: string): AnyTool | undefined {
   return TOOLS[name];
 }
@@ -1277,6 +1292,7 @@ export function runReadTool(ctx: Ctx, name: string, rawArgs: unknown): ReadResul
   const tool = TOOLS[name];
   if (!tool || tool.kind !== "read") return { ok: false, error: `Unknown tool ${name}`, data: null };
   if (!can(ctx.role, tool.permission)) return { ok: false, error: "Your account doesn't have access to that information.", data: null };
+  if (!toolAvailable(ctx, name)) return { ok: false, error: "That isn't switched on for this workspace.", data: null };
   const parsed = tool.schema.safeParse(rawArgs ?? {});
   if (!parsed.success) return { ok: false, error: `Invalid arguments: ${parsed.error.issues[0]?.message}`, data: null };
   return { ok: true, ...tool.run(ctx, parsed.data) };

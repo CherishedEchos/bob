@@ -20,8 +20,8 @@ const buttonVariants = cva(
       variant: {
         default: "bg-charcoal text-white hover:bg-charcoal-hover active:bg-charcoal-active",
         dark: "bg-charcoal text-white hover:bg-charcoal-hover active:bg-charcoal-active",
-        secondary: "bg-card text-foreground ring-1 ring-inset ring-line-strong hover:bg-raised-hover hover:ring-[#c4c1b8] active:bg-surface-3",
-        outline: "bg-card text-foreground ring-1 ring-inset ring-line-strong hover:bg-raised-hover hover:ring-[#c4c1b8] active:bg-surface-3",
+        secondary: "bg-card text-foreground ring-1 ring-inset ring-line-strong hover:bg-raised-hover hover:ring-[#b9bfc6] active:bg-surface-3",
+        outline: "bg-card text-foreground ring-1 ring-inset ring-line-strong hover:bg-raised-hover hover:ring-[#b9bfc6] active:bg-surface-3",
         ghost: "text-muted-foreground hover:bg-surface-3 hover:text-foreground active:bg-surface-2",
         destructive: "bg-card text-danger-fg ring-1 ring-inset ring-destructive/35 hover:bg-destructive/[0.06] active:bg-destructive/10",
         danger: "bg-[#b3322b] text-white hover:bg-[#9c2a24] active:bg-[#87241f]",

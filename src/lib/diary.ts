@@ -5,6 +5,7 @@
 import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { addDays, rangeKeys, timeToMinutes, weekStart } from "@/lib/dates";
 import { bookingEndDate } from "@/lib/schedule";
+import { projectDays, uncoveredRuns } from "@/lib/project-team";
 
 /** Legacy single view (before period × display); still read from old links and saved preferences. */
 export type DiaryView = "week" | "month" | "team";
@@ -50,6 +51,8 @@ export interface PlannedProject {
   end: string;
   /** Original planned finish when the project has been extended (the extension runs from the day after). */
   originalEnd?: string;
+  /** For an unassigned part of a project: the project's own full planned dates (start/end are then just the unassigned days). */
+  planned?: { start: string; end: string };
 }
 const NOT_LIVE = new Set(["quoted", "completed", "lost"]);
 export function plannedProjects(jobs: Iterable<Job>, from: string, to: string): PlannedProject[] {
@@ -64,9 +67,37 @@ export function plannedProjects(jobs: Iterable<Job>, from: string, to: string): 
 }
 /** Live projects with no planned dates yet (they can't be drawn on the calendar). */
 export const undatedLiveProjects = (jobs: Iterable<Job>) => [...jobs].filter((j) => !NOT_LIVE.has(j.status) && !j.startDate);
-/** Is anyone allocated to this project on any day in [from, to]? */
+/**
+ * Is anyone allocated to work on this project on any day in [from, to]? Only real
+ * resource allocations count: a calendar entry (title) or a delivery / waste
+ * collection (kind) puts nobody on the installation itself.
+ */
 export const allocatedIn = (jobId: string, bookings: Booking[], from: string, to: string) =>
-  bookings.some((b) => b.jobId === jobId && !b.title && b.personIds.length > 0 && b.date <= to && bookingEndDate(b) >= from);
+  bookings.some((b) => b.jobId === jobId && !b.title && !b.kind && b.personIds.length > 0 && b.date <= to && bookingEndDate(b) >= from);
+/**
+ * The unassigned parts of scheduled live projects in [from, to]: each run of project days that
+ * nobody is allocated to. The Team view draws them in its Unassigned row, so a project stays
+ * visible across its whole duration — allocated days on people's rows, the rest here, labelled
+ * Unassigned. Read from the project, so nothing is copied or duplicated.
+ */
+export const unassignedProjects = (jobs: Iterable<Job>, bookings: Booking[], from: string, to: string): PlannedProject[] =>
+  plannedProjects(jobs, from, to).flatMap((p) => uncoveredRuns(p.job, bookings, from, to).map(([start, end]) => ({ job: p.job, start, end, planned: { start: p.start, end: p.end } })));
+
+/** How much of a project's planned time in [from, to] has someone on it: every day, some days, or none. */
+export function projectCoverage(job: Job, bookings: Booking[], from: string, to: string): { days: number; unassigned: number } {
+  const days = projectDays(job).filter((d) => d >= from && d <= to).length;
+  const unassigned = uncoveredRuns(job, bookings, from, to).reduce((n, [a, b]) => n + rangeKeys(a, b).length, 0);
+  return { days, unassigned };
+}
+
+/**
+ * Does this booking belong on the operational calendar? A resource allocation,
+ * delivery or collection (no title) for a project that is only a tender or was lost
+ * is not operational work, so it stays off — e.g. a project moved back to quoted or
+ * marked lost after people were allocated. Calendar entries (with a title) always show.
+ */
+export const isOperationalBooking = (b: Pick<Booking, "title" | "jobId">, jobs: Map<string, Pick<Job, "status">>) =>
+  !!b.title || !b.jobId || !["quoted", "lost"].includes(jobs.get(b.jobId)?.status ?? "");
 
 /** Leave that actually takes someone out (not declined or cancelled). */
 export const liveAbsence = (a: Pick<Absence, "status">) => a.status !== "declined" && a.status !== "cancelled";
@@ -222,14 +253,17 @@ export interface DiarySummary {
 }
 
 /** "5 active sites · 6 people scheduled · 1 person off" for the visible range. */
-export function diarySummary(bookings: Booking[], absences: Absence[], jobs: Map<string, Job>, from: string, to: string): DiarySummary {
+export function diarySummary(bookings: Booking[], absences: Absence[], jobs: Map<string, Job>, from: string, to: string, opts: { unassignedProjects?: number; scheduledJobs?: Job[] } = {}): DiarySummary {
   const inRange = bookings.filter((b) => b.date <= to && bookingEndDate(b) >= from);
-  // Sites count project allocations only; "needs someone" is an allocation with nobody on it (an entry with nobody is company-wide).
-  const sites = new Set(inRange.filter((b) => !b.title && b.jobId).map((b) => jobs.get(b.jobId)?.siteAddress || jobs.get(b.jobId)?.location || b.jobId));
+  // Sites: projects with allocations plus scheduled live projects (a planned project is an active site even
+  // before anyone is on it). Unassigned: allocations with nobody on them (an entry with nobody is company-wide)
+  // plus scheduled projects with nobody allocated.
+  const site = (j: Job | undefined, id: string) => j?.siteAddress || j?.location || id;
+  const sites = new Set([...inRange.filter((b) => !b.title && b.jobId).map((b) => site(jobs.get(b.jobId), b.jobId)), ...(opts.scheduledJobs ?? []).map((j) => site(j, j.id))]);
   const scheduled = new Set(inRange.flatMap((b) => b.personIds));
   const off = new Set(absences.filter((a) => liveAbsence(a) && a.startDate <= to && a.endDate >= from).map((a) => a.personId));
   const conflicts = new Set(findConflicts(bookings, absences, from, to).map((c) => `${c.personId}|${c.day}`));
-  return { sites: sites.size, scheduled: scheduled.size, off: off.size, unassigned: inRange.filter((b) => !b.personIds.length && !b.title).length, conflicts: conflicts.size };
+  return { sites: sites.size, scheduled: scheduled.size, off: off.size, unassigned: inRange.filter((b) => !b.personIds.length && !b.title).length + (opts.unassignedProjects ?? 0), conflicts: conflicts.size };
 }
 
 export function summaryParts(s: DiarySummary): string[] {

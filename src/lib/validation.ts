@@ -98,6 +98,7 @@ export const jobInputSchema = z
     status: jobStatusSchema.default("scheduled"),
     startDate: optDate,
     endDate: optDate,
+    weekendWork: z.enum(["saturday", "weekend"]).optional().or(z.literal("")).transform((v) => v || undefined),
     depositDueDate: optDate,
     nextAction: optStr(240),
     enquiryId: id.optional(),
@@ -124,6 +125,7 @@ export const jobPatchSchema = z.object({
   nextAction: z.string().trim().max(240).optional(),
   startDate: z.union([dateKey, z.null()]).optional(),
   endDate: z.union([dateKey, z.null()]).optional(),
+  weekendWork: z.union([z.enum(["saturday", "weekend"]), z.null()]).optional(),
   depositDueDate: z.union([dateKey, z.null()]).optional(),
   quotedValue: money.optional(),
   depositRequired: money.optional(),
@@ -218,6 +220,7 @@ export const personInputSchema = z.object({
   trade: optStr(80),
   phone: optStr(30),
   email: optEmail,
+  responsibilities: z.array(z.enum(["fitter", "delivery", "waste"])).max(3).optional(),
 });
 
 export const bookingInputSchema = z

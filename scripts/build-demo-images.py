@@ -429,7 +429,36 @@ def extension():
     finish(img, "extension", warmth=(255, 226, 190))
 
 
+def flooring():
+    """An emptied room mid-fit: new oak planks laid, packs stacked by the wall, the rest still bare screed."""
+    img = canvas()
+    room = Room(bx0=340, by0=180, bx1=860, by1=540)
+    room.shell(img, wall=(236, 232, 224), side=(226, 220, 210), floor=(196, 156, 112))
+    room.window(img, 470, 250, 730, 430)
+    d = ImageDraw.Draw(img)
+    b = room
+    # the unlaid part of the floor (grey screed) near the right-hand wall
+    screed = [(b.vx + (b.bx1 - b.vx) * 0.35, b.by1), (b.bx1, b.by1), (W, H), (b.vx + (W - b.vx) * 0.55, H)]
+    poly_grad(img, screed, (176, 174, 170), (150, 148, 144))
+    # a clean leading edge where the planks stop
+    d.line([P(*screed[0]), P(*screed[3])], fill=(150, 112, 78), width=4 * S)
+    # packs of planks stacked by the left wall
+    soft_shadow(img, [(250, 730), (520, 704), (530, 722), (255, 750)], opacity=70, blur=12)
+    for k in range(4):
+        y = 720 - k * 20
+        poly(d, [(260, y), (520, y - 26), (520, y - 8), (260, y + 18)], (214, 206, 192) if k % 2 else (202, 194, 180))
+        d.line([P(260, y + 18), P(520, y - 8)], fill=(164, 156, 142), width=S)
+    # a spirit level and a knee pad on the screed
+    poly(d, [(820, 690), (1010, 650), (1014, 662), (824, 702)], (232, 178, 42))
+    poly(d, [(930, 610), (990, 598), (998, 640), (938, 652)], (52, 56, 60))
+    finish(img, "flooring", warmth=(255, 222, 186))
+
+
 if __name__ == "__main__":
-    for f in (kitchen, wardrobes, staircase, loft, media_wall, garden_room, extension):
+    import sys
+    only = sys.argv[1:]
+    for f in (kitchen, wardrobes, staircase, loft, media_wall, garden_room, extension, flooring):
+        if only and f.__name__ not in only:
+            continue
         f()
         print("wrote", f.__name__)

@@ -253,19 +253,19 @@ const shot = (p, name, full = true) => p.screenshot({ path: path.join(OUT, `${na
 
   /* ---- 4. Ryan records a £450 extra; proposed is separate; approved adds exactly £450 ---- */
   await ryan.goto(`${BASE}/jobs/${oak.id}?tab=extras`);
-  await ryan.getByRole('button', { name: 'Add an extra' }).click();
+  await ryan.getByRole('button', { name: /^Add (an )?extra/ }).first().click();
   await ryan.getByLabel('Extra work').fill('Additional oak shelving');
   await ryan.getByLabel('Amount (£)').fill('450');
   await ryan.getByRole('button', { name: 'Save extra' }).click();
   await ryan.getByText('£450.00 proposed').or(ryan.getByText(/£450 proposed/)).first().waitFor({ timeout: 10000 }).catch(() => {});
-  const revisedBefore = await ryan.getByTestId('revised-total').innerText();
+  const revisedBefore = await ryan.getByTestId('contract').innerText();
   check('Proposed £450 shown separately; revised total unchanged', /18,000/.test(revisedBefore) && (await ryan.getByTestId('proposed-total').innerText()).includes('450'), revisedBefore);
   await ryan.getByRole('button', { name: 'Record approval' }).click();
   await ryan.getByLabel(/How did the customer agree/).selectOption('phone');
   await ryan.getByLabel('Note (optional)').fill('Sophie agreed on the phone');
   await ryan.getByRole('button', { name: 'Record approval' }).last().click();
-  await ryan.waitForFunction(() => document.querySelector('[data-testid=revised-total]')?.textContent?.includes('18,450'), null, { timeout: 10000 }).catch(() => {});
-  check('Approved: revised agreed total rises by exactly £450', /18,450/.test(await ryan.getByTestId('revised-total').innerText()));
+  await ryan.waitForFunction(() => document.querySelector('[data-testid=contract]')?.textContent?.includes('18,450'), null, { timeout: 10000 }).catch(() => {});
+  check('Approved: revised agreed total rises by exactly £450', /18,450/.test(await ryan.getByTestId('contract').innerText()));
   check('Shows who recorded the approval and how', /Approval recorded by Ryan.*by phone/.test(await ryan.getByTestId('extra-record').first().innerText()));
   await sleep(4500);
   await shot(ryan, '08-extras-1440');

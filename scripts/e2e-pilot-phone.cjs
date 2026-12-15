@@ -34,7 +34,7 @@ const check = (name, ok, extra = '') => { results.push(!!ok); console.log(`${ok 
   await p.keyboard.press('Escape');
 
   await p.goto(`${BASE}/jobs/${job.id}?tab=extras`);
-  await p.getByTestId('revised-total').waitFor({ timeout: 30000 });
+  await p.getByTestId('contract').waitFor({ timeout: 30000 });
   check('375: Extras open in one tap from a link, totals readable', (await p.getByTestId('proposed-total').innerText()).includes('450'));
   check('375: Extras — no sideways scrolling', (await overflow()) <= 1, String(await overflow()));
   await p.screenshot({ path: path.join(OUT, 'p02-extras-375.png'), fullPage: true });

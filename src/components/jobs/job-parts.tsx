@@ -19,7 +19,8 @@ import { toast } from "@/components/ui/toaster";
 import { MATERIAL_STATUS_LABEL } from "@/components/forms/team-forms";
 
 /** Site address, what3words, access note and instructions — shown to the people booked (never in calendar feeds). */
-export function SharedInstructions({ job: j }: { job: Job }) {
+/** `showAddress={false}`: the address, maps and what3words are shown just above (ProjectSite), so only access, instructions and Edit remain here. */
+export function SharedInstructions({ job: j, showAddress = true, card = false }: { job: Job; showAddress?: boolean; card?: boolean }) {
   const { data, actions, can } = useStore();
   const [editing, setEditing] = React.useState(false);
   const initial = { siteAddress: j.siteAddress ?? "", what3words: j.what3words ?? "", accessNote: j.accessNote ?? "", sharedNotes: j.sharedNotes ?? "" };
@@ -42,13 +43,22 @@ export function SharedInstructions({ job: j }: { job: Job }) {
     setEditing(false);
   };
   return (
-    <section className="border-t border-line px-5 py-5 sm:px-6">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-heading">Site & access</h3>
-        <span className="inline-flex items-center gap-1 rounded-md bg-sky-500/10 px-2 py-0.5 text-[13.5px] font-medium text-info-fg">
-          <Eye className="size-3.5" aria-hidden /> Shared with people booked
-        </span>
-      </div>
+    <section className={card ? "min-w-0 rounded-xl bg-card p-4 ring-1 ring-line sm:p-5" : "border-t border-line px-5 py-5 sm:px-6"} aria-label="Site and access" data-testid="site-access">
+      {card ? (
+        <div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h2 className="text-[14px] font-semibold tracking-[-0.006em] text-heading">Site & access</h2>
+          <span className="inline-flex items-center gap-1 text-[12.5px] text-subtle">
+            <Eye className="size-3.5" aria-hidden /> Shared with people booked · no prices
+          </span>
+        </div>
+      ) : (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-heading">Site & access</h3>
+          <span className="inline-flex items-center gap-1 rounded-md bg-sky-500/10 px-2 py-0.5 text-[13.5px] font-medium text-info-fg">
+            <Eye className="size-3.5" aria-hidden /> Shared with people booked
+          </span>
+        </div>
+      )}
       {editing ? (
         <form onSubmit={save} className="space-y-3" noValidate>
           {errors._ ? (
@@ -84,7 +94,15 @@ export function SharedInstructions({ job: j }: { job: Job }) {
         </form>
       ) : (
         <>
-          <SiteActions job={j} />
+          {showAddress ? (
+            <SiteActions job={j} />
+          ) : j.accessNote ? (
+            <div className="rounded-xl bg-amber-500/[0.08] px-3 py-2 ring-1 ring-amber-500/20">
+              <h4 className="text-[14px] font-semibold text-warn-fg">Site access</h4>
+              <p className="whitespace-pre-wrap text-[15px] leading-snug">{j.accessNote}</p>
+            </div>
+          ) : null}
+          {!showAddress && !j.accessNote && !j.sharedNotes ? <p className={card ? "text-[14px] text-muted-foreground" : "text-[15px] text-muted-foreground"}>No access notes or instructions yet.</p> : null}
           {j.sharedNotes ? (
             <div className="mt-3">
               <h4 className="text-[14.5px] font-semibold">Instructions</h4>
@@ -194,7 +212,7 @@ export function JobCrew({ job: j }: { job: Job }) {
   );
 }
 
-export function JobSchedule({ job: j }: { job: Job }) {
+export function JobSchedule({ job: j, hideAllocate = false }: { job: Job; hideAllocate?: boolean }) {
   const { data, can } = useStore();
   const ui = useUI();
   const today = todayKey();
@@ -233,9 +251,15 @@ export function JobSchedule({ job: j }: { job: Job }) {
     <section className="px-5 py-5 sm:px-6">
       {can("schedule.manage") && !canAllocateTo(j) ? <p className="rounded-xl bg-surface-2 px-4 py-3 text-[15px] text-muted-foreground">{allocationBlockedReason(j)}</p> : null}
       {can("schedule.manage") && canAllocateTo(j) ? (
-        <Button onClick={() => ui.openForm({ form: "booking", jobId: j.id })} className="w-full sm:w-auto">
-          <CalendarPlus /> Allocate Resource
-        </Button>
+        hideAllocate ? (
+          <Button size="sm" variant="secondary" onClick={() => ui.openForm({ form: "booking", jobId: j.id })}>
+            <CalendarPlus /> Add a booking with times
+          </Button>
+        ) : (
+          <Button onClick={() => ui.openForm({ form: "booking", jobId: j.id })} className="w-full sm:w-auto">
+            <CalendarPlus /> Allocate Resource
+          </Button>
+        )
       ) : null}
       <h3 className="mt-5 text-[15px] font-semibold tracking-[-0.01em] text-heading">Allocated resources</h3>
       {upcoming.length ? <ul className="mt-1 divide-y divide-line">{upcoming.map((b) => <Row key={b.id} b={b} />)}</ul> : <p className="mt-2 text-[15px] text-muted-foreground">No one allocated yet.</p>}

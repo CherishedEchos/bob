@@ -65,4 +65,9 @@ export function can(role: Role, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role]?.has(permission) ?? false;
 }
 
+/** Internal project notes are office-only (Admin): never sent to Staff, never in handovers. */
+export function canSeeInternalNotes(role: Role): boolean {
+  return role === "owner" || role === "office";
+}
+
 export const ROLE_LABEL: Record<Role, string> = { owner: "Admin", office: "Admin", staff: "Staff", worker: "Staff" };

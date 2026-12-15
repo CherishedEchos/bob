@@ -95,7 +95,7 @@ export function IconToggle<T extends string>({
             onClick={() => onChange(it.value)}
             className={cn(
               "grid h-full w-10 place-items-center rounded-[3px] transition-colors lg:w-8",
-              on ? "bg-card text-heading shadow-[0_0_0_1px_rgb(37_38_34/0.08)]" : "text-subtle hover:text-foreground",
+              on ? "bg-card text-heading shadow-[0_0_0_1px_rgb(32_33_36/0.08)]" : "text-subtle hover:text-foreground",
             )}
           >
             <it.icon className="size-4" strokeWidth={1.8} />

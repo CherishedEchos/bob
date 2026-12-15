@@ -59,7 +59,7 @@ export function FilterChips<T extends string>({
               "flex h-11 shrink-0 items-center gap-1.5 rounded-md px-3 text-[14.5px] font-medium ring-1 ring-inset transition-colors active:bg-surface-3 lg:h-8 lg:text-[13.5px]",
               active
                 ? "bg-selected text-heading ring-copper-500/50"
-                : "bg-card text-muted-foreground ring-line-strong hover:text-foreground hover:ring-[#c4c1b8]",
+                : "bg-card text-muted-foreground ring-line-strong hover:text-foreground hover:ring-[#b9bfc6]",
             )}
           >
             {o.label}
@@ -140,7 +140,7 @@ export function ListPanel({
 
 /** Quiet, tappable outline action used at the end of a row ("Draft reply", "Chase deposit"). */
 export const rowActionClass =
-  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-card px-3 text-[14.5px] font-medium text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#c4c1b8] active:bg-surface-3 disabled:opacity-45 lg:h-8 lg:text-[13.5px] [&_svg]:size-4";
+  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-card px-3 text-[14.5px] font-medium text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#b9bfc6] active:bg-surface-3 disabled:opacity-45 lg:h-8 lg:text-[13.5px] [&_svg]:size-4";
 
 /** Text link-button for panel headers/footers ("Show all 12", "View all"). */
 export const textActionClass =
@@ -212,7 +212,7 @@ export const pageActionClass =
 
 /** Secondary page action: white with a hairline border. */
 export const pageSecondaryClass =
-  "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-card px-4 text-[15px] font-medium tracking-[-0.006em] text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#c4c1b8] active:bg-surface-3 lg:h-9 lg:px-3.5 lg:text-[14px] [&_svg]:size-4 [&_svg]:shrink-0";
+  "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-card px-4 text-[15px] font-medium tracking-[-0.006em] text-foreground ring-1 ring-inset ring-line-strong transition-colors hover:bg-raised-hover hover:ring-[#b9bfc6] active:bg-surface-3 lg:h-9 lg:px-3.5 lg:text-[14px] [&_svg]:size-4 [&_svg]:shrink-0";
 
 /**
  * Creation actions read "New project +": the verb first, a small trailing plus
@@ -414,7 +414,7 @@ export function Tabs<T extends string>({ label, value, onChange, options, classN
             onClick={() => onChange(o.value)}
             className={cn(
               "flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] px-3 text-[14.5px] font-medium transition-colors lg:h-[30px] lg:text-[13.5px]",
-              active ? "bg-card text-heading shadow-[0_0_0_1px_rgb(37_38_34/0.08)]" : "text-muted-foreground hover:text-foreground",
+              active ? "bg-card text-heading shadow-[0_0_0_1px_rgb(32_33_36/0.08)]" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {o.label}

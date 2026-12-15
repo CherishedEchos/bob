@@ -765,8 +765,8 @@ function TextSection({ reportId, section: s, onChange, onRemove }: { reportId: s
 /* ------------------------------ 4. Costs ------------------------------ */
 
 function StepCosts({ job, sel, content, editSel, edit }: { job: Job; sel: ReportSelection; content: ReportContent; editSel: (fn: (s: ReportSelection) => ReportSelection) => void; edit: (fn: (c: ReportContent) => ReportContent) => void }) {
-  const { data } = useStore();
-  const costs = reportCostSummary(job, data);
+  const { data, org } = useStore();
+  const costs = reportCostSummary(job, { ...data, finance: org.finance });
   const manual = content.costMode === "manual";
   const lines = manual ? manualCostLines(content.manualFigures) : costs.lines;
   return (

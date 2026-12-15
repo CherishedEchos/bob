@@ -62,7 +62,7 @@ export interface OrgConfig {
   /** Prices Bob may use for rough estimates (Settings → Prices for estimates). Nothing is assumed when unset. */
   pricing?: RateCard;
   /** Optional pilot features, off unless switched on for this workspace. */
-  features?: { roughEstimates?: boolean; conceptDesigns?: boolean };
+  features?: { roughEstimates?: boolean; conceptDesigns?: boolean; projectLogistics?: boolean };
 }
 
 /** A workspace's own prices. Every figure is entered by the business; Bob never invents one. */
@@ -269,7 +269,14 @@ export interface Job {
   sharedNotes?: string;
   /** Site access: side gate, where to park, which entrance. Shown to people booked; never in calendar feeds. */
   accessNote?: string;
+  /**
+   * Weekend days that are working days on this project. Absent = Monday to Friday, so Saturdays and
+   * Sundays are never flagged as unassigned or counted as working days unless designated here.
+   */
+  weekendWork?: WeekendWork;
 }
+
+export type WeekendWork = "saturday" | "weekend";
 
 export type QuoteStatus = "draft" | "sent" | "accepted" | "declined";
 
@@ -391,7 +398,17 @@ export interface Person {
   userId?: ID;
   archivedAt?: string;
   createdAt: string;
+  /**
+   * Operational responsibilities (Project logistics): what they can be put on — fitting, deliveries,
+   * waste collections. Several allowed. Never affects Admin/Staff access.
+   */
+  responsibilities?: Responsibility[];
 }
+
+export type Responsibility = "fitter" | "delivery" | "waste";
+
+/** Project logistics booking types. A booking without a kind is ordinary project work (installation). */
+export type LogisticsKind = "delivery" | "waste";
 
 export type InviteState = "not_invited" | "pending" | "accepted" | "expired" | "revoked";
 
@@ -446,6 +463,12 @@ export interface Booking {
   createdBy: string;
   /** Set = this slot schedules a task (at most one slot per task). The task stays the record; done is the task's. */
   taskId?: ID;
+  /** Project logistics: a material delivery or waste collection for the project (at most one of each per project). */
+  kind?: LogisticsKind;
+  /** The project date this logistics booking was planned against (start for a delivery, finish for a collection). */
+  anchorDate?: string;
+  /** "suggested": Bob's suggested date was kept; "agreed": a date someone chose or confirmed. Never moved silently. */
+  dateMode?: "suggested" | "agreed";
 }
 
 export type MaterialStatus = "to_order" | "ordered" | "on_site";
@@ -619,11 +642,20 @@ export interface JobFile {
 export type UpdateStage = "before" | "in_progress" | "finished";
 
 /** A dated update on a job: a short note and/or photos (the photos are JobFiles with updateId). */
+/**
+ * Team-confirmed progress, set (optionally) with a project update. Never worked out from the dates:
+ * elapsed time is not progress. "not_confirmed" clears an earlier status.
+ */
+export type ProgressStatus = "on_track" | "at_risk" | "delayed" | "not_confirmed";
+
 export interface JobUpdate {
   id: ID;
   jobId: ID;
   note?: string;
   stage?: UpdateStage;
+  /** Optional progress confirmed with this update, and an optional reason. Who and when are the update's author and createdAt. */
+  progress?: ProgressStatus;
+  progressReason?: string;
   authorName: string;
   authorUserId?: ID;
   createdAt: string;

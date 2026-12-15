@@ -12,7 +12,7 @@ import { ENQUIRY_STATUS_LABEL, JOB_STATUS_LABEL, EXPENSE_CATEGORY_LABEL, inferJo
 import { gbp, uid, firstName, formatDateInline } from "@/lib/utils";
 import { getDb, scoped, tx } from "@/server/db";
 import { denied, fail, ok, type Ctx, type Result } from "@/server/context";
-import { can } from "@/lib/auth/permissions";
+import { can, canSeeInternalNotes } from "@/lib/auth/permissions";
 
 const now = () => new Date().toISOString();
 
@@ -341,6 +341,7 @@ export function createJob(ctx: Ctx, input: unknown): Result<Job> {
       status: v.status,
       startDate: v.startDate,
       endDate: v.endDate,
+      weekendWork: v.startDate ? v.weekendWork : undefined,
       depositDueDate: v.depositDueDate,
       nextAction: v.nextAction,
       notes: [],
@@ -393,6 +394,12 @@ export function updateJob(ctx: Ctx, id: string, patch: unknown): Result<Job> {
     scoped(ctx).update<Job>("jobs", id, p as Partial<Job>);
     // Editing dates is the correction route (genuine mistakes) — recorded as such, never as an extension.
     const dateChanges = [start !== j.startDate && `start ${j.startDate ?? "not set"} → ${start ?? "not set"}`, end !== j.endDate && `finish ${j.endDate ?? "not set"} → ${end ?? "not set"}`].filter(Boolean);
+    const WD = { saturday: "Monday to Saturday", weekend: "every day including weekends" } as Record<string, string>;
+    const wd = p.weekendWork === undefined ? j.weekendWork : (p.weekendWork as string | null) ?? undefined;
+    if (wd !== j.weekendWork) dateChanges.push(`working days ${WD[j.weekendWork ?? ""] ?? "Monday to Friday"} → ${WD[wd ?? ""] ?? "Monday to Friday"}`);
+    // A change to the original contract value is recorded on its own, with what it was before.
+    if (p.quotedValue !== undefined && p.quotedValue !== j.quotedValue)
+      audit(ctx, "job.value_changed", `Original contract value on ${j.customerName}'s ${j.title.toLowerCase()} ${j.quotedValue > 0 ? `changed from ${gbp(j.quotedValue)} to ${gbp(p.quotedValue as number)}` : `recorded as ${gbp(p.quotedValue as number)} (previously not recorded)`}`, "job", id);
     if (dateChanges.length) audit(ctx, "job.dates_corrected", `Dates corrected on ${j.customerName}'s ${j.title.toLowerCase()}: ${dateChanges.join(", ")}`, "job", id);
     else audit(ctx, "job.updated", `Updated ${j.customerName}'s ${j.title.toLowerCase()}`, "job", id);
     return getJob(ctx, id)!;
@@ -444,9 +451,11 @@ export function decideQuotedProject(ctx: Ctx, id: string, outcome: "won" | "lost
   return ok(updated);
 }
 
-export function addJobNote(ctx: Ctx, id: string, text: string): Result<Note> {
+/** Internal (office-only) project note. `system`: written by Bob itself, e.g. measurements carried over when a priced enquiry becomes a project. */
+export function addJobNote(ctx: Ctx, id: string, text: string, opts: { system?: boolean } = {}): Result<Note> {
   const no = denied(ctx, "notes.write");
   if (no) return no;
+  if (!opts.system && !canSeeInternalNotes(ctx.role)) return fail("forbidden", "Internal notes are office-only. Add a project update instead.");
   const j = getJob(ctx, id);
   if (!j) return fail("not_found", "Project not found");
   const parsed = noteInputSchema.safeParse({ text });
@@ -462,6 +471,7 @@ export function addJobNote(ctx: Ctx, id: string, text: string): Result<Note> {
 export function removeJobNote(ctx: Ctx, jobId: string, noteId: string): Result<true> {
   const no = denied(ctx, "notes.write");
   if (no) return no;
+  if (!canSeeInternalNotes(ctx.role)) return fail("forbidden", "Internal notes are office-only.");
   const j = getJob(ctx, jobId);
   if (!j) return fail("not_found", "Project not found");
   tx(() => {

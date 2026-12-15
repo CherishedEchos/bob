@@ -340,7 +340,7 @@ export async function proposeRewrite(ctx: Ctx, input: { id?: unknown; sectionId?
 
 function costData(ctx: Ctx, jobId: string) {
   const db = scoped(ctx);
-  return { variations: db.list<Variation>("variations", { where: "job_id = ? AND deleted_at IS NULL", params: [jobId] }), invoices: db.list<Invoice>("invoices", { where: "job_id = ?", params: [jobId] }), payments: db.list<Payment>("payments", { where: "job_id = ?", params: [jobId] }) };
+  return { variations: db.list<Variation>("variations", { where: "job_id = ? AND deleted_at IS NULL", params: [jobId] }), invoices: db.list<Invoice>("invoices", { where: "job_id = ?", params: [jobId] }), payments: db.list<Payment>("payments", { where: "job_id = ?", params: [jobId] }), finance: ctx.org.finance };
 }
 
 export async function renderReport(ctx: Ctx, r: HandoverReport) {

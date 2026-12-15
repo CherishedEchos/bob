@@ -93,15 +93,18 @@ async function nav(p, size, label) {
     check(size, 'Book a holiday from Team → Holidays', (await snap(p)).absences.some((a) => a.personId === person.id && a.startDate === london(20)));
     await p.keyboard.press('Escape').catch(() => {});
 
-    /* 5 + 6. Upload a photo and add materials from the job page's quick actions */
+    /* 5 + 6. Upload a photo and add materials from the project page's "+ Add" menu */
     await p.goto(BASE + '/jobs/n93_job_mackay_kitchen');
-    await p.getByRole('toolbar', { name: 'Quick actions' }).or(p.locator('[aria-label="Quick actions"]')).first().waitFor();
-    const quick = p.locator('[aria-label="Quick actions"]');
-    for (const name of ['Add update', 'Upload photo', 'Schedule work', 'Add material']) check(size, `Job page quick action: ${name}`, await quick.getByRole('button', { name }).isVisible());
-    await quick.getByRole('button', { name: 'Upload photo' }).click();
+    const addBtn = () => p.getByRole('button', { name: /^Add to / }).filter({ visible: true }).first();
+    await addBtn().waitFor();
+    await addBtn().click();
+    const menuItems = await p.getByRole('menuitem').allInnerTexts();
+    for (const name of ['Project update', 'Photo', 'Team allocation', 'Material']) check(size, `Project page + Add: ${name}`, menuItems.some((t) => t.split('\n')[0].trim() === name));
+    await p.keyboard.press('Escape').catch(() => {});
+    await p.getByRole('button', { name: 'Cancel' }).click({ timeout: 1500 }).catch(() => {});
     await p.waitForTimeout(600);
     const before = (await snap(p)).files.filter((f) => f.jobId === 'n93_job_mackay_kitchen').length;
-    const input = p.locator('#job-photos input[type=file]').first();
+    const input = p.locator('input[type=file][accept="image/*"]').first();
     await input.setInputFiles({ name: `site-${size}.jpg`, mimeType: 'image/jpeg', buffer: JPEG });
     await p.getByRole('button', { name: /^Upload 1 file/ }).click();
     await p.waitForTimeout(2500);
@@ -110,7 +113,8 @@ async function nav(p, size, label) {
     await p.locator('main').evaluate((m) => m.scrollTo(0, 0));
     check(size, 'Upload a photo from the job page', (await snap(p)).files.filter((f) => f.jobId === 'n93_job_mackay_kitchen').length > before);
     await p.waitForTimeout(600);
-    await quick.getByRole('button', { name: 'Add material' }).click();
+    await addBtn().click();
+    await p.getByRole('menuitem', { name: /^Material/ }).click();
     const mf = p.getByRole('dialog');
     await mf.getByLabel('Item').fill(`Oak shelf boards ${size}`);
     await mf.getByLabel('Quantity').fill('4');

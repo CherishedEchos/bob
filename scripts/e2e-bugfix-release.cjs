@@ -39,11 +39,12 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   await p.goto(`${BASE}/jobs/${xjob.id}`);
   const tablist = p.getByRole('tablist').first(); await tablist.waitFor({ timeout: 60000 });
   const tabNames = (await tablist.getByRole('tab').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim());
-  const iM = tabNames.findIndex((t) => /Materials & tasks/.test(t)), iX = tabNames.findIndex((t) => /^Extras/.test(t)), iH = tabNames.findIndex((t) => /Handover/.test(t));
-  check('1 Extras tab sits after "Materials & tasks", before "Handover"', iM >= 0 && iX === iM + 1 && iH === iX + 1, tabNames.join(' | '));
+  // Project page sections (redesign): Extras live in Commercial, after Tasks & materials and Files; the handover is in Files.
+  const iM = tabNames.findIndex((t) => /Tasks & materials/.test(t)), iF = tabNames.findIndex((t) => /^Files/.test(t)), iX = tabNames.findIndex((t) => /^Commercial/.test(t));
+  check('1 Commercial (extras) section sits after "Tasks & materials" and "Files"', iM >= 0 && iF === iM + 1 && iX === iF + 1, tabNames.join(' | '));
   await p.goto(`${BASE}/jobs/${xjob.id}?tab=extras`);
-  await p.getByTestId('revised-total').waitFor({ timeout: 30000 });
-  check('1 ?tab=extras opens the Extras tab', (await p.getByRole('tab', { name: /Extras/ }).getAttribute('aria-selected')) === 'true');
+  await p.getByTestId('contract-panel').waitFor({ timeout: 30000 });
+  check('1 ?tab=extras opens the Commercial & extras tab', (await p.getByRole('tab', { name: /Commercial/ }).first().getAttribute('aria-selected')) === 'true');
   check('1 Extras keeps editing and removal (Edit / Remove buttons)', await p.getByRole('button', { name: `Edit ${v.description}` }).first().isVisible() && await p.getByRole('button', { name: `Remove ${v.description}` }).first().isVisible());
   await shot(p, 'rel-1-extras-desktop');
   await p.goto(`${BASE}/invoices?project=${xjob.id}`);
@@ -82,23 +83,25 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   await p.goto(`${BASE}/jobs`); await p.waitForTimeout(1200);
   check('2 Won projects now appear in Live Projects', (await p.locator('main').innerText()).includes('Acceptance porch'));
 
-  // ── 3. Consistent project values ──
+  // ── 3. Consistent project values (one calculation: project Overview, Commercial & extras, Money) ──
+  // Contract value = original agreed value + approved extras, only when the original value is recorded.
   const penshurst = d.jobs.find((j) => !j.deletedAt && j.status !== 'quoted' && !(j.quotedValue > 0) && d.variations.some((x) => x.jobId === j.id && x.status === 'approved' && !x.deletedAt));
-  const vjob = penshurst ?? xjob;
-  await p.goto(`${BASE}/jobs/${vjob.id}`);
-  await p.getByTestId('total-agreed-value').waitFor({ timeout: 30000 });
-  const summary = await p.getByTestId('total-agreed-value').innerText();
-  await p.goto(`${BASE}/jobs/${vjob.id}?tab=extras`); await p.getByTestId('revised-total').waitFor();
-  const extrasTotal = await p.getByTestId('revised-total').innerText();
+  const vjob = xjob;
+  const contractOf = async (url) => { await p.goto(url); const el = p.getByTestId('contract').first(); await el.waitFor({ timeout: 30000 }); return (await el.innerText()).replace(/Contract value/i, '').trim(); };
+  const summary = await contractOf(`${BASE}/jobs/${vjob.id}`);
+  const extrasTotal = await contractOf(`${BASE}/jobs/${vjob.id}?tab=extras`);
   await p.goto(`${BASE}/invoices`); await p.getByRole('region', { name: 'Money received' }).waitFor({ timeout: 60000 });
   await p.getByRole('tablist', { name: 'Projects to show' }).getByRole('tab', { name: /^All/ }).click();
   await p.getByRole('link', { name: `Open commercial profile: ${vjob.title}` }).first().waitFor({ timeout: 15000 }).catch(() => {});
   const moneyRow = await p.getByRole('link', { name: `Open commercial profile: ${vjob.title}` }).first().innerText().catch(() => '');
-  check('3 Same total agreed value on project summary, Extras and Money', gbpNum(summary) > 0 && gbpNum(summary) === gbpNum(extrasTotal) && moneyRow.includes(summary.replace(/\s/g, '').match(/£[\d,.]+/)?.[0] ?? '¬'), `${summary} | ${extrasTotal} | ${moneyRow.split('\n').slice(0, 3).join(' ')}`);
-  if (penshurst) check('3 Base price not recorded shows "Not recorded", never £0', /Not recorded|base price not recorded/i.test(moneyRow));
-  await p.goto(`${BASE}/jobs/${vjob.id}`); await p.getByTestId('total-agreed-value').waitFor();
+  check('3 Same contract value on project Overview, Commercial & extras and Money', gbpNum(summary) > 0 && gbpNum(summary) === gbpNum(extrasTotal) && moneyRow.replace(/\s/g, '').includes(summary.replace(/\s/g, '').match(/£[\d,.]+/)?.[0] ?? '¬'), `${summary} | ${extrasTotal} | ${moneyRow.split('\n').slice(0, 3).join(' ')}`);
+  if (penshurst) {
+    const pv = await contractOf(`${BASE}/jobs/${penshurst.id}?tab=extras`);
+    check('3 No original value: contract "Not confirmed", approved extras never shown as the whole contract', /Not confirmed|Not recorded/i.test(pv) && !/£/.test(pv), pv);
+  }
+  await p.goto(`${BASE}/jobs/${vjob.id}?tab=extras`); await p.getByTestId('contract-breakdown').waitFor();
   const pg = await p.locator('main').innerText();
-  check('3 Project page: Base contract value / Approved extras / Total agreed value', ['Base contract value', 'Approved extras', 'Total agreed value'].every((t) => pg.includes(t)));
+  check('3 Commercial & extras: Original agreed value / Approved extras / Contract value', ['Original agreed value', 'Approved extras', 'Contract value'].every((t) => pg.includes(t)));
   await shot(p, 'rel-3-project-values-desktop');
   await p.goto(`${BASE}/invoices`); await p.getByRole('region', { name: 'At a glance' }).waitFor({ timeout: 60000 }).catch(() => {});
   const money = await p.locator('main').innerText();
@@ -131,11 +134,11 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
 
   // ── 4. Project diary ──
   const djob = d.jobs.find((j) => j.status === 'in_progress') ?? xjob;
-  await p.goto(`${BASE}/jobs/${djob.id}?tab=updates`); await p.getByRole('button', { name: /Project diary/ }).first().waitFor({ timeout: 60000 });
-  check('4 "Add update" is now "Project diary"', !(await p.locator('main').innerText()).includes('Add update'));
-  await p.getByRole('button', { name: /Project diary/ }).first().click();
+  await p.goto(`${BASE}/jobs/${djob.id}?tab=updates`); await p.getByRole('button', { name: /^Add update/ }).first().waitFor({ timeout: 60000 });
+  check('4 Activity has one "Add update" button', (await p.getByRole('button', { name: /^Add update/ }).count()) === 1);
+  await p.getByRole('button', { name: /^Add update/ }).first().click();
   const dlg = p.getByRole('dialog'); await dlg.waitFor();
-  const dateIn = dlg.getByLabel('Date');
+  const dateIn = dlg.getByLabel('Date', { exact: true });
   const today = await dateIn.inputValue(); const max = await dateIn.getAttribute('max');
   check('4 Date defaults to today and future dates are blocked', /^\d{4}-\d{2}-\d{2}$/.test(today) && max === today);
   check('4 Notes and photos still available', await dlg.getByLabel(/What.s happened/).isVisible() && /photo/i.test(await dlg.innerText()));
@@ -214,9 +217,10 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   // ── 11. Saved locations shown consistently (desktop) ──
   const sjob = d.jobs.find((j) => j.locationId && !j.deletedAt && d.bookings.some((x) => x.jobId === j.id)) ?? d.jobs.find((j) => j.locationId);
   const sloc = d.locations.find((l) => l.id === sjob.locationId);
-  await p.goto(`${BASE}/jobs/${sjob.id}?tab=schedule`); await p.getByTestId('project-site').first().waitFor({ timeout: 30000 }).catch(() => {});
-  const site = await p.getByTestId('project-site').first().innerText().catch(() => '');
-  check('11 Resources tab shows location, address, Directions (and what3words)', site.includes(sloc.name) && site.includes(sloc.address.split(',')[0]) && /Directions/.test(site) && (!sloc.what3words || site.includes(sloc.what3words)), site.replace(/\n/g, ' · '));
+  await p.goto(`${BASE}/jobs/${sjob.id}`); await p.getByTestId('header-facts').first().waitFor({ timeout: 30000 }).catch(() => {});
+  const site = await p.getByTestId('header-facts').first().innerText().catch(() => '');
+  const dir = await p.getByRole('link', { name: 'Directions' }).count();
+  check('11 Project header shows the site address and Directions', site.includes(sjob.siteAddress ? sjob.siteAddress.split(',')[0] : sloc.address.split(',')[0]) && dir > 0, site.replace(/\n/g, ' · '));
   await shot(p, 'rel-11-resources-desktop');
   const sb = d.bookings.find((x) => x.jobId === sjob.id);
   await p.goto(`${BASE}/week?d=${sb.date}`); await p.waitForTimeout(2000);
@@ -229,7 +233,7 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
     ['most profitable completed', 'What are our most profitable completed projects?', /gross profit|No completed project/i],
     ['owed', 'How much are we owed?', /£/],
     ['overdue', 'What is overdue?', /overdue|nothing/i],
-    ['commercial overview', `Give me the commercial overview for ${xjob.title}`, /Total agreed value|total agreed value/],
+    ['commercial overview', `Give me the commercial overview for ${xjob.title}`, /total contract value|contract value/i],
   ];
   for (const [label, q, re] of qs) {
     const r = await ask(p, q);
@@ -251,11 +255,11 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
     check(`Phone ${name}: no sideways scrolling`, await noSideways(ph));
     await shot(ph, `rel-phone-${name}`);
   }
-  await ph.goto(`${BASE}/jobs/${xjob.id}?tab=extras`); await ph.getByTestId('revised-total').waitFor({ timeout: 30000 }).catch(() => {});
-  check('Phone: Extras tab opens', await ph.getByTestId('revised-total').isVisible());
-  await ph.goto(`${BASE}/jobs/${djob.id}?tab=updates`); await ph.getByRole('button', { name: /Project diary/ }).first().click().catch(() => {});
+  await ph.goto(`${BASE}/jobs/${xjob.id}?tab=extras`); await ph.getByTestId('contract-panel').waitFor({ timeout: 30000 }).catch(() => {});
+  check('Phone: Commercial & extras tab opens', await ph.getByTestId('contract-panel').isVisible());
+  await ph.goto(`${BASE}/jobs/${djob.id}?tab=updates`); await ph.getByRole('button', { name: /^Add update/ }).first().click().catch(() => {});
   await ph.getByRole('dialog').waitFor({ timeout: 15000 }).catch(() => {});
-  check('Phone: Project diary dialog with a date', await ph.getByRole('dialog').getByLabel('Date').isVisible().catch(() => false));
+  check('Phone: Add update dialog with a date', await ph.getByRole('dialog').getByLabel('Date', { exact: true }).isVisible().catch(() => false));
   await shot(ph, 'rel-phone-project-diary');
 
   // ── Staff (desktop + phone) ──

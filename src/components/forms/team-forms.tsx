@@ -19,6 +19,10 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Field, Input, NativeSelect, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
+import { LOGISTICS_ICON, PeopleWithAvailability } from "@/components/jobs/logistics";
+import { installers } from "@/components/jobs/project-team";
+import { LOGISTICS_LABEL, LOGISTICS_SHORT, RESPONSIBILITIES, RESPONSIBILITY_LABEL, earliestDate, logisticsEnabled } from "@/lib/logistics";
+import type { Responsibility } from "@/lib/types";
 
 type Change = React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>;
 type Clash = { kind?: "booking" | "absence"; personId: string; personName: string; jobTitle: string; when: string };
@@ -56,14 +60,21 @@ function Actions({ label, busy, onCancel, extra }: { label: string; busy?: boole
 /* ------------------- Allocate resource (a booking underneath) ------------------- */
 
 export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill }: { prefill: Extract<FormPrefill, { form: "booking" }>; entry?: boolean; startTime?: string }) {
-  const { data, actions } = useStore();
+  const { data, actions, org } = useStore();
   const ui = useUI();
   const existing = prefill.bookingId ? data.bookings.find((b) => b.id === prefill.bookingId) : undefined;
   // A diary entry (free-text title, optional project) or a resource allocation (live project only).
   const entry = entryProp || !!existing?.title;
+  // A project's material delivery or waste collection: the project is fixed, and the team shows who's free.
+  const logistics = existing?.kind;
+  const logisticsJob = logistics ? data.jobs.find((j) => j.id === existing!.jobId) : undefined;
+  const LogIcon = logistics ? LOGISTICS_ICON[logistics] : null;
   // Allocations: only live projects (the server enforces this too). Entries: any project, or none.
   const jobs = entry ? data.jobs : data.jobs.filter((j) => canAllocateTo(j) || j.id === existing?.jobId);
-  const people = data.people.filter((p) => !p.archivedAt || existing?.personIds.includes(p.id));
+  // An installation allocation offers people with the Fitter responsibility (when the workspace uses
+  // responsibilities); calendar entries can be for anyone. Whoever is already on it stays listed.
+  const fitterOnly = !entry && logisticsEnabled(org);
+  const people = fitterOnly ? installers(data.people, true, existing?.personIds ?? prefill.personIds ?? []) : data.people.filter((p) => !p.archivedAt || existing?.personIds.includes(p.id));
   // Dragged to a new day: start from that day and keep the same length.
   const shift = existing && prefill.date ? daysBetween(existing.date, prefill.date) : 0;
   const f = useForm({
@@ -116,6 +127,10 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
       return f.setErrors(res.errors);
     }
     const job = data.jobs.find((j) => j.id === values.jobId);
+    if (logistics) {
+      toast(`${LOGISTICS_LABEL[logistics]} updated: ${job?.title ?? "project"}${who.length ? "" : " — unassigned"}`);
+      return ui.closeForm();
+    }
     toast(entry ? `${existing ? "Entry updated" : "Added to the calendar"}: ${values.title.trim()}` : `${existing ? "Allocation updated" : "Resource allocated"}: ${job?.title ?? "project"}${who.length ? "" : " — nobody assigned yet"}`);
     ui.closeForm();
   };
@@ -126,7 +141,7 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
     const res = await actions.run("deleteBooking", { id: existing.id });
     f.setBusy(false);
     if (!res.ok) return f.setErrors(res.errors);
-    toast(entry ? "Entry deleted" : "Allocation removed");
+    toast(logistics ? `${LOGISTICS_LABEL[logistics]} cancelled` : entry ? "Entry deleted" : "Allocation removed");
     ui.closeForm();
   };
 
@@ -141,7 +156,32 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
       }}
     >
       <FormError errors={errors} />
-      {existing ? <BookingSummary bookingId={existing.id} /> : null}
+      {logistics && LogIcon ? (
+        <div className="flex items-start gap-3 rounded-lg bg-surface-2 p-3.5 ring-1 ring-line">
+          <span className="grid size-9 shrink-0 place-items-center rounded-md bg-card text-heading ring-1 ring-line-strong">
+            <LogIcon className="size-[18px]" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-semibold uppercase tracking-wide text-subtle">{LOGISTICS_LABEL[logistics]}</span>
+            <span className="block truncate text-[16px] font-semibold text-heading">{logisticsJob?.title ?? "Project"}</span>
+            <span className="block truncate text-[14px] text-muted-foreground">{[logisticsJob?.customerName, logisticsJob?.location].filter(Boolean).join(" · ")}</span>
+          </span>
+          {logisticsJob ? (
+            <button
+              type="button"
+              className="shrink-0 text-[14px] font-semibold text-accent-fg"
+              onClick={() => {
+                ui.closeForm();
+                ui.openJob(logisticsJob.id);
+              }}
+            >
+              Open project
+            </button>
+          ) : null}
+        </div>
+      ) : existing ? (
+        <BookingSummary bookingId={existing.id} />
+      ) : null}
       {entry && !existing ? (
         <p className="text-[14px] text-muted-foreground">
           Putting people on project work?{" "}
@@ -155,6 +195,7 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
           <Input id="bk-title" value={values.title} onChange={set("title")} placeholder="e.g. Site safety walk, Van MOT, Meeting with architect" autoFocus={!existing} aria-invalid={!!errors.title} />
         </Field>
       ) : null}
+      {logistics ? null : (
       <Field label={entry ? "Linked project (optional)" : "Project"} htmlFor="bk-job" error={errors.jobId}>
         <NativeSelect id="bk-job" value={values.jobId} onChange={set("jobId")} aria-invalid={!!errors.jobId}>
           <option value="">{entry ? "No project" : "Choose a project…"}</option>
@@ -165,11 +206,12 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
           ))}
         </NativeSelect>
       </Field>
+      )}
       <div className="grid grid-cols-2 gap-3">
-        <Field label={multiDay ? "First day" : "Day"} htmlFor="bk-date" error={errors.date}>
-          <Input id="bk-date" type="date" value={values.date} onChange={set("date")} />
+        <Field label={multiDay ? "First day" : "Day"} htmlFor="bk-date" error={errors.date} hint={logistics === "waste" && logisticsJob ? `Not before completion (${formatDayShort(earliestDate(logisticsJob, "waste") ?? values.date)})` : undefined}>
+          <Input id="bk-date" type="date" value={values.date} min={logistics && logisticsJob ? earliestDate(logisticsJob, logistics) : undefined} onChange={set("date")} aria-invalid={!!errors.date} />
         </Field>
-        {multiDay ? (
+        {logistics ? <span /> : multiDay ? (
           <Field label="Last day" htmlFor="bk-end" error={errors.endDate}>
             <Input id="bk-end" type="date" min={values.date} value={values.endDate} onChange={set("endDate")} aria-invalid={!!errors.endDate} />
           </Field>
@@ -211,6 +253,18 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
           </p>
         ) : null}
       </fieldset>
+      {logistics ? (
+        <PeopleWithAvailability
+          kind={logistics}
+          slot={{ date: values.date, startTime: allDay ? undefined : values.startTime, endTime: allDay ? undefined : values.endTime }}
+          selected={who}
+          onChange={(ids) => {
+            setClashes(null);
+            setWho(ids);
+          }}
+          excludeIds={existing ? [existing.id] : []}
+        />
+      ) : (
       <fieldset ref={peopleRef} className={cn("rounded-xl", prefill.focus === "people" && !who.length && "-m-2 bg-amber-500/[0.07] p-2 ring-1 ring-amber-500/30")}>
         <legend className="mb-1.5 text-[15px] font-medium text-foreground/90">
           {entry ? "Team member(s)" : "Who's on it"}{prefill.focus === "people" && !who.length ? <span className="ml-2 font-semibold text-warn-fg">Unassigned — choose someone</span> : null}
@@ -244,16 +298,23 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
           </div>
         ) : (
           <p className="text-[15px] text-muted-foreground">
-            No one in your team yet.{" "}
-            <button type="button" className="font-semibold text-accent-fg" onClick={() => ui.openForm({ form: "person" })}>
-              Add person
-            </button>
+            {fitterOnly ? (
+              <>Nobody has the Fitter responsibility yet. Set it for the right people in Team (edit a person → What they do). You can still save it as Unassigned.</>
+            ) : (
+              <>
+                No one in your team yet.{" "}
+                <button type="button" className="font-semibold text-accent-fg" onClick={() => ui.openForm({ form: "person" })}>
+                  Add person
+                </button>
+              </>
+            )}
           </p>
         )}
         {!who.length && people.length ? (
           <p className="mt-1.5 text-[14.5px] text-muted-foreground">{entry ? "Leave empty for something for everyone (it won't block anyone's time)." : "You can save it without anyone and assign people later."}</p>
         ) : null}
       </fieldset>
+      )}
       <Field label={entry ? "Notes (optional)" : "Instructions for the team (optional)"} htmlFor="bk-notes" hint={entry ? undefined : "Shown to the people booked, in My work."}>
         <Textarea id="bk-notes" value={values.notes} onChange={set("notes")} className="min-h-20" />
       </Field>
@@ -290,13 +351,13 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
       <p className="text-[14px] text-muted-foreground">Nobody is notified automatically. People with access see the change next time they open My work.</p>
       {existing && confirmDelete ? (
         <div className="rounded-xl bg-red-500/[0.06] p-3 ring-1 ring-red-500/25">
-          <p className="text-[15px]">{entry ? "Delete this calendar entry?" : "Remove this allocation? The project stays; only this slot goes, and it disappears from people's My work and calendar feeds."}</p>
+          <p className="text-[15px]">{logistics ? `Cancel this ${LOGISTICS_SHORT[logistics].toLowerCase()}? It's removed from the calendar and people's My work. The project isn't changed.` : entry ? "Delete this calendar entry?" : "Remove this allocation? The project stays; only this slot goes, and it disappears from people's My work and calendar feeds."}</p>
           <div className="mt-2 flex gap-2">
             <Button type="button" size="sm" variant="secondary" onClick={() => setConfirmDelete(false)}>
               Keep booking
             </Button>
             <Button type="button" size="sm" variant="destructive" onClick={() => void remove()}>
-              {entry ? "Delete entry" : "Remove allocation"}
+              {logistics ? `Cancel ${LOGISTICS_SHORT[logistics].toLowerCase()}` : entry ? "Delete entry" : "Remove allocation"}
             </Button>
           </div>
         </div>
@@ -308,7 +369,7 @@ export function BookingForm({ prefill, entry: entryProp, startTime: startPrefill
         extra={
           existing && !confirmDelete ? (
             <Button type="button" variant="ghost" className="w-full sm:w-auto" onClick={() => setConfirmDelete(true)}>
-              <Trash2 /> {entry ? "Delete entry" : "Remove allocation"}
+              <Trash2 /> {logistics ? `Cancel ${LOGISTICS_SHORT[logistics].toLowerCase()}` : entry ? "Delete entry" : "Remove allocation"}
             </Button>
           ) : null
         }
@@ -325,10 +386,15 @@ export function PersonForm({ prefill }: { prefill: Extract<FormPrefill, { form: 
   const p = prefill.personId ? data.people.find((x) => x.id === prefill.personId) : undefined;
   const f = useForm({ name: p?.name ?? "", kind: p?.kind ?? "subcontractor", company: p?.company ?? "", trade: p?.trade ?? "", phone: p?.phone ?? "", email: p?.email ?? "" });
   const { values, errors, set } = f;
+  // Team categories (Fitters / Delivery / Waste collection) only matter when Project logistics is on.
+  const { org } = useStore();
+  const showRoles = logisticsEnabled(org);
+  const [roles, setRoles] = React.useState<Responsibility[]>(p?.responsibilities ?? []);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     f.setBusy(true);
-    const res = p ? await actions.run("updatePerson", { id: p.id, input: values }) : await actions.run<{ id: string; name: string }>("createPerson", { input: values });
+    const input = showRoles ? { ...values, responsibilities: roles } : values;
+    const res = p ? await actions.run("updatePerson", { id: p.id, input }) : await actions.run<{ id: string; name: string }>("createPerson", { input });
     f.setBusy(false);
     if (!res.ok) return f.setErrors(res.errors);
     toast(p ? "Details saved" : `${values.name} added — you can book them now`);
@@ -367,6 +433,29 @@ export function PersonForm({ prefill }: { prefill: Extract<FormPrefill, { form: 
           <Input id="pf-email" type="email" value={values.email} onChange={set("email")} aria-invalid={!!errors.email} />
         </Field>
       </div>
+      {showRoles ? (
+        <fieldset>
+          <legend className="mb-1 text-[15px] font-medium text-foreground/90">What they do (optional)</legend>
+          <p className="mb-2 text-[14px] text-muted-foreground">Decides who can be picked for installations (Fitter), deliveries and waste collections. It doesn&apos;t change what they can see or do in Bob.</p>
+          <div className="flex flex-wrap gap-2">
+            {RESPONSIBILITIES.map((r) => {
+              const on = roles.includes(r);
+              return (
+                <button
+                  key={r}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setRoles((x) => (on ? x.filter((y) => y !== r) : [...x, r]))}
+                  className={cn("flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-[15px] ring-1 transition", on ? "bg-selected font-semibold text-accent-fg ring-copper-500/50" : "bg-card ring-line-strong hover:bg-surface-2")}
+                >
+                  {on ? <Check className="size-4" aria-hidden /> : null}
+                  {RESPONSIBILITY_LABEL[r]}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : null}
       <Actions label={p ? "Save" : "Add person"} busy={f.busy} onCancel={ui.closeForm} />
     </form>
   );

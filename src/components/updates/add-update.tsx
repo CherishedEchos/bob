@@ -12,8 +12,10 @@
  * crew use the same dialog from My work.
  */
 import * as React from "react";
-import { AlertCircle, Camera, CheckCircle2, ImagePlus, Loader2, RotateCw, X } from "lucide-react";
-import type { JobFile, JobUpdate, UpdateStage } from "@/lib/types";
+import { AlertCircle, Camera, CheckCircle2, ImagePlus, Loader2, Mic, RotateCw, Square, X } from "lucide-react";
+import { useSpeechRecognition } from "@/lib/voice/use-speech";
+import type { JobFile, JobUpdate, ProgressStatus, UpdateStage } from "@/lib/types";
+import { PROGRESS_DOT, PROGRESS_LABEL, PROGRESS_VALUES } from "@/lib/project-progress";
 import { fileUrl, newClientRef, precheck, uploadFile } from "@/lib/files/upload";
 import { cn } from "@/lib/utils";
 import { entryDateOf, ukToday } from "@/lib/diary-date";
@@ -46,6 +48,7 @@ export function AddUpdateDialog({
   jobTitle,
   existing,
   existingPhotos = [],
+  showProgress = false,
   onClose,
   onSaved,
 }: {
@@ -53,11 +56,19 @@ export function AddUpdateDialog({
   jobTitle?: string;
   existing?: JobUpdate;
   existingPhotos?: JobFile[];
+  /** Offer the optional team-confirmed progress (live projects only). Always shown when editing one that has it. */
+  showProgress?: boolean;
   onClose: () => void;
   onSaved: () => void | Promise<void>;
 }) {
   const [note, setNote] = React.useState(existing?.note ?? "");
+  // Dictation adds to the note; nothing is saved until Save, so a mishearing can be fixed first.
+  const heard = (t: string) => t && setNote((n) => (n.trim() ? `${n.trim()} ${t}` : t));
+  const speech = useSpeechRecognition({ onAutoSend: heard, onManualStop: heard });
   const [stage, setStage] = React.useState<UpdateStage | undefined>(existing?.stage);
+  const [progress, setProgress] = React.useState<ProgressStatus | undefined>(existing?.progress);
+  const [reason, setReason] = React.useState(existing?.progressReason ?? "");
+  const withProgress = showProgress || !!existing?.progress;
   const today = ukToday();
   const [entryDate, setEntryDate] = React.useState(existing ? entryDateOf(existing) : today);
   const [picks, setPicks] = React.useState<Pick[]>([]);
@@ -89,14 +100,14 @@ export function AddUpdateDialog({
 
   const save = async () => {
     const pending = picks.filter((p) => p.status === "ready" || (p.status === "failed" && !precheck(p.file)));
-    if (!note.trim() && !pending.length && !existing && !picks.some((p) => p.status === "saved")) return setError("Add a note or at least one photo.");
+    if (!note.trim() && !pending.length && !progress && !existing && !picks.some((p) => p.status === "saved")) return setError(withProgress ? "Add a note, a photo or the progress." : "Add a note or at least one photo.");
     if (!entryDate) return setError("Choose the date this entry is for.");
     if (entryDate > today) return setError("The date can't be in the future.");
     setBusy(true);
     setError("");
     let uid = updateId;
     if (!uid) {
-      const r = await call<JobUpdate>("/api/job-updates", "POST", { jobId, note, stage, entryDate, clientRef: updateRef.current });
+      const r = await call<JobUpdate>("/api/job-updates", "POST", { jobId, note, stage, entryDate, clientRef: updateRef.current, ...(progress ? { progress, progressReason: progress === "not_confirmed" ? "" : reason } : {}) });
       if (!r.ok) {
         setBusy(false);
         return setError(r.error);
@@ -104,7 +115,7 @@ export function AddUpdateDialog({
       uid = r.value.id;
       setUpdateId(uid);
     } else if (existing) {
-      const r = await call<JobUpdate>(`/api/job-updates/${uid}`, "PATCH", { note, stage: stage ?? "", entryDate });
+      const r = await call<JobUpdate>(`/api/job-updates/${uid}`, "PATCH", { note, stage: stage ?? "", entryDate, ...(withProgress ? { progress: progress ?? null, progressReason: progress === "not_confirmed" ? "" : reason } : {}) });
       if (!r.ok) {
         setBusy(false);
         return setError(r.error);
@@ -137,8 +148,23 @@ export function AddUpdateDialog({
             <Input id={`${id}-date`} type="date" max={today} value={entryDate} onChange={(e) => setEntryDate(e.target.value)} className="w-[180px] text-[16px]" />
           </div>
           <div>
-            <Label htmlFor={`${id}-note`}>What&apos;s happened? (optional)</Label>
-            <Textarea id={`${id}-note`} rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Worktops fitted and sealed. Sink goes in tomorrow." className="text-[16px]" />
+            <div className="flex items-end justify-between gap-2">
+              <Label htmlFor={`${id}-note`}>What&apos;s happened? (optional)</Label>
+              {speech.supported ? (
+                <button
+                  type="button"
+                  onClick={() => (speech.listening ? speech.stop() : speech.start())}
+                  aria-label={speech.listening ? "Stop dictating" : "Dictate the update"}
+                  data-testid="dictate-update"
+                  className={cn("mb-1.5 inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none", speech.listening ? "bg-charcoal text-white" : "text-heading ring-1 ring-inset ring-line-strong hover:bg-surface-2")}
+                >
+                  {speech.listening ? <Square className="size-3.5" aria-hidden /> : <Mic className="size-3.5" aria-hidden />} {speech.listening ? "Stop" : "Speak"}
+                </button>
+              ) : null}
+            </div>
+            <Textarea id={`${id}-note`} rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder={speech.listening ? "Listening…" : "e.g. Worktops fitted and sealed. Sink goes in tomorrow."} className="text-[16px]" />
+            {speech.interim ? <p className="mt-1 text-[14px] italic text-muted-foreground">{speech.interim}</p> : null}
+            {speech.error ? <p className="mt-1 text-[14px] text-danger-fg">{speech.error}</p> : null}
           </div>
           <fieldset>
             <legend className="mb-1.5 text-[15px] font-medium text-foreground/90">Stage (optional)</legend>
@@ -150,6 +176,40 @@ export function AddUpdateDialog({
               ))}
             </div>
           </fieldset>
+
+          {withProgress ? (
+            <fieldset data-testid="update-progress">
+              <legend className="mb-1.5 text-[15px] font-medium text-foreground/90">Progress (optional)</legend>
+              <p className="-mt-1 mb-2 text-[13.5px] text-subtle">How the work stands, if you want to confirm it. Shows on the project overview with your name.</p>
+              <div role="radiogroup" aria-label="Progress" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {PROGRESS_VALUES.map((v) => {
+                  const on = progress === v;
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setProgress(on ? undefined : v)}
+                      className={cn(
+                        "flex h-11 items-center justify-center gap-2 rounded-xl px-3 text-[15px] font-semibold ring-1 transition-[background-color,box-shadow,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                        on ? "bg-primary text-white ring-primary" : "bg-card text-foreground ring-line-strong hover:bg-surface-2 active:bg-surface-3",
+                      )}
+                    >
+                      <span aria-hidden className={cn("size-2 rounded-full", PROGRESS_DOT[v], on && "ring-2 ring-white/70")} />
+                      {PROGRESS_LABEL[v]}
+                    </button>
+                  );
+                })}
+              </div>
+              {progress && progress !== "not_confirmed" ? (
+                <div className="mt-2.5">
+                  <Label htmlFor={`${id}-why`}>Reason (optional)</Label>
+                  <Input id={`${id}-why`} maxLength={240} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={progress === "on_track" ? "e.g. First fix finished a day early" : "e.g. Waiting on a materials delivery"} className="text-[16px]" />
+                </div>
+              ) : null}
+            </fieldset>
+          ) : null}
 
           <div>
             <div className="mb-1.5 text-[15px] font-medium text-foreground/90">Photos</div>

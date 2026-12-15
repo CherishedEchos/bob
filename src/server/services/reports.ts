@@ -4,7 +4,7 @@ import "server-only";
  * and return numbers + the exact period used. Bob explains the results — he
  * never calculates business figures himself.
  */
-import type { EnquirySource, Invoice } from "@/lib/types";
+import type { EnquirySource, Invoice, Variation } from "@/lib/types";
 import {
   SOURCE_LABEL, followUpDue, invoiceBalance, isActiveJob, isInvoiceOutstanding, isInvoiceOverdue, jobFinance,
   jobsAwaitingDeposit, needsReply, quoteNeedsFollowUp, tasksDue, todaysPriorities,
@@ -271,8 +271,7 @@ export function moneyOwed(ctx: Ctx): MoneyOwed {
     ...payments.map((p) => p.recordedAt),
   ].filter(Boolean) as string[];
   const deposits = jobsAwaitingDeposit({ jobs, payments });
-  const invoicedByJob = (jobId: string) =>
-    invoices.filter((i) => i.jobId === jobId && i.status === "sent").reduce((s, i) => s + invoiceBalance(i), 0);
+  const variations = scoped(ctx).list<Variation>("variations", { where: "deleted_at IS NULL" });
   return {
     source: accounting
       ? accounting.provider === "demo_accounting"
@@ -301,7 +300,9 @@ export function moneyOwed(ctx: Ctx): MoneyOwed {
     depositsTotal: deposits.reduce((s, d) => s + d.finance.depositOutstanding, 0),
     uninvoicedOnActiveJobs: jobs
       .filter((j) => isActiveJob(j) && j.status !== "quoted")
-      .reduce((s, j) => s + Math.max(0, jobFinance(j, payments).balance - invoicedByJob(j.id)), 0),
+      // Contract value not yet invoiced or paid, from the one commercial calculation. Projects without a
+      // confirmed contract value can't be counted (never treated as £0 or as just their extras).
+      .reduce((s, j) => s + (jobFinance(j, { payments, invoices, variations, finance: ctx.org.finance }).uninvoiced ?? 0), 0),
     draftsCount: invoices.filter((i) => i.status === "draft").length,
   };
 }

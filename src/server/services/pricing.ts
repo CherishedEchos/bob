@@ -218,8 +218,8 @@ export function acceptPricing(ctx: Ctx, id: string, args: { quoteId?: string; st
     const en = e!;
     scoped(ctx).update<Enquiry>("enquiries", en.id, { jobId: job.id, status: "won" });
     // The site address stays with the tender, the project and its saved location — never copied onto the customer's contact address.
-    if (en.measurements?.length) addJobNote(ctx, job.id, `Measurements from the site visit:\n${en.measurements.map((m) => `• ${m.label}: ${m.value}`).join("\n")}`);
-    for (const n of en.notes ?? []) addJobNote(ctx, job.id, `From pricing (${n.author}): ${n.text}`);
+    if (en.measurements?.length) addJobNote(ctx, job.id, `Measurements from the site visit:\n${en.measurements.map((m) => `• ${m.label}: ${m.value}`).join("\n")}`, { system: true });
+    for (const n of en.notes ?? []) addJobNote(ctx, job.id, `From pricing (${n.author}): ${n.text}`, { system: true });
     audit(ctx, "pricing.accepted", `Tender won: ${e!.customerName} — ${e!.title} is now a live project`, "job", job.id);
     return ok({ ...(scoped(ctx).get<Job>("jobs", job.id) ?? job), existed: false });
   }

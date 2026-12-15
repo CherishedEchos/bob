@@ -7,7 +7,8 @@
  */
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CalendarClock, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Mic, Square, SquareCheck } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Mic, Recycle, Square, SquareCheck, Truck } from "lucide-react";
+import { LOGISTICS_LABEL, LOGISTICS_SHORT } from "@/lib/logistics";
 import { useRouter } from "next/navigation";
 import { useUI } from "@/lib/store/ui";
 import { useBob } from "@/lib/bob/provider";
@@ -15,7 +16,7 @@ import { ABSENCE_LABEL, PART_LABEL } from "@/lib/leave";
 import { useStore } from "@/lib/store/store";
 import { addDays, daysBetween, formatDayShort, formatTimeRange, weekStart } from "@/lib/dates";
 import { bookingDays, bookingLabel } from "@/lib/schedule";
-import { jobTown, monthWeeks, siteName, type DiaryView } from "@/lib/diary";
+import { jobTown, monthWeeks, siteName, type DiaryView, type PlannedProject } from "@/lib/diary";
 import type { Absence, Booking, Job, Person } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PeopleStack, jobTone } from "@/components/common/people";
@@ -105,7 +106,16 @@ export function BookingBlock({
   const days = bookingDays(b);
   const time = formatTimeRange(b.startTime, b.endTime);
   const label = bookingLabel(b, job);
-  const heading = entry ? { primary: label, secondary: job ? projectHeading(job, data.locations).primary : undefined } : projectHeading(job, data.locations);
+  // Delivery / waste collection: same project colour (bar, text), but on a white card with its own icon,
+  // so it reads as "for this project" yet is never mistaken for the installation itself.
+  const logistics = b.kind;
+  const LogIcon = logistics === "waste" ? Recycle : Truck;
+  const projHeading = projectHeading(job, data.locations);
+  const heading = entry
+    ? { primary: label, secondary: job ? projHeading.primary : undefined }
+    : logistics
+      ? { primary: `${LOGISTICS_SHORT[logistics]} · ${projHeading.primary}`, secondary: projHeading.secondary ?? job?.customerName }
+      : projHeading;
   const [tip, setTip] = React.useState<{ x: number; y: number; above: boolean } | null>(null);
   // "Unassigned" is a project allocation with nobody on it; an entry with nobody is for everyone.
   const unassigned = !who.length && !entry;
@@ -117,7 +127,8 @@ export function BookingBlock({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       data-task={b.taskId ? (taskDone ? "done" : "open") : undefined}
-      aria-label={`${b.taskId ? `Task${taskDone ? " (done)" : ""}: ${label}${job ? `, ${job.title}` : ""}` : entry ? `Calendar entry: ${label}${job ? `, ${job.title}` : ""}` : `${job?.title ?? "Job"}, ${job?.customerName ?? ""}, ${town}`}, ${time}${days.length > 1 ? `, ${formatDayShort(days[0])} to ${formatDayShort(days.at(-1)!)}` : ""}, ${unassigned ? "nobody assigned" : who.length ? who.map((p) => p.name).join(", ") : "everyone"}${conflict ? `. Clash: ${conflict}` : ""}`}
+      data-logistics={logistics}
+      aria-label={`${logistics ? `${LOGISTICS_LABEL[logistics]}: ` : ""}${b.taskId ? `Task${taskDone ? " (done)" : ""}: ${label}${job ? `, ${job.title}` : ""}` : entry ? `Calendar entry: ${label}${job ? `, ${job.title}` : ""}` : `${job?.title ?? "Job"}, ${job?.customerName ?? ""}, ${town}`}, ${time}${days.length > 1 ? `, ${formatDayShort(days[0])} to ${formatDayShort(days.at(-1)!)}` : ""}, ${unassigned ? "nobody assigned" : who.length ? who.map((p) => p.name).join(", ") : "everyone"}${conflict ? `. Clash: ${conflict}` : ""}`}
       onMouseEnter={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         const above = r.bottom + 170 > window.innerHeight;
@@ -127,7 +138,7 @@ export function BookingBlock({
       onFocus={() => setTip(null)}
       className={cn(
         "@container group relative flex h-full w-full min-w-0 flex-col justify-center overflow-hidden rounded-[5px] text-left ring-1 ring-inset transition-[box-shadow,opacity] duration-100 hover:shadow-[0_1px_2px_rgb(17_17_17/0.06),0_2px_6px_-2px_rgb(17_17_17/0.08)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-copper-500",
-        unassigned ? "bg-[#fffaf0] ring-[#ecd29c] [background-image:repeating-linear-gradient(135deg,transparent_0_7px,rgb(209_138_28/0.07)_7px_14px)]" : tone.card,
+        unassigned ? "bg-[#fffaf0] ring-[#ecd29c] [background-image:repeating-linear-gradient(135deg,transparent_0_7px,rgb(209_138_28/0.07)_7px_14px)]" : logistics ? "bg-card ring-line-strong hover:ring-foreground/25" : tone.card,
         conflict && "ring-2 ring-destructive/70",
         continuesBefore && "rounded-l-none",
         continuesAfter && "rounded-r-none",
@@ -143,6 +154,8 @@ export function BookingBlock({
           taskDone ? <SquareCheck aria-hidden className="size-3 shrink-0 text-good-fg" /> : <Square aria-hidden className={cn("size-3 shrink-0", tone.text)} />
         ) : entry ? (
           <CalendarClock aria-hidden className={cn("size-3 shrink-0", tone.text)} />
+        ) : logistics ? (
+          <LogIcon aria-hidden className={cn("shrink-0", compact ? "size-3" : "size-3.5", unassigned ? "text-[#8a5c0a]" : tone.text)} />
         ) : null}
         <span className={cn("min-w-0 flex-1 truncate font-semibold leading-[1.25] tracking-[-0.005em] @max-[40px]:sr-only", compact ? "text-[12.5px]" : "text-[14px]", unassigned ? "text-[#6e4a0c]" : tone.text, taskDone && "font-normal line-through opacity-70")}>{heading.primary}</span>
         {b.taskId && !compact ? <span className="shrink-0 rounded bg-white/70 px-1 text-[11px] font-semibold uppercase tracking-wide text-foreground/60 @max-[110px]:hidden">Task</span> : null}
@@ -170,7 +183,7 @@ export function BookingBlock({
       )}
       {tip && typeof document !== "undefined" ? createPortal(
         <span role="tooltip" className="pointer-events-none fixed z-[60] w-[288px] rounded-lg bg-popover px-3 py-2.5 text-left text-[13.5px] leading-snug text-foreground shadow-[var(--shadow-lg)] ring-1 ring-line-strong" style={{ left: tip.x, top: tip.y, transform: tip.above ? "translateY(-100%)" : undefined }}>
-          <span className="block font-semibold text-heading">{b.taskId ? `Task${taskDone ? " (done)" : ""}: ${label}` : entry ? label : job?.title ?? "Project"}</span>
+          <span className="block font-semibold text-heading">{b.taskId ? `Task${taskDone ? " (done)" : ""}: ${label}` : entry ? label : logistics ? `${LOGISTICS_LABEL[logistics]} · ${job?.title ?? "Project"}` : job?.title ?? "Project"}</span>
           {job ? <span className="block text-muted-foreground">{[job.customerName, siteName(job, data.locations), job.siteAddress && job.siteAddress !== siteName(job, data.locations) ? job.siteAddress : ""].filter(Boolean).join(" · ")}</span> : null}
           <span className="mt-1 block tabular">
             {days.length > 1 ? `${formatDayShort(days[0])} – ${formatDayShort(days.at(-1)!)} · ` : `${formatDayShort(b.date)} · `}
@@ -327,7 +340,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
           onClick={() => onChange(v.value)}
           className={cn(
             "h-full flex-1 rounded-[3px] px-3 text-[14.5px] font-medium transition-colors lg:text-[13.5px]",
-            value === v.value ? "bg-card text-heading shadow-[0_0_0_1px_rgb(37_38_34/0.08)]" : "text-muted-foreground hover:text-heading",
+            value === v.value ? "bg-card text-heading shadow-[0_0_0_1px_rgb(32_33_36/0.08)]" : "text-muted-foreground hover:text-heading",
           )}
         >
           {v.label}
@@ -438,6 +451,61 @@ export function DatePicker({ value, today, label, mode, onPick }: { value: strin
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * A scheduled live project with nobody allocated, in the Team view's Unassigned row:
+ * across its planned dates, in the project's colour (dashed, as a plan — not a
+ * booking), clearly labelled Unassigned. Admins open Allocate Resource for it.
+ */
+export function UnassignedProjectBlock({
+  project: p,
+  dense,
+  continuesBefore,
+  continuesAfter,
+  manage,
+  onOpen,
+}: {
+  project: PlannedProject;
+  dense?: boolean;
+  continuesBefore?: boolean;
+  continuesAfter?: boolean;
+  manage: boolean;
+  onOpen: () => void;
+}) {
+  const { data } = useStore();
+  const tone = jobTone(p.job.id);
+  const head = projectHeading(p.job, data.locations);
+  const span = (a: string, b: string) => (a === b ? formatDayShort(a) : `${formatDayShort(a)} – ${formatDayShort(b)}`);
+  const whole = !p.planned || (p.planned.start === p.start && p.planned.end === p.end);
+  const label = `${p.job.title}, ${p.job.customerName}${head.primary ? `, ${head.primary}` : ""}. ${whole ? `Planned ${span(p.start, p.end)}. Unassigned — nobody allocated yet.` : `Unassigned ${span(p.start, p.end)} (project planned ${span(p.planned!.start, p.planned!.end)}).`}${manage ? " Edit team." : ""}`;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={label}
+      aria-label={label}
+      data-unassigned-project={p.job.id}
+      className={cn(
+        "@container relative flex h-full w-full min-w-0 flex-col justify-center overflow-hidden rounded-[5px] border border-dashed pl-3 pr-2 text-left transition-shadow hover:shadow-[0_1px_2px_rgb(17_17_17/0.06),0_2px_6px_-2px_rgb(17_17_17/0.08)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-copper-500",
+        dense ? "py-1" : "py-1.5",
+        tone.card,
+        continuesBefore && "rounded-l-none border-l-0",
+        continuesAfter && "rounded-r-none border-r-0",
+      )}
+      style={{ borderColor: "rgb(0 0 0 / 0.18)" }}
+    >
+      {continuesBefore ? null : <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", tone.bar)} />}
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className={cn("min-w-0 flex-1 truncate font-semibold leading-[1.25] @max-[40px]:sr-only", dense ? "text-[12px]" : "text-[12.5px]", tone.text)}>{head.primary}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded bg-white/90 px-1.5 py-px text-[11px] font-semibold text-warn-fg ring-1 ring-warning/40 @max-[110px]:px-1">
+          <AlertTriangle className="size-3" aria-hidden />
+          <span className="@max-[110px]:sr-only">Unassigned</span>
+        </span>
+      </span>
+      {dense ? null : <span className={cn("block truncate text-[12px] leading-[1.3] opacity-80 @max-[60px]:sr-only", tone.text)}>{head.secondary ?? p.job.title}</span>}
+    </button>
   );
 }
 

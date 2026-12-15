@@ -4,7 +4,7 @@ import { getDb } from "@/server/db";
 import { shouldWelcome } from "./welcome";
 import { listPhotos } from "@/server/services/photos";
 import type { Snapshot } from "@/lib/types";
-import { can } from "@/lib/auth/permissions";
+import { can, canSeeInternalNotes } from "@/lib/auth/permissions";
 import { scoped } from "@/server/db";
 import type { Ctx } from "@/server/context";
 import { usersInOrg } from "@/server/auth/session";
@@ -38,7 +38,8 @@ export function buildSnapshot(ctx: Ctx): Snapshot {
   // Invited workers never get the company snapshot — only My work (/api/my-work).
   if (!can(ctx.role, "records.read")) throw new HttpError(403, "Your account only shows your own work. Open My work.");
   const finance = can(ctx.role, "finance.read");
-  const jobs = listJobs(ctx).map((j) => (finance ? j : { ...j, quotedValue: 0, depositRequired: 0 }));
+  const office = canSeeInternalNotes(ctx.role);
+  const jobs = listJobs(ctx).map((j) => (finance ? j : { ...j, quotedValue: 0, depositRequired: 0 })).map((j) => (office ? j : { ...j, notes: [] }));
   // Staff: no prices anywhere — not the price list, not rough estimates on Jobs to price.
   const org = finance ? ctx.org : { ...ctx.org, pricing: undefined };
   const enquiries = finance ? listEnquiries(ctx) : listEnquiries(ctx).map((e) => ({ ...e, estimate: undefined }));

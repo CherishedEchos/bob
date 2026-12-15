@@ -31,71 +31,61 @@ export function extrasSummary(job: Pick<Job, "id" | "quotedValue">, variations: 
   const approved = approvedExtras(job.id, mine, finance);
   const proposed = mine.filter((v) => v.status === "proposed").reduce((s, v) => s + extraOnBasis(v, finance), 0);
   const r = (n: number) => Math.round(n * 100) / 100;
-  return { original: r(job.quotedValue), approved: r(approved), revised: r(job.quotedValue + approved), proposed: r(proposed), count: mine.length };
+  // No original value recorded → the revised total isn't known (approved extras alone are never the whole contract).
+  return { original: r(job.quotedValue), approved: r(approved), revised: job.quotedValue > 0 ? r(job.quotedValue + approved) : null, proposed: r(proposed), count: mine.length };
 }
 
-export function ExtrasPanel({ job }: { job: Job }) {
+export function ExtrasPanel({ job, startAdding }: { job: Job; startAdding?: number }) {
   const { data, can, org } = useStore();
   const list = data.variations.filter((v) => v.jobId === job.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const sum = extrasSummary(job, data.variations, org.finance);
-  const defaultVat: Variation["amountsAre"] = org.finance.vatRegistered === false ? "no_vat" : org.finance.pricesAre === "inclusive" ? "inclusive" : org.finance.vatRegistered ? "exclusive" : "no_vat";
+  // From Settings when it's known; otherwise nothing is pre-selected and the form asks (never assumed).
+  const defaultVat: Variation["amountsAre"] | "" = org.finance.vatRegistered === false ? "no_vat" : org.finance.vatRegistered && org.finance.pricesAre ? org.finance.pricesAre : "";
   const [adding, setAdding] = React.useState(false);
   const write = can("quotes.write");
+  // "+ Add → Extra" on the project page opens the form straight away.
+  React.useEffect(() => {
+    if (startAdding && write) setAdding(true);
+  }, [startAdding, write]);
 
+  const counts = (["approved", "proposed", "declined"] as const).map((st) => [st, list.filter((x) => x.status === st && !x.deletedAt).length] as const).filter(([, n]) => n);
   return (
-    <div className="flex flex-col gap-5">
-      <section aria-label="Agreed price with extras" className="panel grid grid-cols-1 overflow-hidden sm:grid-cols-3">
-        {[
-          { label: "Base contract value", value: sum.original, cls: "text-heading", empty: !sum.original },
-          { label: "Approved extras", value: sum.approved, cls: "text-heading", prefix: "+ " },
-          { label: "Total agreed value", value: sum.revised, cls: "text-heading font-semibold", strong: true, empty: !sum.revised },
-        ].map((c, i) => (
-          <div key={c.label} className={i ? "border-t border-line px-5 py-4 sm:border-l sm:border-t-0" : "px-5 py-4"}>
-            <div className="text-[14px] font-medium text-subtle">{c.label}</div>
-            <div className={`mt-0.5 tabular ${c.strong ? "text-[30px]" : "text-[24px]"} font-semibold leading-tight ${c.cls}`} data-testid={c.strong ? "revised-total" : undefined}>
-              {c.empty ? <span className="text-[20px] text-warn-fg">Not recorded</span> : <>{c.prefix ?? ""}{gbp(c.value)}</>}
-            </div>
-            {c.label === "Base contract value" && c.empty && sum.approved ? <div className="mt-0.5 text-[13px] text-warn-fg">Base price not recorded</div> : null}
-          </div>
-        ))}
-      </section>
+    <section className="min-w-0 overflow-hidden rounded-xl bg-card ring-1 ring-line" aria-labelledby={`extras-${job.id}`} data-testid="extras-panel">
+      <div className="flex min-h-8 items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-5 sm:pt-5">
+        <h2 id={`extras-${job.id}`} className="flex min-w-0 items-baseline gap-2 text-[14px] font-semibold tracking-[-0.006em] text-heading">
+          Extras
+          {counts.length ? <span className="truncate text-[13px] font-normal text-subtle">{counts.map(([st, n]) => `${n} ${st === "proposed" ? "awaiting approval" : st}`).join(" · ")}</span> : null}
+        </h2>
+        {write && !adding ? (
+          <button type="button" onClick={() => setAdding(true)} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-charcoal px-3 text-[13px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-charcoal-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none">
+            <Plus className="size-3.5" aria-hidden /> Add extra
+          </button>
+        ) : null}
+      </div>
       {sum.proposed ? (
-        <p className="-mt-2 px-1 text-[15px] text-warn-fg" data-testid="proposed-total">
-          {gbp(sum.proposed)} proposed and waiting for the customer — not in the total until you record their approval.
+        <p className="mx-4 mb-3 flex items-center gap-2 text-[13px] text-muted-foreground sm:mx-5" data-testid="proposed-total">
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-copper-500" />
+          {gbp(sum.proposed)} proposed — not in the contract value until the customer&apos;s approval is recorded
         </p>
       ) : null}
-
-      <section className="panel overflow-hidden" aria-labelledby={`extras-${job.id}`}>
-        <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-4 sm:px-6">
-          <h2 id={`extras-${job.id}`} className="t-section">Extras</h2>
-          {write && !adding ? (
-            <Button size="sm" onClick={() => setAdding(true)}>
-              <Plus /> Add an extra
-            </Button>
-          ) : null}
-        </div>
-        {adding ? <AddExtra job={job} defaultVat={defaultVat} onDone={() => setAdding(false)} /> : null}
-        {list.length ? (
-          <ul className="divide-y divide-line">
-            {list.map((x) => (
-              <ExtraRow key={x.id} extra={x} write={write} />
-            ))}
-          </ul>
-        ) : !adding ? (
-          <p className="px-5 py-5 text-[15px] text-muted-foreground sm:px-6">No extras yet. Add one when extra work comes up — e.g. &ldquo;Additional oak shelving — £450&rdquo;.</p>
-        ) : null}
-        {write ? <RemovedExtras jobId={job.id} count={list.length} /> : null}
-        <p className="border-t border-line px-5 py-3 text-[13.5px] text-subtle sm:px-6">
-          Adding or approving an extra doesn&apos;t send an invoice or an email. Subcontractors never see extras or prices.
-        </p>
-      </section>
-    </div>
+      {adding ? <AddExtra job={job} defaultVat={defaultVat} onDone={() => setAdding(false)} /> : null}
+      {list.length ? (
+        <ul className="divide-y divide-line border-t border-line">
+          {list.map((x) => (
+            <ExtraRow key={x.id} extra={x} write={write} />
+          ))}
+        </ul>
+      ) : !adding ? (
+        <p className="border-t border-line px-4 py-4 text-[13.5px] text-muted-foreground sm:px-5">No extras yet</p>
+      ) : null}
+      {write ? <RemovedExtras jobId={job.id} count={list.length} /> : null}
+    </section>
   );
 }
 
-function AddExtra({ job, defaultVat, onDone }: { job: Job; defaultVat: Variation["amountsAre"]; onDone: () => void }) {
+function AddExtra({ job, defaultVat, onDone }: { job: Job; defaultVat: Variation["amountsAre"] | ""; onDone: () => void }) {
   const { actions, refresh } = useStore();
-  const [v, setV] = React.useState({ description: "", amount: "", amountsAre: defaultVat, note: "", status: "proposed" as Variation["status"], approvalVia: "phone" as ApprovalVia, decisionNote: "" });
+  const [v, setV] = React.useState({ description: "", amount: "", amountsAre: defaultVat as Variation["amountsAre"] | "", note: "", status: "proposed" as Variation["status"], approvalVia: "phone" as ApprovalVia, decisionNote: "" });
   const [photo, setPhoto] = React.useState<File | null>(null);
   const [progress, setProgress] = React.useState<number | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -111,7 +101,7 @@ function AddExtra({ job, defaultVat, onDone }: { job: Job; defaultVat: Variation
       await refresh();
     }
     const r = await actions.run("saveVariation", {
-      input: { jobId: job.id, description: v.description, amount: v.amount, amountsAre: v.amountsAre, note: v.note, fileId, status: v.status, approvalVia: v.status === "proposed" ? undefined : v.approvalVia, decisionNote: v.status === "proposed" ? undefined : v.decisionNote },
+      input: { jobId: job.id, description: v.description, amount: v.amount, amountsAre: v.amountsAre || undefined, note: v.note, fileId, status: v.status, approvalVia: v.status === "proposed" ? undefined : v.approvalVia, decisionNote: v.status === "proposed" ? undefined : v.decisionNote },
     });
     if (!r.ok) return setErrors(r.errors as Record<string, string>);
     toast(v.status === "approved" ? "Extra added and approval recorded" : v.status === "declined" ? "Extra added as declined" : "Extra added as proposed");
@@ -119,7 +109,7 @@ function AddExtra({ job, defaultVat, onDone }: { job: Job; defaultVat: Variation
   };
   return (
     <form
-      className="grid gap-3 border-b border-line bg-surface-2/50 px-5 py-4 sm:grid-cols-2 sm:px-6"
+      className="grid gap-3 border-t border-line bg-surface-2/50 px-4 py-4 sm:grid-cols-2 sm:px-5"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -132,8 +122,9 @@ function AddExtra({ job, defaultVat, onDone }: { job: Job; defaultVat: Variation
       <Field label="Amount (£)" htmlFor="ex-amt" error={errors.amount}>
         <Input id="ex-amt" inputMode="decimal" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} placeholder="450" />
       </Field>
-      <Field label="VAT" htmlFor="ex-vat">
+      <Field label="VAT" htmlFor="ex-vat" error={errors.amountsAre}>
         <NativeSelect id="ex-vat" value={v.amountsAre} onChange={(e) => setV({ ...v, amountsAre: e.target.value as Variation["amountsAre"] })}>
+          {v.amountsAre === "" ? <option value="">Choose — is it plus VAT, including VAT, or no VAT?</option> : null}
           <option value="no_vat">No VAT</option>
           <option value="inclusive">Including VAT</option>
           <option value="exclusive">Plus VAT</option>
@@ -215,21 +206,21 @@ function ExtraRow({ extra: x, write }: { extra: Variation; write: boolean }) {
     toast(r.ok ? (status === "approved" ? "Approval recorded" : status === "declined" ? "Decline recorded" : "Back to proposed") : r.errors._ ?? "Couldn't save", r.ok ? "success" : "error");
   };
   return (
-    <li className="px-5 py-4 sm:px-6">
+    <li className="px-4 py-3.5 sm:px-5">
       <div className="flex items-start gap-3">
         {photo ? <Thumb file={photo} className="size-14 shrink-0 rounded-lg ring-1 ring-line" /> : null}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <span className="text-[16px] font-semibold text-heading">{x.description}</span>
-            <span className={`tabular text-[17px] font-semibold ${x.status === "declined" ? "text-muted-foreground line-through" : ""}`}>{gbp(x.amount)}</span>
+            <span className="text-[14.5px] font-semibold text-heading">{x.description}</span>
+            <span className={`tabular-nums text-[14.5px] font-semibold ${x.status === "declined" ? "text-muted-foreground line-through" : ""}`}>{gbp(x.amount)}</span>
           </div>
-          {x.note ? <p className="mt-0.5 text-[15px] text-foreground/90">{x.note}</p> : null}
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14.5px] text-muted-foreground">
+          {x.note ? <p className="mt-0.5 text-[13.5px] text-foreground/90">{x.note}</p> : null}
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
             <StatusText tone={x.status === "approved" ? "green" : x.status === "proposed" ? "amber" : "neutral"}>{x.status === "approved" ? "Approved" : x.status === "proposed" ? "Proposed" : "Declined"}</StatusText>
             <span>{VAT[x.amountsAre]}</span>
             {invoice ? <span>Billed on {invoice.number ?? invoice.draftRef}</span> : null}
           </div>
-          <p className="mt-1 text-[14px] text-subtle" data-testid="extra-record">
+          <p className="mt-0.5 text-[12.5px] text-subtle" data-testid="extra-record">
             {x.status === "proposed"
               ? `Added by ${x.createdBy}, ${day(x.createdAt)}. Waiting for the customer.`
               : `${x.status === "approved" ? "Approval" : "Decline"} recorded by ${x.decidedBy ?? x.createdBy}${x.decidedAt ? `, ${day(x.decidedAt)}` : ""}${x.approvalVia && VIA[x.approvalVia] ? ` · customer said so ${VIA[x.approvalVia]}` : ""}${x.decisionNote ? ` · “${x.decisionNote}”` : ""}`}
@@ -424,15 +415,15 @@ function RemovedExtras({ jobId, count }: { jobId: string; count: number }) {
   }, [count]);
   if (!list)
     return (
-      <div className="border-t border-line px-5 py-2.5 sm:px-6">
-        <button type="button" className="text-[14px] font-medium text-muted-foreground hover:text-foreground" onClick={() => void load()}>
+      <div className="border-t border-line px-4 py-2 sm:px-5">
+        <button type="button" className="-ml-2 h-8 rounded-md px-2 text-[13px] font-medium text-subtle transition-colors duration-150 hover:bg-surface-3 hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => void load()}>
           Show removed extras
         </button>
       </div>
     );
   return (
-    <div className="border-t border-line px-5 py-3 sm:px-6">
-      <h3 className="text-[14px] font-semibold text-heading">Removed extras</h3>
+    <div className="border-t border-line px-4 py-3 sm:px-5">
+      <h3 className="text-[13px] font-semibold text-heading">Removed extras</h3>
       {list.length ? (
         <ul className="mt-1 divide-y divide-line">
           {list.map((x) => (

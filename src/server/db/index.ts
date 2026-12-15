@@ -15,6 +15,7 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import { seedAll, upgradeSampleData } from "./seed";
+import { withPreservationCheck } from "./preservation";
 import { provisionWorkspaces } from "./provision";
 
 type ColType = "text" | "real" | "bool" | "json";
@@ -50,6 +51,8 @@ export const TABLES = {
     // Saved site location (added Dec 2026, additive). siteAddress/what3words/accessNote stay as this project's own
     // copy, so editing a saved location never silently rewrites a project's history.
     locationId: "text",
+    // Weekend working days (added Dec 2026, additive, nullable): absent = Monday to Friday.
+    weekendWork: "text",
   },
   quotes: {
     customerId: "text", jobId: "text", enquiryId: "text", description: "text", amount: "real", status: "text",
@@ -80,6 +83,8 @@ export const TABLES = {
   people: {
     name: "text", kind: "text", company: "text", trade: "text", phone: "text", email: "text", userId: "text",
     archivedAt: "text", createdAt: "text",
+    // Project logistics (added Dec 2026, additive, nullable): operational responsibilities, e.g. ["fitter","delivery"].
+    responsibilities: "json",
   },
   bookings: {
     jobId: "text", date: "text", endDate: "text", startTime: "text", endTime: "text", personIds: "json", notes: "text",
@@ -88,6 +93,9 @@ export const TABLES = {
     title: "text",
     // Task scheduled in the diary (added Dec 2026, additive, nullable): at most one slot per task.
     taskId: "text",
+    // Project logistics (added Dec 2026, additive, nullable): "delivery" | "waste" (unset = project work),
+    // the project date it was planned against, and whether the date was suggested or agreed.
+    kind: "text", anchorDate: "text", dateMode: "text",
   },
   materials: {
     jobId: "text", item: "text", quantity: "text", supplier: "text", neededBy: "text", status: "text",
@@ -115,6 +123,8 @@ export const TABLES = {
     clientRef: "text", deletedAt: "text",
     // Project diary date (added Dec 2026, additive, nullable): older entries fall back to created_at's date.
     entryDate: "text",
+    // Team-confirmed progress (added Dec 2026, additive, nullable): optional on any update.
+    progress: "text", progressReason: "text",
   },
   variations: {
     jobId: "text", description: "text", amount: "real", amountsAre: "text", status: "text", invoiceId: "text", approvedAt: "text",
@@ -407,6 +417,21 @@ export function getDb(): DatabaseSync {
 
 export function initDb(db: DatabaseSync) {
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
+  // When this start-up changes an existing database's structure, every existing record is
+  // fingerprinted before and checked after (see preservation.ts; report in release_checks).
+  withPreservationCheck(db, expectedColumns(), SCHEMA_VERSION, () => startUp(db));
+}
+
+/** Every business-table column this version of Bob expects (used to detect a pending upgrade). */
+function expectedColumns(): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const t of Object.keys(TABLES) as TableName[]) out[t] = ["id", "org_id", ...Object.keys(TABLES[t] as Record<string, ColType>).map(snake)];
+  out.sessions = ["support_log_id"];
+  out.users = ["welcomed_at"];
+  return out;
+}
+
+function startUp(db: DatabaseSync) {
   migrate(db);
   db.exec(SYSTEM_DDL);
   db.exec(businessDDL());

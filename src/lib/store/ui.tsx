@@ -25,7 +25,11 @@ export type FormPrefill =
   | { form: "person"; personId?: string }
   | { form: "material"; jobId?: string; materialId?: string }
   | { form: "bill"; jobId?: string }
-  | { form: "merchant"; merchantId?: string };
+  | { form: "merchant"; merchantId?: string }
+  /** Edit team: who's on the project, full project or specific days. Never changes the project's dates. */
+  | { form: "team"; jobId: string }
+  /** Edit a project's name and details (not its dates — those have Edit dates / Extend project). */
+  | { form: "project"; jobId: string };
 
 export type JobTab = "overview" | "schedule" | "updates" | "photos" | "documents" | "materials" | "tasks" | "extras" | "financials" | "handover"
   /* older links */

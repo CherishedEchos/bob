@@ -1,6 +1,6 @@
 "use client";
 
-import { jobFinancials, projectValue, valueLabel } from "@/lib/job-financials";
+import { jobFinancials } from "@/lib/job-financials";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -59,7 +59,7 @@ export function AssistantCard({ card, onNavigate }: { card: Card; onNavigate?: (
       return (
         <CardShell>
           {list.map((j) => {
-            const f = jobFinance(j, data.payments);
+            const f = jobFinance(j, { ...data, finance: org.finance });
             return (
               <button key={j.id} className={rowCls} onClick={() => ui.openJob(j.id)}>
                 <JobTile kind={j.kind} className="size-11 rounded-xl [&_svg]:size-5" />
@@ -125,12 +125,13 @@ export function AssistantCard({ card, onNavigate }: { card: Card; onNavigate?: (
                 const v = jobFinancials(j, { ...data, finance: org.finance });
                 return (
                   <>
-                    <MoneyRow label="Base contract value" value={v.priceRecorded ? gbp(v.price) : "Not recorded"} />
+                    <MoneyRow label="Original contract value" value={v.priceRecorded ? gbp(v.price) : "Not recorded"} />
                     <MoneyRow label="Approved extras" value={gbp(v.approvedVariations)} />
-                    <MoneyRow label="Total agreed value" value={valueLabel(projectValue(v))} />
-                    <MoneyRow label="Paid so far" value={gbp(v.received)} tone="green" />
+                    <MoneyRow label="Total contract value" value={v.priceRecorded ? gbp(v.contractValue) : "Not confirmed"} />
+                    <MoneyRow label="Received" value={gbp(v.received)} tone="green" />
                     {v.costs.total ? <MoneyRow label="Recorded costs" value={gbp(v.costs.total)} /> : null}
-                    <MoneyRow label="Outstanding balance" value={gbp(v.outstanding)} strong />
+                    <MoneyRow label="Remaining balance" value={v.outstandingKnown ? gbp(v.outstanding) : "Can't be calculated"} strong />
+                    <p className="pt-1 text-[12.5px] text-subtle">{v.position.vatLabel === "inc VAT" ? "Figures include VAT" : v.position.vatLabel}</p>
                   </>
                 );
               })()}

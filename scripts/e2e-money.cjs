@@ -37,7 +37,7 @@ const money = async (p, q = '') => { await p.goto(BASE + '/invoices' + q); await
   check('Opens on Commercial overview', (await tabs.getByRole('tab', { name: /Commercial overview/ }).getAttribute('aria-selected')) === 'true');
   const summary = p.getByRole('region', { name: 'Commercial summary' });
   const st = await summary.innerText();
-  check('Summary: agreed value, recorded costs, outstanding invoices, payments received', ['Total agreed value', 'Recorded costs', 'Outstanding invoices', 'Payments received'].every((t) => st.includes(t)));
+  check('Summary: contract value, recorded costs, outstanding invoices, payments received', ['Total contract value', 'Recorded costs', 'Outstanding invoices', 'Payments received'].every((t) => st.includes(t)));
   const table = p.getByRole('list', { name: 'Project commercial table' });
   const liveCount = await table.getByRole('link').count();
   check('Table lists live projects', liveCount > 0, String(liveCount));
@@ -62,13 +62,13 @@ const money = async (p, q = '') => { await p.goto(BASE + '/invoices' + q); await
   await p.waitForURL(/project=/, { timeout: 20000 });
   await p.getByRole('heading', { name: live.title }).waitFor({ timeout: 20000 });
   const prof = await p.locator('main').innerText();
-  check('Profile: base value, extras, total agreed value, payments, outstanding, costs', ['Base contract value', 'Approved extras', 'Total agreed value', 'Payments received', 'Outstanding balance', 'Recorded costs'].every((t) => prof.includes(t)));
+  check('Profile: original value, extras, contract value, payments, remaining balance, outstanding invoices, costs', ['Original agreed value', 'Approved extras', 'Total contract value', 'Payments received', 'Remaining balance', 'Outstanding on invoices', 'Recorded costs'].every((t) => prof.includes(t)));
   check('Profile (live): "Current commercial position", no profit figure', prof.includes('Current commercial position') && prof.includes('Remaining contract value after recorded costs') && !/Estimated profit|Actual gross profit/.test(prof));
   check('Profile: missing costs shown as Not recorded, not £0', !s0.expenses.some((e) => e.jobId === live.id && e.category === 'labour') ? prof.includes('Not recorded') : true);
   check('Profile: invoices, activity, VAT note and link back to the project', prof.includes('Invoices') && prof.includes('Activity') && /VAT/.test(prof) && (await p.getByRole('link', { name: 'Open project' }).getAttribute('href')) === `/jobs/${live.id}`);
   await p.getByRole('button', { name: /open Extras/ }).click();
-  await p.getByRole('button', { name: 'Add an extra' }).first().waitFor({ timeout: 10000 }).catch(() => {});
-  check('Extras stay editable from the profile', await p.getByRole('region', { name: 'Agreed price with extras' }).isVisible() && await p.getByRole('button', { name: 'Add an extra' }).first().isVisible());
+  await p.getByRole('button', { name: /^Add extra/ }).first().waitFor({ timeout: 10000 }).catch(() => {});
+  check('Extras stay editable from the profile', await p.getByRole('button', { name: /^Add extra/ }).first().isVisible());
   await p.screenshot({ path: path.join(OUT, 'money-profile.png'), fullPage: true });
 
   // Completed project profile: actual gross profit (or no costs note).
@@ -100,14 +100,18 @@ const money = async (p, q = '') => { await p.goto(BASE + '/invoices' + q); await
   await p.goto(BASE + `/jobs/${live.id}`);
   await p.getByRole('heading', { name: live.title }).first().waitFor({ timeout: 60000 });
   const pg = await p.locator('main').innerText();
-  check('Project page: base contract value, approved extras, total agreed value and costs, link to finances', ['Base contract value', 'Approved extras', 'Total agreed value'].every((t) => pg.includes(t)) && /Costs to date|None recorded/.test(pg) && (await p.getByRole('link', { name: /View project finances/ }).getAttribute('href')) === `/invoices?project=${live.id}`);
+  // Approved redesign: the Overview shows contract value, received and remaining; costs live only in Money.
+  check('Project page: contract value, received, remaining; no costs to date', ['Contract value', 'Received', 'Remaining'].every((t) => pg.includes(t)) && !/Costs to date/.test(pg));
+  await p.goto(BASE + `/jobs/${live.id}?tab=extras`); await p.getByTestId('contract-breakdown').waitFor({ timeout: 30000 }).catch(() => {});
+  const cx = await p.locator('main').innerText();
+  check('Commercial & extras: original value, approved extras, contract value', ['Original agreed value', 'Approved extras', 'Contract value'].every((t) => cx.includes(t)));
   check('Project page: no "Still to do", Team not Crew', !pg.includes('Still to do') && !/\bCrew\b/.test(pg));
   await p.goto(BASE + `/jobs/${live.id}?tab=financials`);
   await p.waitForURL(/invoices\?project=/, { timeout: 30000 }).catch(() => {});
   check('Old ?tab=financials link opens the commercial profile', /\/invoices\?project=/.test(p.url()));
   await p.goto(BASE + `/jobs/${live.id}?tab=extras`);
-  await p.getByTestId('revised-total').waitFor({ timeout: 30000 }).catch(() => {});
-  check('?tab=extras opens the Extras tab on the project page', /\/jobs\//.test(p.url()) && (await p.getByRole('tab', { name: /Extras/ }).getAttribute('aria-selected')) === 'true');
+  await p.getByTestId('contract-panel').waitFor({ timeout: 30000 }).catch(() => {});
+  check('?tab=extras opens Commercial & extras on the project page', /\/jobs\//.test(p.url()) && (await p.getByRole('tab', { name: /Commercial/ }).first().getAttribute('aria-selected')) === 'true');
 
   // Phone.
   const phone = await signIn(b, process.env.LUKE_EMAIL || 'owner@ninety3.example', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });

@@ -11,10 +11,12 @@
  *    allocated and where their allocations stop, so the extra days can be resourced.
  */
 import * as React from "react";
-import { CalendarClock, CalendarPlus, Check, History, Pencil } from "lucide-react";
+import { CalendarClock, CalendarPlus, Check, ChevronDown, History, Pencil } from "lucide-react";
+import { projectDays } from "@/lib/project-team";
+import { BTN_QUIET, EASE, FOCUS, Line } from "./project-ui";
 import { useStore } from "@/lib/store/store";
 import { useUI } from "@/lib/store/ui";
-import type { ExtensionReason, Job } from "@/lib/types";
+import type { ExtensionReason, Job, WeekendWork } from "@/lib/types";
 import { EXTENSION_REASONS, REASON_LABEL, calendarDays, projectSchedule } from "@/lib/extensions";
 import { addDays } from "@/lib/dates";
 import { cn, timeAgo } from "@/lib/utils";
@@ -81,59 +83,50 @@ export function ProjectSchedulePanel({ job: j }: { job: Job }) {
       </form>
     );
 
+  const working = j.startDate ? projectDays(j).length : 0;
+  const weeks = s.currentDuration && s.currentDuration > 21 ? ` · ${Math.round(s.currentDuration / 7)} weeks` : "";
   return (
-    <div className="mt-3">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[15.5px]">
+    <div data-testid="project-dates">
+      <dl className="divide-y divide-line">
         {s.extended ? (
           <>
-            <span>
-              <span className="text-subtle">Original </span>
-              <strong className="font-semibold text-heading">
-                {show(s.originalStart)} – {show(s.originalEnd)}
-              </strong>
-            </span>
-            <span>
-              <span className="text-subtle">Now finishing </span>
-              <strong className="font-semibold text-heading">{show(s.currentEnd)}</strong>
-            </span>
-            <button type="button" onClick={() => setHistory((h) => !h)} aria-expanded={history} className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[14px] font-semibold text-amber-800 ring-1 ring-amber-200">
-              <CalendarClock className="size-3.5" aria-hidden /> +{s.extensionDays} day{s.extensionDays === 1 ? "" : "s"} · {s.extensions.length} extension{s.extensions.length === 1 ? "" : "s"}
-            </button>
+            <Line label="Original dates" value={`${show(s.originalStart)} – ${show(s.originalEnd)}`} muted />
+            <Line label="Revised finish" value={show(s.currentEnd)} strong testId="revised-finish" />
+            <div className="flex items-baseline justify-between gap-4 py-1.5">
+              <dt className="text-[13.5px] text-muted-foreground">Extended</dt>
+              <dd>
+                <button type="button" onClick={() => setHistory((h) => !h)} aria-expanded={history} data-testid="extension-history-toggle" className={cn("-mr-2 inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[14px] font-semibold text-heading hover:bg-surface-2", EASE, FOCUS)}>
+                  <CalendarClock className="size-3.5 text-warn-fg" aria-hidden /> +{s.extensionDays} day{s.extensionDays === 1 ? "" : "s"} · {s.extensions.length} extension{s.extensions.length === 1 ? "" : "s"}
+                  <ChevronDown className={cn("size-3.5 text-subtle transition-transform duration-150 motion-reduce:transition-none", history && "rotate-180")} aria-hidden />
+                </button>
+              </dd>
+            </div>
           </>
         ) : (
           <>
-            <span>
-              <span className="text-subtle">Start </span>
-              <strong className={cn("font-semibold", j.startDate ? "text-heading" : "text-subtle")}>{show(j.startDate)}</strong>
-            </span>
-            <span>
-              <span className="text-subtle">Finish </span>
-              <strong className={cn("font-semibold", j.endDate ? "text-heading" : "text-subtle")}>{show(j.endDate)}</strong>
-            </span>
+            <Line label="Start" value={j.startDate ? show(j.startDate) : <span className="text-subtle">Not set</span>} strong={!!j.startDate} />
+            <Line label="Finish" value={j.endDate ? show(j.endDate) : <span className="text-subtle">Not set</span>} strong={!!j.endDate} />
           </>
         )}
-        {j.completedOn ? (
-          <span>
-            <span className="text-subtle">Completed </span>
-            <strong className="font-semibold text-heading">{show(j.completedOn)}</strong>
-            {s.overrunDays ? <span className="text-warn-fg"> · {s.overrunDays} days after the planned finish</span> : null}
-          </span>
-        ) : null}
-        <span className="flex flex-wrap items-center gap-1">
+        {working ? <Line label="Working days" value={`${working}${weeks}${j.weekendWork === "saturday" ? " · includes Saturdays" : j.weekendWork === "weekend" ? " · includes weekends" : ""}`} /> : null}
+        {j.completedOn ? <Line label="Completed" value={<>{show(j.completedOn)}{s.overrunDays ? <span className="text-warn-fg"> · {s.overrunDays} days late</span> : null}</>} /> : null}
+      </dl>
+      {canExtend || write ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {canExtend ? (
-            <Button size="sm" variant="secondary" onClick={() => setExtending(true)}>
-              <CalendarPlus /> Extend project
-            </Button>
-          ) : null}
-          {write ? (
-            <button type="button" onClick={() => setEditing(true)} className="inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-[14.5px] font-medium text-accent-fg hover:bg-surface-3 lg:h-9">
-              <Pencil className="size-4" aria-hidden /> Edit dates
+            <button type="button" onClick={() => setExtending(true)} className={BTN_QUIET} data-testid="extend-project">
+              <CalendarPlus className="size-3.5" aria-hidden /> Extend project
             </button>
           ) : null}
-        </span>
-      </div>
+          {write ? (
+            <button type="button" onClick={() => setEditing(true)} className={cn("inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-muted-foreground hover:bg-surface-3 hover:text-heading", EASE, FOCUS)}>
+              <Pencil className="size-3.5" aria-hidden /> Edit dates
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {history && s.extended ? (
-        <ol className="mt-3 divide-y divide-line rounded-xl ring-1 ring-line" aria-label="Extension history">
+        <ol className="mt-2 divide-y divide-line rounded-lg bg-surface-2/60 ring-1 ring-inset ring-line" aria-label="Extension history">
           {[...s.extensions].reverse().map((e) => (
             <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3.5 py-2.5 text-[14.5px]">
               <History className="size-3.5 shrink-0 self-center text-subtle" aria-hidden />
@@ -154,7 +147,7 @@ export function ProjectSchedulePanel({ job: j }: { job: Job }) {
   );
 }
 
-function ExtendDialog({ job: j, currentEnd, onClose }: { job: Job; currentEnd: string; onClose: () => void }) {
+export function ExtendDialog({ job: j, currentEnd, onClose }: { job: Job; currentEnd: string; onClose: () => void }) {
   const { actions, data } = useStore();
   const ui = useUI();
   const [newEnd, setNewEnd] = React.useState(addDays(currentEnd, 7));
@@ -216,6 +209,116 @@ function ExtendDialog({ job: j, currentEnd, onClose }: { job: Job; currentEnd: s
           <div className="flex gap-2">
             <Button type="submit" disabled={busy} className="h-12 flex-1 lg:h-10">
               {busy ? "Saving…" : days > 0 ? `Confirm extension (+${days} day${days === 1 ? "" : "s"})` : "Confirm extension"}
+            </Button>
+            <Button type="button" variant="ghost" className="h-12 lg:h-10" onClick={onClose}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const WEEKEND_OPTIONS: { value: WeekendWork | null; label: string; short: string }[] = [
+  { value: null, label: "Monday to Friday", short: "Mon–Fri" },
+  { value: "saturday", label: "Monday to Saturday", short: "+ Saturday" },
+  { value: "weekend", label: "Every day, weekends included", short: "+ Weekends" },
+];
+
+/**
+ * Which days are working days on the project. Weekend days that aren't working days are never
+ * flagged as unassigned, and "full project" allocations skip them.
+ */
+export function WeekendWorkPicker({ value, onChange, className }: { value: WeekendWork | null; onChange: (v: WeekendWork | null) => void; className?: string }) {
+  return (
+    <fieldset className={className}>
+      <legend className="mb-1.5 text-[14px] font-medium text-heading">Working days</legend>
+      <div role="radiogroup" aria-label="Working days" className="inline-flex rounded-lg bg-surface-2 p-1 ring-1 ring-line">
+        {WEEKEND_OPTIONS.map((o) => {
+          const on = (value ?? null) === o.value;
+          return (
+            <button
+              key={o.short}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              title={o.label}
+              onClick={() => onChange(o.value)}
+              className={cn(
+                "min-h-10 rounded-md px-3 text-[14px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none lg:min-h-8",
+                on ? "bg-card text-heading shadow-sm ring-1 ring-line" : "text-muted-foreground hover:text-heading active:bg-card/60",
+              )}
+            >
+              {o.short}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * Correct the project's dates (for genuine mistakes). Same save and wording as the
+ * schedule panel's Edit dates; extending the project has its own dialog so the original plan is kept.
+ * Never changes anyone's allocations.
+ */
+export function EditDatesDialog({ job: j, onClose, onExtend }: { job: Job; onClose: () => void; onExtend?: () => void }) {
+  const { actions } = useStore();
+  const [start, setStart] = React.useState(j.startDate ?? "");
+  const [end, setEnd] = React.useState(j.endDate ?? "");
+  const [weekend, setWeekend] = React.useState<WeekendWork | null>(j.weekendWork ?? null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const save = async () => {
+    if (start && end && end < start) return setError("The completion date can't be before the start.");
+    setBusy(true);
+    const res = await actions.updateJob(j.id, { startDate: start || null, endDate: end || null, weekendWork: start ? weekend : null });
+    setBusy(false);
+    if (!res.ok) return setError(Object.values(res.errors)[0] ?? "Couldn't save the dates");
+    toast(j.startDate ? "Dates corrected" : "Dates saved", "success");
+    onClose();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title={j.startDate ? "Edit dates" : "Add dates"} description={`${j.title} · ${j.customerName}`}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Start date" htmlFor="dates-start">
+              <Input id="dates-start" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+            </Field>
+            <Field label="Completion date" htmlFor="dates-end">
+              <Input id="dates-end" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
+            </Field>
+          </div>
+          {start ? <WeekendWorkPicker value={weekend} onChange={setWeekend} /> : null}
+          {j.startDate ? (
+            <p className="text-[13.5px] text-subtle">
+              For correcting a mistake. Team allocations stay as they are.
+              {onExtend ? (
+                <>
+                  {" "}If the work is taking longer,{" "}
+                  <button type="button" className="font-semibold text-accent-fg hover:underline" onClick={onExtend}>
+                    extend the project
+                  </button>{" "}
+                  instead so the original plan is kept.
+                </>
+              ) : null}
+            </p>
+          ) : (
+            <p className="text-[13.5px] text-subtle">The project shows on the calendar across these dates. Allocating people never changes them.</p>
+          )}
+          {error ? <p role="alert" className="text-[14.5px] text-danger-fg">{error}</p> : null}
+          <div className="flex gap-2">
+            <Button type="submit" disabled={busy} className="h-12 flex-1 lg:h-10">
+              <Check /> {busy ? "Saving…" : "Save dates"}
             </Button>
             <Button type="button" variant="ghost" className="h-12 lg:h-10" onClick={onClose}>
               Cancel

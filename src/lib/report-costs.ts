@@ -16,7 +16,8 @@
  * Internal costs (expenses, supplier bills, subcontractor rates, margins) are
  * never read here.
  */
-import type { CostLine, Invoice, Job, Payment, ReportManualFigure, Variation } from "@/lib/types";
+import type { CostLine, Invoice, Job, OrgConfig, Payment, ReportManualFigure, Variation } from "@/lib/types";
+import { commercialPosition, extraGross } from "@/lib/job-financials";
 import { invoiceBalance, round2 } from "@/lib/derive";
 import { daysFromToday, gbp } from "@/lib/utils";
 
@@ -29,23 +30,27 @@ export interface CostSummary {
   reliable: boolean;
 }
 
-export function reportCostSummary(job: Pick<Job, "id" | "quotedValue">, data: { variations: Variation[]; invoices: Invoice[]; payments: Payment[] }): CostSummary {
-  const variations = data.variations.filter((v) => v.jobId === job.id && v.status === "approved");
+export function reportCostSummary(job: Pick<Job, "id" | "quotedValue">, data: { variations: Variation[]; invoices: Invoice[]; payments: Payment[]; finance?: OrgConfig["finance"] }): CostSummary {
+  // Figures come from the one commercial calculation, so the handover agrees with the project page and Money:
+  // VAT-inclusive where VAT applies, each extra on its own VAT treatment, removed extras never counted.
+  const c = commercialPosition({ ...job, status: "in_progress" }, { variations: data.variations, payments: data.payments, invoices: data.invoices, expenses: [], bills: [], finance: data.finance });
+  const variations = data.variations.filter((v) => v.jobId === job.id && v.status === "approved" && !v.deletedAt);
   const invoices = data.invoices.filter((i) => i.jobId === job.id && (i.status === "sent" || i.status === "paid"));
   const payments = data.payments.filter((p) => p.jobId === job.id);
   const lines: CostLine[] = [];
   const notes: string[] = [];
-  const reliable = job.quotedValue > 0;
+  const reliable = c.agreed !== null;
   if (!reliable) return { lines, notes: ["There's no agreed price on this project, so Bob can't build a reliable summary. Leave costs out, or enter figures for this report."], reliable };
+  const incVat = c.vat === "inc_vat";
 
-  lines.push({ key: "agreed", label: "Agreed price", amount: round2(job.quotedValue), note: "as quoted" });
+  lines.push({ key: "agreed", label: "Agreed price", amount: c.agreed!, note: incVat ? "including VAT" : "as quoted" });
   for (const v of variations) {
     const billed = v.invoiceId ? data.invoices.find((i) => i.id === v.invoiceId) : undefined;
-    lines.push({ key: `var_${v.id}`, label: `Extra: ${v.description}`, amount: round2(v.amount), note: [VAT_NOTE[v.amountsAre], billed ? `billed on ${billed.number ?? "an invoice"}` : ""].filter(Boolean).join(" · ") });
+    lines.push({ key: `var_${v.id}`, label: `Extra: ${v.description}`, amount: extraGross(v, data.finance), note: [incVat ? (v.amountsAre === "no_vat" ? "no VAT" : "including VAT") : VAT_NOTE[v.amountsAre], billed ? `billed on ${billed.number ?? "an invoice"}` : ""].filter(Boolean).join(" · ") });
   }
   if (variations.length) {
-    const plusVat = variations.some((v) => v.amountsAre === "exclusive");
-    lines.push({ key: "total", label: "Total agreed", amount: round2(job.quotedValue + variations.reduce((s, v) => s + v.amount, 0)), note: plusVat ? "VAT on extras marked plus VAT is added when invoiced" : undefined, strong: true });
+    const plusVat = !incVat && variations.some((v) => v.amountsAre === "exclusive");
+    lines.push({ key: "total", label: "Total agreed", amount: c.contract!, note: incVat ? "including VAT" : plusVat ? "VAT on extras marked plus VAT is added when invoiced" : undefined, strong: true });
   }
   const agreedTotal = lines.find((l) => l.key === "total")?.amount ?? lines[0].amount;
 
