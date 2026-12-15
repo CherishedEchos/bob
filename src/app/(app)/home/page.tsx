@@ -120,7 +120,7 @@ export default function HomePage() {
     {
       id: "pipeline",
       icon: TrendingUp,
-      label: "Sales pipeline",
+      label: "Tenders",
       value: String(pipeline.total),
       sub: pipeline.total ? "open enquiries and tenders" : "No open enquiries or tenders",
       status: pipeline.awaitingReply ? { tone: "warn", text: `${pipeline.awaitingReply} awaiting reply` } : undefined,
