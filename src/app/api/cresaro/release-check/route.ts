@@ -17,12 +17,12 @@ export const runtime = "nodejs";
 export const GET = authed(async (_req, ctx) => {
   if (!isPlatformAdmin(ctx)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const db = getDb();
-  const orgs = (db.prepare("SELECT id, name, config FROM orgs ORDER BY name").all() as { id: string; name: string; config: string }[]).map((o) => {
-    const c = JSON.parse(o.config) as { dataMode?: string; isDemo?: boolean; features?: Record<string, boolean>; finance?: { vatRegistered?: boolean | null; vatRate?: number | null; pricesAre?: string } };
+  const orgs = (db.prepare("SELECT id, config FROM orgs ORDER BY id").all() as { id: string; config: string }[]).map((o) => {
+    const c = JSON.parse(o.config) as { name?: string; dataMode?: string; isDemo?: boolean; features?: Record<string, boolean>; finance?: { vatRegistered?: boolean | null; vatRate?: number | null; pricesAre?: string } };
     const count = (t: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE org_id = ?`).get(o.id) as { n: number }).n;
     return {
       id: o.id,
-      name: o.name,
+      name: c.name ?? o.id,
       dataMode: c.dataMode ?? null,
       isDemo: !!c.isDemo,
       features: { projectLogistics: !!c.features?.projectLogistics, roughEstimates: !!c.features?.roughEstimates, conceptDesigns: !!c.features?.conceptDesigns },

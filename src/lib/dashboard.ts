@@ -10,7 +10,7 @@
 import type { Booking, Job, Snapshot } from "@/lib/types";
 import { invoiceBalance, isInvoiceOutstanding, isInvoiceOverdue, isOpenEnquiry, needsReply, todaysPriorities, type PriorityItem } from "@/lib/derive";
 import { bookingEndDate } from "@/lib/schedule";
-import { daysFromToday, todayKey } from "@/lib/utils";
+import { todayKey } from "@/lib/utils";
 import { addDays } from "@/lib/dates";
 import { onPricingStage, tenderStatusOf } from "@/components/pricing/stage";
 
@@ -114,7 +114,7 @@ export function needsAttention(data: GlanceData & Partial<Pick<Snapshot, "paymen
     const tasks = data.tasks.filter((t) => !t.done && t.relatedType === "job" && t.relatedId === j.id).length;
     const notOnSite = (data.materials ?? []).filter((m) => m.jobId === j.id && m.status !== "on_site").length;
     if (!tasks && !notOnSite) continue;
-    const past = daysFromToday(j.endDate!) < 0;
+    const past = j.endDate! < today; // the workspace's today, not the server clock
     const when = past ? `Scheduled to finish ${shortDate(j.endDate!)}` : j.endDate === today ? "Scheduled to finish today" : `Finishes ${shortDate(j.endDate!)}`;
     const open = [tasks ? plural(tasks, "open task") : "", notOnSite ? `${plural(notOnSite, "material")} not on site` : ""].filter(Boolean).join(", ");
     out.push({ kind: "finishing", id: `finish_${j.id}`, urgency: past ? 7 : 11, jobId: j.id, endDate: j.endDate!, title: j.title, detail: `${when} · ${open}` });
