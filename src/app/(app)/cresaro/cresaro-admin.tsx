@@ -146,6 +146,68 @@ function ConnectionTest() {
   );
 }
 
+type ReleaseCheck = {
+  commit: string | null;
+  previewWorkspaces: string[];
+  reports: { id: string; ranAt: string; commit: string | null; verdict: "preserved" | "review"; totals: { tables: number; before: number; after: number; missing: number; changed: number; added: number }; tables: { table: string; before: number; after: number; missing: number; changed: number; added: number; newColumns: string[] }[] }[];
+  workspaces: { id: string; name: string; dataMode: string | null; isDemo: boolean; features: { projectLogistics: boolean }; vat: { registered: boolean | null; rate: number | null; pricesAre: string | null }; records: Record<string, number> }[];
+};
+
+/** Record-preservation report from the last database upgrade, and each workspace's setup. */
+function ReleaseCheckPanel() {
+  const [d, setD] = React.useState<ReleaseCheck | null>(null);
+  React.useEffect(() => {
+    void fetch("/api/cresaro/release-check").then(async (r) => (r.ok ? setD((await r.json()) as ReleaseCheck) : undefined));
+  }, []);
+  if (!d) return null;
+  const last = d.reports[0];
+  const vat = (v: ReleaseCheck["workspaces"][number]["vat"]) => (v.registered === null ? "VAT not set" : v.registered ? `VAT ${v.rate ?? "?"}%${v.pricesAre ? `, prices ${v.pricesAre}` : ""}` : "Not VAT registered");
+  return (
+    <section className="space-y-3 rounded-2xl bg-surface p-4 text-[13.5px] ring-1 ring-line" aria-label="Release check">
+      <h2 className="text-[14px] font-semibold text-heading">Release check</h2>
+      {last ? (
+        <div className={cn("rounded-xl p-3", last.verdict === "preserved" ? "bg-surface-2 ring-1 ring-[color:var(--color-success)]" : "bg-surface-2 ring-1 ring-[color:var(--color-danger-fg)]")}>
+          <p className="font-semibold text-heading">{last.verdict === "preserved" ? "All existing records preserved" : "Needs review"}</p>
+          <p className="text-subtle">
+            Database upgrade on {new Date(last.ranAt).toLocaleString("en-GB")}
+            {last.commit ? ` (version ${last.commit.slice(0, 7)})` : ""}: {last.totals.before} records before, {last.totals.after} after · {last.totals.missing} missing · {last.totals.changed} changed · {last.totals.added} added, across {last.totals.tables} tables.
+          </p>
+          {last.tables.filter((t) => t.missing || t.changed || (t.added && (t.table === "orgs" || t.table === "users"))).map((t) => (
+            <p key={t.table} className="text-danger-fg">{t.table}: {t.missing} missing, {t.changed} changed, {t.added} added</p>
+          ))}
+          {last.tables.some((t) => t.before && t.newColumns.length) ? <p className="mt-1 text-subtle">New (empty) fields: {last.tables.filter((t) => t.before && t.newColumns.length).map((t) => `${t.table} (${t.newColumns.join(", ")})`).join("; ")}</p> : null}
+        </div>
+      ) : (
+        <p className="text-subtle">No database upgrade has run on this server since release checks were added.</p>
+      )}
+      <p className={d.previewWorkspaces.length ? "font-semibold text-danger-fg" : "text-subtle"}>
+        {d.previewWorkspaces.length ? `Fictional preview workspaces present: ${d.previewWorkspaces.join(", ")}` : "No fictional preview workspaces (Oakline, Kestrel) on this server."}
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[13px]">
+          <thead className="text-left text-subtle">
+            <tr><th className="py-1 pr-3 font-medium">Workspace</th><th className="py-1 pr-3 font-medium">Type</th><th className="py-1 pr-3 font-medium">Deliveries &amp; waste</th><th className="py-1 pr-3 font-medium">VAT</th><th className="py-1 pr-3 text-right font-medium">Projects</th><th className="py-1 pr-3 text-right font-medium">Invoices</th><th className="py-1 pr-3 text-right font-medium">Payments</th><th className="py-1 text-right font-medium">Files</th></tr>
+          </thead>
+          <tbody>
+            {d.workspaces.map((w) => (
+              <tr key={w.id} className="border-t border-line">
+                <td className="py-1 pr-3">{w.name}</td>
+                <td className="py-1 pr-3">{w.isDemo ? "Demo" : w.dataMode === "live" ? "Live" : "Sample"}</td>
+                <td className="py-1 pr-3">{w.features.projectLogistics ? "On" : "Off"}</td>
+                <td className="py-1 pr-3">{vat(w.vat)}</td>
+                <td className="py-1 pr-3 text-right tabular-nums">{w.records.projects}</td>
+                <td className="py-1 pr-3 text-right tabular-nums">{w.records.invoices}</td>
+                <td className="py-1 pr-3 text-right tabular-nums">{w.records.payments}</td>
+                <td className="py-1 text-right tabular-nums">{w.records.files}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 export default function CresaroAdmin() {
   const { org } = useStore();
   const [orgId, setOrgId] = React.useState<string>("");
@@ -248,6 +310,8 @@ export default function CresaroAdmin() {
           </table>
         </div>
       </section>
+
+      <ReleaseCheckPanel />
 
       <section className="space-y-2 rounded-2xl bg-surface p-4 text-[13.5px] ring-1 ring-line">
         <h2 className="text-[14px] font-semibold text-heading">Engine</h2>

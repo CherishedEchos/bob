@@ -16,7 +16,7 @@ import { ArrowLeft, Search } from "lucide-react";
 import { useStore } from "@/lib/store/store";
 import { jobFinancials, projectValue, valueLabel, type JobFinancials } from "@/lib/job-financials";
 import { JobStatusBadge } from "@/components/common/status";
-import { JOB_STATUS_LABEL, invoiceBalance, invoiceStatusLabel, isInvoiceOutstanding } from "@/lib/derive";
+import { JOB_STATUS_LABEL, invoiceStatusLabel } from "@/lib/derive";
 import { cn, formatDateKey, gbp } from "@/lib/utils";
 import { EmptyState, Tabs } from "@/components/common/bits";
 import { Input } from "@/components/ui/input";
@@ -49,9 +49,8 @@ function useProjectRows() {
         .filter((j) => !j.deletedAt && j.status !== "lost" && j.status !== "quoted")
         .map((j) => {
           const fin = jobFinancials(j, { ...data, finance: org.finance });
-          const invoices = data.invoices.filter((i) => i.jobId === j.id && i.status !== "void");
-          const owed = invoices.filter(isInvoiceOutstanding).reduce((s, i) => s + invoiceBalance(i), 0);
-          return { job: j, fin, invoiced: invoices.filter((i) => i.status !== "draft").reduce((s, i) => s + i.total, 0), owed };
+          // Read from the one commercial calculation, so Money agrees with the project page and Ask Bob.
+          return { job: j, fin, invoiced: fin.position.invoiced, owed: fin.position.invoicesOutstanding };
         }),
     [data, org.finance],
   );
