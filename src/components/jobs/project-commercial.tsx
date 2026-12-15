@@ -41,7 +41,9 @@ function Figure({ label, value, size, tone, testId, note }: { label: React.React
   );
 }
 
-const vatNote = (c: CommercialPosition) => (c.vat === "inc_vat" ? `Inc. VAT at ${c.vatRate}%` : c.vat === "no_vat" ? "No VAT" : "VAT not set up");
+const vatNote = (c: CommercialPosition) => (c.vat === "inc_vat" ? `Inc. VAT at ${c.vatRate}%` : c.vat === "no_vat" ? "No VAT" : <span className="font-medium text-warn-fg">VAT unconfirmed</span>);
+/** Under a figure whose VAT treatment isn't confirmed. */
+const unconfirmed = (c: CommercialPosition, v: number | null) => (c.vat === "unconfirmed" && v !== null ? <span className="text-warn-fg">VAT unconfirmed</span> : undefined);
 
 /* --------------------------------- Contract -------------------------------- */
 
@@ -54,12 +56,12 @@ function ContractPanel({ job: j, c, onRecordValue }: { job: Job; c: CommercialPo
       <SectionHead title="Contract" meta={<span data-testid="vat-basis">{vatNote(c)}</span>} action={!c.contractConfirmed && onRecordValue ? <button type="button" className={BTN_DARK} onClick={onRecordValue} data-testid="record-value"><Plus className="size-3.5" aria-hidden /> Record original value</button> : null} />
       <div className="@container">
         <div className="grid grid-cols-3 gap-3 @[24rem]:gap-5">
-          <Figure size={size} label="Contract value" testId="contract" tone={c.contract === null ? "muted" : undefined} value={c.contract === null ? "Not confirmed" : gbp(c.contract)} />
+          <Figure size={size} label="Contract value" testId="contract" tone={c.contract === null ? "muted" : undefined} value={c.contract === null ? "Not confirmed" : gbp(c.contract)} note={unconfirmed(c, c.contract)} />
           <Figure size={size} label={<><span aria-hidden className="size-1.5 rounded-full bg-paid" />Received</>} testId="received" tone={c.paymentsCount ? "paid" : undefined} value={c.paymentsCount ? gbp(c.received) : <span className="text-subtle">£0</span>} />
           {c.paidInFull ? (
             <Figure size={size} label={<><span className="@[26rem]:hidden">Remaining</span><span className="hidden @[26rem]:inline">Remaining balance</span></>} testId="paid-in-full" value={<span className="inline-flex items-center gap-1 text-paid"><Check className="size-[0.85em]" aria-hidden />£0</span>} />
           ) : (
-            <Figure size={size} label={<><span className="@[26rem]:hidden">Remaining</span><span className="hidden @[26rem]:inline">Remaining balance</span></>} testId="remaining" tone={c.remaining === null ? "muted" : undefined} value={c.remaining === null ? "Can't be calculated" : gbp(c.remaining)} />
+            <Figure size={size} label={<><span className="@[26rem]:hidden">Remaining</span><span className="hidden @[26rem]:inline">Remaining balance</span></>} testId="remaining" tone={c.remaining === null ? "muted" : undefined} value={c.remaining === null ? "Can't be calculated" : gbp(c.remaining)} note={unconfirmed(c, c.remaining)} />
           )}
         </div>
       </div>
@@ -73,7 +75,7 @@ function ContractPanel({ job: j, c, onRecordValue }: { job: Job; c: CommercialPo
         <div>
           <Line label="Original agreed value" testId="original-value" value={c.agreed === null ? <span className="font-medium text-warn-fg">Not recorded</span> : gbp(c.agreed)} />
           <Line label={c.extrasCount ? `Approved extras (${c.extrasCount})` : "Approved extras"} value={c.extras ? `+ ${gbp(c.extras)}` : "None"} />
-          <Line label="Total contract value" strong value={c.contract === null ? <span className="font-medium text-warn-fg">Not confirmed</span> : gbp(c.contract)} />
+          <Line label={c.vat === "unconfirmed" && c.contract !== null ? "Total contract value (VAT unconfirmed)" : "Total contract value"} strong value={c.contract === null ? <span className="font-medium text-warn-fg">Not confirmed</span> : gbp(c.contract)} />
           {c.contractVat !== null && c.contractNet !== null ? <Line muted label="Of which VAT" value={`${gbp(c.contractVat)} · ${gbp(c.contractNet)} ex VAT`} /> : null}
         </div>
         <div>
@@ -84,7 +86,7 @@ function ContractPanel({ job: j, c, onRecordValue }: { job: Job; c: CommercialPo
         </div>
       </dl>
 
-      {!c.contractConfirmed || c.pending.count || c.overpaid || c.vat === "not_set_up" ? (
+      {!c.contractConfirmed || c.pending.count || c.overpaid || c.vat === "unconfirmed" ? (
         <div className="mt-3 flex flex-col gap-1.5 border-t border-line pt-3 text-[13px] leading-snug text-muted-foreground">
           {!c.contractConfirmed ? (
             <p data-testid="value-missing">
@@ -98,7 +100,7 @@ function ContractPanel({ job: j, c, onRecordValue }: { job: Job; c: CommercialPo
             </p>
           ) : null}
           {c.overpaid ? <p className="font-medium text-warn-fg">{gbp(c.overpaid)} more received than the contract value</p> : null}
-          {c.vat === "not_set_up" ? <p className="text-subtle">VAT isn&apos;t set up in Settings, so figures are as entered.</p> : null}
+          {c.vat === "unconfirmed" ? <p className="text-subtle" data-testid="vat-unconfirmed">VAT isn&apos;t confirmed in Settings, so nothing is assumed: amounts are as entered with no VAT added. Contract value and remaining balance are <span className="font-medium text-warn-fg">VAT unconfirmed</span>; payments received and invoices are as recorded.</p> : null}
         </div>
       ) : null}
       {j.depositRequired > 0 ? <DepositLine job={j} /> : null}
@@ -126,7 +128,7 @@ function RecordValueDialog({ job: j, onClose }: { job: Job; onClose: () => void 
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const fin = org.finance;
-  const basis = fin.vatRegistered === false ? "No VAT applies." : fin.vatRegistered && fin.vatRate ? (fin.pricesAre === "inclusive" ? `Enter it including VAT (${fin.vatRate}%), as your prices are quoted.` : `Enter it excluding VAT — Bob adds VAT at ${fin.vatRate}%, as your prices are quoted.`) : "VAT isn't set up in Settings, so it's taken as entered.";
+  const basis = fin.vatRegistered === false ? "No VAT applies." : fin.vatRegistered && fin.vatRate && fin.pricesAre ? (fin.pricesAre === "inclusive" ? `Enter it including VAT (${fin.vatRate}%), as your prices are quoted.` : `Enter it excluding VAT — Bob adds VAT at ${fin.vatRate}%, as your prices are quoted.`) : "VAT isn't confirmed in Settings, so it's recorded exactly as entered, with no VAT added.";
   const amount = Number(value.replace(/[£,\s]/g, ""));
   const preview = Number.isFinite(amount) && amount > 0 ? commercialPosition({ ...j, quotedValue: amount }, { ...data, finance: fin }) : null;
   const save = async () => {

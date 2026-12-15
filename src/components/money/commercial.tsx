@@ -35,9 +35,9 @@ export function VatNote() {
   const text =
     f.vatRegistered === false
       ? "Not VAT registered — amounts have no VAT."
-      : f.vatRegistered
+      : f.vatRegistered && f.vatRate && f.pricesAre
         ? `Contract values, payments and invoices include VAT at ${f.vatRate ?? 0}% — each extra uses its own VAT treatment. Costs are as recorded; figures after costs are ex VAT.`
-        : "VAT isn't set up in Settings yet — amounts are shown as entered.";
+        : "VAT unconfirmed — Settings doesn't yet say whether you're VAT registered or how prices are quoted, so nothing is assumed: contract values and balances are as entered with no VAT added. Payments and invoices are as recorded; each extra shows its own VAT treatment.";
   return <p className="text-[13.5px] text-subtle">{text}</p>;
 }
 
@@ -83,7 +83,7 @@ export function CommercialOverview() {
   return (
     <div className="flex flex-col gap-4">
       <section aria-label="Commercial summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Figure label="Total contract value" value={gbp(sum((r) => r.fin.contractValue))} sub={`${org.finance.vatRegistered && org.finance.vatRate ? "Inc. VAT · " : ""}original + approved extras${unpriced ? ` · ${unpriced} not confirmed` : ""}`} />
+        <Figure label="Total contract value" value={gbp(sum((r) => r.fin.contractValue))} sub={`${org.finance.vatRegistered && org.finance.vatRate && org.finance.pricesAre ? "Inc. VAT · " : org.finance.vatRegistered === false ? "" : "VAT unconfirmed · "}original + approved extras${unpriced ? ` · ${unpriced} not confirmed` : ""}`} />
         <Figure label="Recorded costs" value={gbp(sum((r) => r.fin.costs.total))} sub={noCosts ? `${noCosts} project${noCosts === 1 ? "" : "s"} with no costs recorded` : "Costs and supplier bills"} />
         <Figure label="Outstanding invoices" value={gbp(sum((r) => r.owed))} sub="Sent and not yet paid" />
         <Figure label="Payments received" value={gbp(sum((r) => r.fin.received))} tone="good" sub="Against these projects" />

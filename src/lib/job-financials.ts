@@ -18,7 +18,12 @@
  *  - Costs to date are recorded costs (expenses + supplier bills) as entered; profit is measured against the
  *    ex-VAT contract value, since VAT isn't the business's income.
  *
- * Not VAT registered (or 0%): figures as entered, labelled "No VAT". VAT not set up: as entered, labelled so.
+ * Not VAT registered (or 0%): figures as entered, labelled "No VAT".
+ * VAT unconfirmed — "VAT registered?" is Not set, or registered without a rate or without saying whether prices
+ * are plus VAT or including VAT: nothing is assumed either way. Amounts are shown exactly as entered, VAT is never
+ * added, and figures that depend on the contract's VAT treatment (contract value, remaining balance, not yet
+ * invoiced, extras) are marked "VAT unconfirmed". Payments received and invoice totals are confirmed amounts as
+ * recorded. Each extra's own recorded VAT treatment is kept and shown beside it.
  * Missing information is never treated as zero. Stored invoice and payment amounts are never altered.
  * Internal only: never used for anything a customer sees. Finance permission is enforced by the callers.
  */
@@ -32,7 +37,18 @@ export type FinancialData = { variations: Variation[]; payments: Payment[]; expe
 
 /* ----------------------------------- VAT ----------------------------------- */
 
-const vatRate = (finance?: Org["finance"]) => (finance?.vatRegistered && finance.vatRate ? finance.vatRate : 0);
+/**
+ * VAT is applied only when the workspace has confirmed all three: it's registered, the rate, and whether its prices
+ * are plus VAT or including VAT. Anything less is "unconfirmed" and amounts are taken exactly as entered.
+ */
+const vatRate = (finance?: Org["finance"]) => (finance?.vatRegistered && finance.vatRate && finance.pricesAre ? finance.vatRate : 0);
+
+/** How a workspace's figures stand on VAT: included, not applicable, or not confirmed (nothing assumed). */
+export function vatBasis(finance?: Org["finance"]): VatBasis {
+  if (vatRate(finance) > 0) return "inc_vat";
+  if (finance?.vatRegistered === false || (finance?.vatRegistered && finance.vatRate === 0)) return "no_vat";
+  return "unconfirmed";
+}
 
 /**
  * An extra on the same basis as project prices (Settings → "prices are"), so an extra entered "incl. VAT" on a
@@ -41,7 +57,7 @@ const vatRate = (finance?: Org["finance"]) => (finance?.vatRegistered && finance
 export function extraOnBasis(v: Pick<Variation, "amount" | "amountsAre">, finance?: Org["finance"]): number {
   const rate = vatRate(finance);
   if (!rate || v.amountsAre === "no_vat") return v.amount;
-  const basis = finance?.pricesAre === "inclusive" ? "inclusive" : "exclusive";
+  const basis = finance!.pricesAre === "inclusive" ? "inclusive" : "exclusive";
   if (v.amountsAre === basis) return v.amount;
   return r2(basis === "exclusive" ? v.amount / (1 + rate / 100) : v.amount * (1 + rate / 100));
 }
@@ -67,10 +83,10 @@ export function approvedExtras(jobId: string, variations: Variation[], finance?:
 
 /* ---------------------------- Commercial position --------------------------- */
 
-export type VatBasis = "inc_vat" | "no_vat" | "not_set_up";
+export type VatBasis = "inc_vat" | "no_vat" | "unconfirmed";
 export interface CommercialPosition {
   vat: VatBasis;
-  /** "inc VAT", "No VAT" or "VAT not set up": shown beside the figures. */
+  /** "inc VAT", "No VAT" or "VAT unconfirmed": shown beside the figures. */
   vatLabel: string;
   vatRate: number | null;
   /** Original agreed value (customer-facing), or null when it was never recorded. */
@@ -116,7 +132,7 @@ export interface CommercialPosition {
 export function commercialPosition(job: Pick<Job, "id" | "quotedValue" | "status">, data: FinancialData): CommercialPosition {
   const fin = data.finance;
   const rate = vatRate(fin);
-  const vat: VatBasis = rate > 0 ? "inc_vat" : fin?.vatRegistered === false || (fin?.vatRegistered && fin.vatRate === 0) ? "no_vat" : "not_set_up";
+  const vat = vatBasis(fin);
   const inclusive = fin?.pricesAre === "inclusive";
   const priceRecorded = job.quotedValue > 0;
   const agreed = !priceRecorded ? null : rate && !inclusive ? r2(job.quotedValue * (1 + rate / 100)) : r2(job.quotedValue);
@@ -150,7 +166,7 @@ export function commercialPosition(job: Pick<Job, "id" | "quotedValue" | "status
 
   return {
     vat,
-    vatLabel: vat === "inc_vat" ? "inc VAT" : vat === "no_vat" ? "No VAT" : "VAT not set up",
+    vatLabel: vat === "inc_vat" ? "inc VAT" : vat === "no_vat" ? "No VAT" : "VAT unconfirmed",
     vatRate: rate || null,
     agreed,
     agreedNet,

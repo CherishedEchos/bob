@@ -39,7 +39,8 @@ export function ExtrasPanel({ job, startAdding }: { job: Job; startAdding?: numb
   const { data, can, org } = useStore();
   const list = data.variations.filter((v) => v.jobId === job.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const sum = extrasSummary(job, data.variations, org.finance);
-  const defaultVat: Variation["amountsAre"] = org.finance.vatRegistered === false ? "no_vat" : org.finance.pricesAre === "inclusive" ? "inclusive" : org.finance.vatRegistered ? "exclusive" : "no_vat";
+  // From Settings when it's known; otherwise nothing is pre-selected and the form asks (never assumed).
+  const defaultVat: Variation["amountsAre"] | "" = org.finance.vatRegistered === false ? "no_vat" : org.finance.vatRegistered && org.finance.pricesAre ? org.finance.pricesAre : "";
   const [adding, setAdding] = React.useState(false);
   const write = can("quotes.write");
   // "+ Add → Extra" on the project page opens the form straight away.
@@ -82,9 +83,9 @@ export function ExtrasPanel({ job, startAdding }: { job: Job; startAdding?: numb
   );
 }
 
-function AddExtra({ job, defaultVat, onDone }: { job: Job; defaultVat: Variation["amountsAre"]; onDone: () => void }) {
+function AddExtra({ job, defaultVat, onDone }: { job: Job; defaultVat: Variation["amountsAre"] | ""; onDone: () => void }) {
   const { actions, refresh } = useStore();
-  const [v, setV] = React.useState({ description: "", amount: "", amountsAre: defaultVat, note: "", status: "proposed" as Variation["status"], approvalVia: "phone" as ApprovalVia, decisionNote: "" });
+  const [v, setV] = React.useState({ description: "", amount: "", amountsAre: defaultVat as Variation["amountsAre"] | "", note: "", status: "proposed" as Variation["status"], approvalVia: "phone" as ApprovalVia, decisionNote: "" });
   const [photo, setPhoto] = React.useState<File | null>(null);
   const [progress, setProgress] = React.useState<number | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -100,7 +101,7 @@ function AddExtra({ job, defaultVat, onDone }: { job: Job; defaultVat: Variation
       await refresh();
     }
     const r = await actions.run("saveVariation", {
-      input: { jobId: job.id, description: v.description, amount: v.amount, amountsAre: v.amountsAre, note: v.note, fileId, status: v.status, approvalVia: v.status === "proposed" ? undefined : v.approvalVia, decisionNote: v.status === "proposed" ? undefined : v.decisionNote },
+      input: { jobId: job.id, description: v.description, amount: v.amount, amountsAre: v.amountsAre || undefined, note: v.note, fileId, status: v.status, approvalVia: v.status === "proposed" ? undefined : v.approvalVia, decisionNote: v.status === "proposed" ? undefined : v.decisionNote },
     });
     if (!r.ok) return setErrors(r.errors as Record<string, string>);
     toast(v.status === "approved" ? "Extra added and approval recorded" : v.status === "declined" ? "Extra added as declined" : "Extra added as proposed");
@@ -121,8 +122,9 @@ function AddExtra({ job, defaultVat, onDone }: { job: Job; defaultVat: Variation
       <Field label="Amount (£)" htmlFor="ex-amt" error={errors.amount}>
         <Input id="ex-amt" inputMode="decimal" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} placeholder="450" />
       </Field>
-      <Field label="VAT" htmlFor="ex-vat">
+      <Field label="VAT" htmlFor="ex-vat" error={errors.amountsAre}>
         <NativeSelect id="ex-vat" value={v.amountsAre} onChange={(e) => setV({ ...v, amountsAre: e.target.value as Variation["amountsAre"] })}>
+          {v.amountsAre === "" ? <option value="">Choose — is it plus VAT, including VAT, or no VAT?</option> : null}
           <option value="no_vat">No VAT</option>
           <option value="inclusive">Including VAT</option>
           <option value="exclusive">Plus VAT</option>

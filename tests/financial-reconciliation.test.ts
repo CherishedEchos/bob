@@ -82,8 +82,8 @@ describe("VAT treatment", () => {
     expect(c).toMatchObject({ vat: "no_vat", agreed: 8000, extras: 500, contract: 8500, remaining: 6500, contractVat: null });
   });
 
-  it("VAT not set up: as entered, labelled so", () => {
-    expect(commercialPosition(job(), data()).vatLabel).toBe("VAT not set up");
+  it("VAT unconfirmed: as entered, labelled so", () => {
+    expect(commercialPosition(job(), data()).vatLabel).toBe("VAT unconfirmed");
   });
 });
 

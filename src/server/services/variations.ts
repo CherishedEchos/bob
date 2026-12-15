@@ -29,7 +29,7 @@ const input = z.object({
   jobId: z.string().min(3).max(80),
   description: z.string().trim().min(3, "Say what changed").max(200),
   amount: z.coerce.number().positive("Enter the amount").max(1_000_000),
-  amountsAre: z.enum(["inclusive", "exclusive", "no_vat"]),
+  amountsAre: z.enum(["inclusive", "exclusive", "no_vat"], { error: "Say whether the amount is plus VAT, including VAT, or no VAT" }),
   status: z.enum(["proposed", "approved", "declined"]).default("approved"),
   invoiceId: z.string().max(80).optional().or(z.literal("")).transform((v) => v || undefined),
   note: z.string().trim().max(1000).optional().or(z.literal("")).transform((v) => v || undefined),

@@ -340,7 +340,7 @@ function CommercialPanel({ job: j, onSection }: { job: Job; onSection: (s: Proje
   const pct = c.contract && c.contract > 0 ? Math.min(100, (c.received / c.contract) * 100) : 0;
   const longest = Math.max(...[c.contract, c.received, c.remaining].map((v) => (v === null ? 0 : gbp(v).length)));
   const size = FIGURE_SIZE[longest <= 7 ? 0 : longest <= 8 ? 1 : 2];
-  const vatNote = c.vat === "inc_vat" ? "Inc. VAT" : c.vat === "no_vat" ? "No VAT" : "VAT not set up";
+  const vatNote = c.vat === "inc_vat" ? "Inc. VAT" : c.vat === "no_vat" ? "No VAT" : <span className="font-medium text-warn-fg">VAT unconfirmed</span>;
   return (
     <section className={CARD} aria-label="Commercial" data-testid="commercial-summary">
       <SectionHead
@@ -372,7 +372,7 @@ function CommercialPanel({ job: j, onSection }: { job: Job; onSection: (s: Proje
         <span>{c.extras ? `Includes ${plural(c.extrasCount, "approved extra")} · ${gbp(c.extras)}` : c.contract !== null ? "No extras" : "Add the agreed value in Commercial & extras"}</span>
         <span>{c.paidInFull ? <span className="font-medium text-paid">Paid in full</span> : c.paymentsCount ? `${plural(c.paymentsCount, "payment")} · ${Math.round(pct)}%` : "No payments yet"}</span>
       </div>
-      {c.overpaid || c.pending.count || c.vat === "not_set_up" ? (
+      {c.overpaid || c.pending.count || c.vat === "unconfirmed" ? (
         <div className="mt-3 flex flex-col gap-1 border-t border-line pt-3 text-[12.5px] text-muted-foreground">
           {c.overpaid ? <p className="font-medium text-warn-fg">{gbp(c.overpaid)} more received than the contract value</p> : null}
           {c.pending.count ? (
@@ -380,7 +380,7 @@ function CommercialPanel({ job: j, onSection }: { job: Job; onSection: (s: Proje
               <span className="font-medium text-heading">{plural(c.pending.count, "extra")} awaiting approval</span> · {gbp(c.pending.amount)}, not included
             </p>
           ) : null}
-          {c.vat === "not_set_up" ? <p className="text-subtle">VAT isn&apos;t set up in Settings, so figures are as entered.</p> : null}
+          {c.vat === "unconfirmed" ? <p className="text-subtle" data-testid="vat-unconfirmed">VAT isn&apos;t confirmed in Settings, so nothing is assumed: amounts are as entered with no VAT added. Contract value and remaining balance are <span className="font-medium text-warn-fg">VAT unconfirmed</span>; payments received and invoices are as recorded.</p> : null}
         </div>
       ) : null}
     </section>

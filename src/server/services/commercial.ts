@@ -65,7 +65,7 @@ export function commercialFigures(r: CommercialRow) {
     project: job.title,
     customer: job.customerName,
     status: JOB_STATUS_LABEL[job.status],
-    vat_basis: fin.position.vat === "inc_vat" ? `Figures include VAT at ${fin.position.vatRate}%` : fin.position.vat === "no_vat" ? "No VAT" : "VAT not set up — figures as entered",
+    vat_basis: fin.position.vat === "inc_vat" ? `Figures include VAT at ${fin.position.vatRate}%` : fin.position.vat === "no_vat" ? "No VAT" : "VAT unconfirmed — the business hasn't said whether it's VAT registered or how its prices are quoted, so amounts are exactly as entered with no VAT added. Say the contract value and remaining balance are VAT unconfirmed; payments and invoice totals are as recorded. Never assume VAT is or isn't included.",
     original_contract_value: fin.priceRecorded ? fin.price : "Not recorded",
     approved_extras: fin.approvedVariations,
     approved_extras_count: fin.position.extrasCount,

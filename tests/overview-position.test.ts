@@ -57,9 +57,9 @@ describe("commercial position (inc VAT)", () => {
     expect(c.remaining).toBe(700);
   });
 
-  it("VAT not set up: as entered and labelled so", () => {
+  it("VAT unconfirmed: as entered and labelled so", () => {
     const c = commercialPosition(job, { ...base, finance: { vatRegistered: null, vatRate: null, defaultPaymentTermsDays: 14 } });
-    expect(c.vat).toBe("not_set_up");
+    expect(c.vat).toBe("unconfirmed");
     expect(c.contract).toBe(1000);
   });
 
