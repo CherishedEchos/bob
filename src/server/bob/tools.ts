@@ -340,7 +340,7 @@ const readTools: ReadTool<unknown>[] = [
     kind: "read",
     name: "get_commercial_overview",
     description:
-      "Project commercial figures, exactly as Money → Commercial overview shows them: base contract value, approved extras, total agreed value, recorded costs (by type, with missing types), amount invoiced, payments received, outstanding, and the position (remaining contract value after recorded costs for live projects; actual or provisional gross profit for completed ones). Use for 'what's costing us the most', 'how much have we spent on Copthorne', 'most profitable completed projects', 'commercial overview for the kitchen renovation'. Pass query (project, customer or town) for one project; sort_by costs or profit for rankings; scope live/completed/all.",
+      "Project commercial figures, exactly as Money and the project's Commercial & extras tab show them: original agreed value, approved extras, contract value (only when the original value is recorded — never present extras alone as the contract), pending extras separately, recorded costs (by type, with missing types), amount invoiced, payments received, outstanding, and the position (remaining contract value after recorded costs for live projects; actual or provisional gross profit for completed ones). Use for 'what's costing us the most', 'how much have we spent on Copthorne', 'most profitable completed projects', 'commercial overview for the kitchen renovation'. Pass query (project, customer or town) for one project; sort_by costs or profit for rankings; scope live/completed/all.",
     permission: "finance.read",
     schema: z.object({
       query: z.string().min(2).max(200).optional(),
