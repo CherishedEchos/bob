@@ -62,7 +62,9 @@ void zlib;
   check(1, 'Typing and speaking are both offered', (await luke.getByPlaceholder(/Type to Bob/).isVisible()) && (await luke.getByRole('button', { name: /talk to Bob|Tap to talk|Talk to Bob/ }).first().isVisible()));
   await shot(luke, 'desk-1440-ask-bob');
   await luke.goto(BASE + '/enquiries?tab=quote');
-  check(1, 'Jobs to quote opens the To quote view', await luke.getByRole('tab', { name: /To quote/, selected: true }).first().waitFor({ timeout: 15000 }).then(() => true, () => false));
+  // Enquiries redesign: "To quote" is now a stage filter inside In progress; old ?tab=quote links still land there.
+  check(1, 'Jobs to quote opens the To quote view', await luke.getByRole('tab', { name: /In progress/, selected: true }).first().waitFor({ timeout: 15000 }).then(async () => { await luke.getByRole('button', { name: /^Filters \(1 on\)/ }).click(); return (await luke.getByRole('dialog', { name: 'Filters' }).locator('button[aria-pressed="true"]', { hasText: 'To quote' }).count()) === 1; }, () => false));
+  await luke.keyboard.press('Escape');
   await luke.goto(BASE + '/week');
   check(1, 'Direct link /week opens the Diary', await luke.getByRole('heading', { name: 'Diary', level: 1 }).waitFor().then(() => true, () => false));
   const diaryText = await luke.locator('main').innerText();

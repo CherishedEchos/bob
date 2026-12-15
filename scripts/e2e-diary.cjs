@@ -99,7 +99,8 @@ const dayCols = (p) => p.getByRole('region', { name: 'Calendar', exact: true }).
   // 4. Location first, project underneath.
   const s0 = await snap(luke);
   const sophie = s0.jobs.find((j) => /Kitchen refit/.test(j.title));
-  const block = diary.getByRole('button', { name: /^Kitchen refit,/ }).first();
+  // The booking itself (not the dashed 'Unassigned' plan marker for the same project).
+  const block = diary.locator('button:not([data-unassigned-project])').and(diary.getByRole('button', { name: /^Kitchen refit,/ })).first();
   const lines = (await block.innerText()).split('\n').map((x) => x.trim()).filter(Boolean);
   const town = (sophie.siteAddress || sophie.address || '').split(',').map((x) => x.trim()).filter(Boolean).find((x) => lines[0] === x) || lines[0];
   check('Booking shows location first, then the project', lines[0] === town && lines.slice(1).some((l) => /Kitchen refit/.test(l)), lines.slice(0, 3).join(' / '));
@@ -213,16 +214,10 @@ const dayCols = (p) => p.getByRole('region', { name: 'Calendar', exact: true }).
   await diary.waitFor();
   check('Opening the Calendar again starts on Team · Week', (await luke.getByRole('radio', { name: 'Team' }).getAttribute('aria-checked')) === 'true' && (await luke.getByRole('radio', { name: 'Week' }).getAttribute('aria-checked')) === 'true');
 
-  // 10. Ask Bob bar: quiet until used.
-  const ask = luke.getByRole('textbox', { name: 'Ask Bob about your calendar' }).first();
-  check('Ask Bob bar with mic', await ask.isVisible() && await luke.getByRole('button', { name: 'Talk to Bob' }).first().isVisible());
-  const askBox = luke.getByRole('region', { name: 'Ask Bob about the calendar' }).first();
-  const quiet = (await askBox.getByRole('button').count());
-  await ask.focus();
-  await luke.waitForTimeout(300);
-  check('Suggestions only appear when opened', (await askBox.getByRole('button').count()) > quiet, `${quiet} → ${await askBox.getByRole('button').count()}`);
-  await luke.keyboard.press('Escape');
-  await luke.goto(BASE + '/week');
+  // 10. No separate Ask Bob bar in the Calendar header (approved simplification): Ask Bob stays in
+  //     the sidebar / phone microphone, which already know which page you're on.
+  check('No duplicate Ask Bob bar in the Calendar header', (await luke.getByRole('textbox', { name: 'Ask Bob about your calendar' }).count()) === 0);
+  check('Ask Bob still one tap away in the sidebar', (await luke.getByRole('link', { name: /Ask Bob/ }).or(luke.getByRole('button', { name: /Ask Bob/ })).count()) > 0);
 
   // 11. Drag the unassigned templating visit onto Ellie → saved, Ryan sees it.
   await diary.locator('button[draggable]').first().waitFor({ timeout: 30000 });
@@ -239,7 +234,7 @@ const dayCols = (p) => p.getByRole('region', { name: 'Calendar', exact: true }).
   const stair = s0.bookings.find((x) => x.id === 'n93_bk_smith_snag');
   const callumBusy = s0.bookings.find((x) => x.personIds.includes('n93_per_callum') && x.date >= s0.bookings.find((y) => y.id === 'n93_bk_sophie_fit').date && x.id !== 'n93_bk_smith_snag');
   const busyLabel = new Date(`${callumBusy.date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  await drag(luke, diary.getByRole('button', { name: /^Oak staircase/ }).first(), diary.getByRole('button', { name: `Book Callum Price on ${busyLabel}` }));
+  await drag(luke, diary.locator('button:not([data-unassigned-project])').and(diary.getByRole('button', { name: /^Oak staircase/ })).first(), diary.getByRole('button', { name: `Book Callum Price on ${busyLabel}` }));
   const dlg = luke.getByText('That would double-book someone');
   check('Moving onto a busy person asks first', await dlg.waitFor({ timeout: 20000 }).then(() => true, () => false));
   await luke.getByRole('button', { name: 'Leave it as it was' }).click();

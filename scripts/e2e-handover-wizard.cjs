@@ -32,10 +32,11 @@ const shot = (p, n) => p.screenshot({ path: path.join(OUT, `handover-${n}.png`) 
   await p.evaluate(() => fetch('/api/privacy/reset-sample', { method: 'POST' }));
 
   /* Job page: status + one button */
-  await p.goto(BASE + `/jobs/${JOB}?tab=handover`);
-  await p.getByText('Customer handover').waitFor({ timeout: 60000 });
-  check('Job page shows handover status: Not started', /Not started/.test(await p.locator('#job-tabpanel').innerText()));
-  await p.locator('#job-tabpanel').getByRole('link', { name: /Create handover report/ }).click();
+  // The project page's header carries the handover button (Create / Continue / View handover).
+  await p.goto(BASE + `/jobs/${JOB}`);
+  const start = p.getByRole('link', { name: /^Create handover/ }).filter({ visible: true }).first();
+  check('Job page shows handover status: Not started', await start.waitFor({ timeout: 60000 }).then(() => true, () => false));
+  await start.click();
   await p.waitForURL(`**/jobs/${JOB}/handover`, { timeout: 60000 });
   check('Opens its own page — no job profile underneath', !(await p.locator('#job-tabpanel').count()));
   check('No tab bar on the handover page', !(await p.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).count()));
