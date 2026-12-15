@@ -26,7 +26,8 @@ async function mark(p, marks) {
   for (const m of marks) {
     const loc = typeof m.loc === 'function' ? m.loc(p) : m.loc;
     const el = loc.first();
-    await el.waitFor({ timeout: 15000 });
+    // A marker whose control no longer exists is skipped (and reported) instead of stopping the run.
+    if (!(await el.waitFor({ timeout: 8000 }).then(() => true, () => false))) { console.warn(`  marker ${m.n} not found: ${loc}`); continue; }
     const b = await el.boundingBox();
     if (b) boxes.push({ ...b, n: m.n, pad: m.pad ?? 5 });
   }
@@ -127,13 +128,12 @@ const ops = (p, op, args) => p.evaluate(async ([op, args]) => (await fetch('/api
     { n: 2, loc: d.locator('main').getByRole('button', { name: 'Ask Bob' }) },
     { n: 3, loc: d.getByRole('region', { name: /Today's work|Next up/ }).or(d.locator('section[aria-labelledby="today-h"]')) },
     { n: 4, loc: d.locator('section[aria-labelledby="glance-h"]') },
-    { n: 5, loc: d.getByRole('region', { name: 'Quick actions' }).or(d.locator('section[aria-label="Quick actions"]')) },
   ]);
   await save(d, 'home');
 
   await d.locator('aside button[aria-haspopup="menu"]').click();
   await d.waitForTimeout(400);
-  await mark(d, [{ n: 1, loc: d.getByRole('menuitem', { name: /Help & user guide/ }) }, { n: 2, loc: d.getByRole('menuitem', { name: 'Settings' }) }, { n: 3, loc: d.getByRole('menuitem', { name: 'Sign out' }) }]);
+  await mark(d, [{ n: 1, loc: d.getByRole('menuitem', { name: /^Help$/ }) }, { n: 2, loc: d.getByRole('menuitem', { name: 'Settings' }) }, { n: 3, loc: d.getByRole('menuitem', { name: 'Sign out' }) }]);
   await save(d, 'account-menu', { clip: { x: 0, y: 420, width: 520, height: 480 } });
   await d.keyboard.press('Escape');
 
@@ -189,22 +189,22 @@ const ops = (p, op, args) => p.evaluate(async ([op, args]) => (await fetch('/api
   /* ---------- Jobs ---------- */
   await go(d, '/jobs');
   await mark(d, [
-    { n: 1, loc: d.getByRole('button', { name: /Add job/ }) },
-    { n: 2, loc: d.getByRole('tablist', { name: 'Jobs' }) },
-    { n: 3, loc: d.getByRole('searchbox', { name: 'Search jobs' }) },
+    { n: 1, loc: d.getByRole('button', { name: /New project/ }) },
+    { n: 2, loc: d.getByRole('tablist', { name: 'Projects' }) },
+    { n: 3, loc: d.getByRole('searchbox', { name: 'Search projects' }) },
   ]);
   await save(d, 'jobs');
   const job = 'rdg_job_kitchen_copthorne';
   await go(d, `/jobs/${job}`);
   await mark(d, [
-    { n: 1, loc: d.getByRole('combobox', { name: 'Job status' }).or(d.getByLabel('Job status')) },
+    { n: 1, loc: d.getByRole('combobox', { name: 'Project status' }).or(d.getByLabel('Project status')) },
     { n: 2, loc: d.getByRole('button', { name: 'Edit dates' }) },
     { n: 3, loc: d.getByRole('link', { name: /Directions/ }) },
     { n: 4, loc: d.locator('[aria-label="Quick actions"]') },
-    { n: 5, loc: d.getByRole('tablist', { name: 'Job sections' }) },
+    { n: 5, loc: d.getByRole('tablist', { name: 'Project sections' }) },
   ]);
   await save(d, 'job');
-  await d.locator('[aria-label="Quick actions"]').getByRole('button', { name: 'Add update' }).click();
+  await d.locator('[aria-label="Quick actions"]').getByRole('button', { name: /Project diary/ }).click();
   await d.getByRole('dialog').first().waitFor();
   await d.waitForTimeout(600);
   await save(d, 'add-update');
@@ -214,17 +214,17 @@ const ops = (p, op, args) => p.evaluate(async ([op, args]) => (await fetch('/api
 
   /* ---------- Materials, tasks ---------- */
   await go(d, '/materials');
-  await mark(d, [{ n: 1, loc: d.getByRole('button', { name: /Add material/ }) }, { n: 2, loc: d.getByRole('tablist', { name: 'Order status' }) }, { n: 3, loc: d.locator('main select').filter({ hasText: 'To order' }).first() }]);
+  await mark(d, [{ n: 1, loc: d.getByRole('button', { name: /New material/ }) }, { n: 2, loc: d.getByRole('tablist', { name: 'Order status' }) }, { n: 3, loc: d.locator('main select').filter({ hasText: 'To order' }).first() }]);
   await save(d, 'materials');
   await go(d, '/tasks');
-  await mark(d, [{ n: 1, loc: d.getByRole('button', { name: /Add task/ }) }, { n: 2, loc: d.locator('main button.row-secondary').first() }]);
+  await mark(d, [{ n: 1, loc: d.getByRole('button', { name: /New task/ }) }, { n: 2, loc: d.locator('main button.row-secondary').first() }]);
   await save(d, 'tasks');
 
   /* ---------- Customers, team, merchants ---------- */
   await go(d, '/customers');
-  await mark(d, [{ n: 1, loc: d.getByRole('button', { name: /Add customer/ }) }, { n: 2, loc: d.getByRole('tablist', { name: 'Customer type' }) }]);
+  await mark(d, [{ n: 1, loc: d.getByRole('button', { name: /New customer/ }) }, { n: 2, loc: d.getByRole('tablist', { name: 'Customer type' }) }]);
   await save(d, 'customers');
-  await d.getByRole('button', { name: /Add customer/ }).click();
+  await d.getByRole('button', { name: /New customer/ }).click();
   await d.getByRole('dialog').waitFor();
   await d.getByRole('radio', { name: 'Commercial' }).click();
   await d.getByLabel('Company name').fill('Hollybank Care Homes Ltd');
@@ -239,12 +239,12 @@ const ops = (p, op, args) => p.evaluate(async ([op, args]) => (await fetch('/api
   await save(d, 'merchants');
 
   /* ---------- Money ---------- */
-  await go(d, '/invoices');
+  await go(d, '/invoices?view=invoices');
   await mark(d, [
     { n: 1, loc: d.getByRole('region', { name: 'Headline figures' }) },
-    { n: 2, loc: d.getByRole('button', { name: /Create invoice/ }) },
+    { n: 2, loc: d.getByRole('button', { name: /New invoice/ }) },
     { n: 3, loc: d.getByRole('button', { name: /Record payment/ }) },
-    { n: 4, loc: d.getByRole('tab', { name: /Bills to pay/ }) },
+    { n: 4, loc: d.getByRole('tab', { name: /Bills & costs/ }) },
   ]);
   await save(d, 'money');
 
@@ -277,8 +277,8 @@ const ops = (p, op, args) => p.evaluate(async ([op, args]) => (await fetch('/api
 
   /* ---------- Help ---------- */
   await go(d, '/settings?open=help');
-  await d.getByRole('link', { name: /Open the user guide/ }).scrollIntoViewIfNeeded();
-  await mark(d, [{ n: 1, loc: d.getByRole('link', { name: /Open the user guide/ }) }]);
+  await d.getByRole('link', { name: /Open the full manual/ }).scrollIntoViewIfNeeded();
+  await mark(d, [{ n: 1, loc: d.getByRole('link', { name: /Open the full manual/ }) }]);
   await save(d, 'help');
 
   /* ---------- Phone ---------- */
