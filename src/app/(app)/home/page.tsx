@@ -13,7 +13,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRight, ArrowUpRight, CalendarClock, CalendarDays, CalendarOff, CheckCircle2, CheckSquare, ChevronRight, HardHat, Package, Play, PoundSterling, TrendingUp, Truck, UsersRound,
+  ArrowRight, ArrowUpRight, CalendarClock, CalendarDays, CalendarOff, Check, CheckCircle2, CheckSquare, ChevronRight, HardHat, Package, Play, PoundSterling, TrendingUp, Truck, UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import { useStore } from "@/lib/store/store";
@@ -24,8 +24,9 @@ import { addDays, formatTimeRange } from "@/lib/dates";
 import { byStartTime, jobTown, liveAbsence } from "@/lib/diary";
 import { bookingEndDate } from "@/lib/schedule";
 import { businessGlance, needsAttention, type AttentionItem } from "@/lib/dashboard";
-import type { Booking } from "@/lib/types";
-import { cn, gbp, todayKey } from "@/lib/utils";
+import type { Booking, Task } from "@/lib/types";
+import { cn, daysFromToday, gbp, todayKey } from "@/lib/utils";
+import { toast } from "@/components/ui/toaster";
 import { PeopleStack, jobTone } from "@/components/common/people";
 import { usePriorityAction } from "@/components/common/priority-card";
 import { firstName } from "@/components/diary/shared";
@@ -293,6 +294,9 @@ export default function HomePage() {
         </section>
 
         <div className="flex min-w-0 flex-col gap-6">
+          {/* Your to-do list: your own overdue / due-today tasks, ticked off in one tap (hidden when nothing is due) */}
+          <YourTodos />
+
           {/* Coming up: the next few days and holidays */}
           <section aria-labelledby="coming-h" className="panel overflow-hidden" data-testid="coming-up">
             <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5 sm:px-6">
@@ -600,6 +604,98 @@ function UpcomingLogistics() {
       ) : (
         <p className="px-5 py-4 text-[14.5px] text-subtle sm:px-6">No deliveries or collections in the next 7 days.</p>
       )}
+    </section>
+  );
+}
+
+/** Tasks for the signed-in person: assigned to their login, or to their Team entry. */
+function isMine(t: Task, userId: string, myPersonIds: Set<string>) {
+  return t.assignedUserId === userId || (!!t.assignedPersonId && myPersonIds.has(t.assignedPersonId));
+}
+
+/**
+ * "Your to-do list": up to three of the signed-in person's incomplete tasks that
+ * are overdue (oldest first) or due today, each ticked off in one tap with the
+ * same action as the Tasks page. Not shown at all when nothing is due.
+ */
+function YourTodos() {
+  const { data, user, can, actions } = useStore();
+  const [saving, setSaving] = React.useState<Set<string>>(() => new Set());
+  const [failed, setFailed] = React.useState<Set<string>>(() => new Set());
+  const myPersons = data.people.filter((p) => p.userId === user.id);
+  const myPersonIds = new Set(myPersons.map((p) => p.id));
+  const due = data.tasks
+    .filter((t) => !t.done && isMine(t, user.id, myPersonIds) && daysFromToday(t.dueDate) <= 0)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.createdAt.localeCompare(b.createdAt))
+    .slice(0, 3);
+  if (!due.length) return null;
+  const write = can("tasks.write");
+  const who = myPersons[0]?.id ?? user.id;
+  const mark = (set: React.Dispatch<React.SetStateAction<Set<string>>>, id: string, on: boolean) =>
+    set((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const complete = async (t: Task) => {
+    mark(setFailed, t.id, false);
+    mark(setSaving, t.id, true);
+    const r = await actions.setTaskDone(t.id, true);
+    mark(setSaving, t.id, false);
+    // Once saved the store drops the task from the list and the next one moves up.
+    if (r.ok) toast(`Done: ${t.title}`, "success");
+    else mark(setFailed, t.id, true);
+  };
+
+  return (
+    <section aria-labelledby="todo-h" className="panel overflow-hidden">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3 sm:px-6">
+        <h2 id="todo-h" className="t-section">
+          Your to-do list
+        </h2>
+        <Link href={`/tasks?who=${encodeURIComponent(who)}`} className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-subtle hover:bg-surface-2 hover:text-foreground">
+          View all <ArrowRight className="size-4" aria-hidden />
+        </Link>
+      </div>
+      <ul className="divide-y divide-line">
+        {due.map((t) => {
+          const overdue = daysFromToday(t.dueDate) < 0;
+          const busy = saving.has(t.id);
+          const error = failed.has(t.id);
+          return (
+            <li key={t.id} className="flex items-start gap-3 px-5 py-1.5 sm:px-6">
+              {write ? (
+                <button
+                  type="button"
+                  aria-label={`Complete: ${t.title}`}
+                  disabled={busy}
+                  onClick={() => void complete(t)}
+                  className="group -ml-2 grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-60"
+                >
+                  <span className={cn("grid size-6 place-items-center rounded-md ring-2 transition", busy ? "bg-emerald-600 text-white ring-emerald-600" : "bg-card text-transparent ring-[rgb(16_24_40/0.25)] group-hover:text-subtle group-hover:ring-emerald-600")}>
+                    <Check className="size-4" strokeWidth={3} aria-hidden />
+                  </span>
+                </button>
+              ) : null}
+              <div className="min-w-0 flex-1 py-2.5">
+                <p className="text-[16px] font-medium leading-snug text-heading">{t.title}</p>
+                {/* On a phone the label sits under the title so the wording gets the full width. */}
+                <p className={cn("mt-0.5 text-[14px] font-semibold sm:hidden", overdue ? "text-danger-fg" : "text-warn-fg")}>{overdue ? "Overdue" : "Due today"}</p>
+                {error ? (
+                  <p role="alert" className="mt-0.5 text-[14px] text-danger-fg">
+                    Couldn&apos;t save.{" "}
+                    <button type="button" onClick={() => void complete(t)} className="font-semibold underline underline-offset-2">
+                      Try again
+                    </button>
+                  </p>
+                ) : null}
+              </div>
+              <span className={cn("hidden shrink-0 py-2.5 text-[14px] font-semibold leading-snug sm:block", overdue ? "text-danger-fg" : "text-warn-fg")}>{overdue ? "Overdue" : "Due today"}</span>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
