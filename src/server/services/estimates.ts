@@ -10,6 +10,7 @@ import "server-only";
  *  - Turning one into a quote makes a DRAFT quote. Sending it is a separate,
  *    deliberate step (and only when every line is priced).
  */
+import { isPlatformAdmin } from "@/server/auth/platform";
 import { z } from "zod";
 import type { Enquiry, OrgConfig, Quote, RateCard, RoughEstimate } from "@/lib/types";
 import { can } from "@/lib/auth/permissions";
@@ -138,6 +139,11 @@ export function setPilotFeature(ctx: Ctx, feature: unknown, on: unknown): Result
   if (!can(ctx.role, "settings.manage")) return fail("forbidden", "Only the owner can switch pilot features on or off.");
   if (feature !== "roughEstimates" && feature !== "conceptDesigns" && feature !== "projectLogistics") return fail("invalid", "Unknown feature");
   const cfg = currentConfig(ctx);
+  // Project logistics (deliveries, waste collection, flooring roles) is part of a workspace's
+  // trade setup, decided by Cresaro. A workspace owner can switch it off, never on.
+  if (feature === "projectLogistics" && on === true && !cfg.features?.projectLogistics && !isPlatformAdmin(ctx)) {
+    return fail("forbidden", "Deliveries & waste collection isn't available for this workspace. Contact Cresaro if you need it.");
+  }
   const features = { ...cfg.features, [feature]: on === true };
   return tx(() => {
     writeConfig(ctx, { ...cfg, features });

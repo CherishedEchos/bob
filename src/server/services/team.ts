@@ -26,7 +26,7 @@ import { isPlatformAdminUser } from "@/server/auth/platform";
 import { latestDeliveries } from "@/server/mail";
 import { audit, getCustomer, getJob, listJobs } from "./records";
 import { ABSENCE_LABEL, absenceClashes, absenceWhen } from "./absences";
-import { LOGISTICS_LABEL, LOGISTICS_SHORT, anchorFor, earliestDate, logisticsBlockedReason } from "@/lib/logistics";
+import { LOGISTICS_LABEL, LOGISTICS_SHORT, anchorFor, earliestDate, logisticsBlockedReason, logisticsEnabled } from "@/lib/logistics";
 
 const now = () => new Date().toISOString();
 const INVITE_DAYS = 7;
@@ -46,12 +46,24 @@ export function listPeople(ctx: Ctx): Person[] {
   return scoped(ctx).list<Person>("people", { order: "archived_at IS NOT NULL, name" });
 }
 
+/**
+ * Delivery and waste-collection responsibilities belong to project logistics. A workspace
+ * without that feature never stores them, whatever the request contains; anything already
+ * saved is left exactly as it was.
+ */
+function withoutLogistics<T extends { responsibilities?: unknown }>(ctx: Ctx, data: T): T {
+  if (logisticsEnabled(ctx.org)) return data;
+  const { responsibilities: _ignored, ...rest } = data;
+  void _ignored;
+  return rest as T;
+}
+
 export function createPerson(ctx: Ctx, input: unknown): Result<Person> {
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const parsed = personInputSchema.safeParse(input);
   if (!parsed.success) return fail("invalid", "Check their details.", fieldErrors(parsed.error.issues));
-  const person: Person = { id: uid("per"), ...parsed.data, createdAt: now() };
+  const person: Person = { id: uid("per"), ...withoutLogistics(ctx, parsed.data), createdAt: now() };
   tx(() => {
     scoped(ctx).insert("people", person);
     audit(ctx, "team.person_added", `${person.name} added to the team (${person.kind === "subcontractor" ? "subcontractor" : "employee"})`, "person", person.id);
@@ -67,7 +79,7 @@ export function updatePerson(ctx: Ctx, id: string, input: unknown): Result<Perso
   const parsed = personInputSchema.safeParse(input);
   if (!parsed.success) return fail("invalid", "Check their details.", fieldErrors(parsed.error.issues));
   const u = tx(() => {
-    const out = scoped(ctx).update<Person>("people", id, { ...parsed.data, company: parsed.data.company ?? (null as unknown as undefined), trade: parsed.data.trade ?? (null as unknown as undefined), phone: parsed.data.phone ?? (null as unknown as undefined), email: parsed.data.email ?? (null as unknown as undefined) })!;
+    const out = scoped(ctx).update<Person>("people", id, { ...withoutLogistics(ctx, parsed.data), company: parsed.data.company ?? (null as unknown as undefined), trade: parsed.data.trade ?? (null as unknown as undefined), phone: parsed.data.phone ?? (null as unknown as undefined), email: parsed.data.email ?? (null as unknown as undefined) })!;
     audit(ctx, "team.person_updated", `${out.name}'s details updated`, "person", id);
     return out;
   });

@@ -810,8 +810,9 @@ export default function SettingsPage() {
  */
 function LogisticsSection() {
   const { org, can, actions } = useStore();
-  if (!can("settings.manage")) return null;
   const on = !!org.features?.projectLogistics;
+  // Only workspaces set up with project logistics see this; switching it on is a Cresaro decision.
+  if (!can("settings.manage") || !on) return null;
   return (
     <Section icon={Truck} title="Deliveries & waste collection" subtitle={on ? "On · booked from each project" : "Off"}>
       <label className="flex items-start gap-3 rounded-xl bg-surface-2 p-3.5">

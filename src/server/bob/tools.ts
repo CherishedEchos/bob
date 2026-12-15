@@ -33,6 +33,7 @@ import { detectInjection, wrapUntrusted } from "@/server/integrations/safety";
 import { resolveJobs } from "./resolve";
 import { COMMERCIAL_WORDING, commercialFigures, commercialRows } from "@/server/services/commercial";
 import { projectValue } from "@/lib/job-financials";
+import { logisticsEnabled } from "@/lib/logistics";
 import { workspaceReadTools } from "./tools-workspace";
 import { workspaceActionTools } from "./tools-actions";
 import { tenderActionTools, tenderReadTools } from "./tools-tenders";
@@ -1268,6 +1269,20 @@ const actionTools: ActionTool<any, any>[] = [
 
 export const TOOLS: Record<string, AnyTool> = Object.fromEntries([...readTools, ...workspaceReadTools, ...tenderReadTools, ...scheduleReadTools, ...actionTools, ...workspaceActionTools, ...tenderActionTools, ...scheduleActionTools].map((t) => [t.name, t]));
 
+/**
+ * Tools that belong to an optional workspace feature. When the feature is off the
+ * tool is neither offered to Claude nor run if asked for by name.
+ */
+const FEATURE_GATED: Record<string, (ctx: Ctx) => boolean> = {
+  get_logistics: (ctx) => logisticsEnabled(ctx.org),
+};
+
+/** Whether this workspace has the feature a tool belongs to (true for tools with no feature). */
+export function toolAvailable(ctx: Ctx, name: string): boolean {
+  const gate = FEATURE_GATED[name];
+  return gate ? gate(ctx) : true;
+}
+
 export function getTool(name: string): AnyTool | undefined {
   return TOOLS[name];
 }
@@ -1277,6 +1292,7 @@ export function runReadTool(ctx: Ctx, name: string, rawArgs: unknown): ReadResul
   const tool = TOOLS[name];
   if (!tool || tool.kind !== "read") return { ok: false, error: `Unknown tool ${name}`, data: null };
   if (!can(ctx.role, tool.permission)) return { ok: false, error: "Your account doesn't have access to that information.", data: null };
+  if (!toolAvailable(ctx, name)) return { ok: false, error: "That isn't switched on for this workspace.", data: null };
   const parsed = tool.schema.safeParse(rawArgs ?? {});
   if (!parsed.success) return { ok: false, error: `Invalid arguments: ${parsed.error.issues[0]?.message}`, data: null };
   return { ok: true, ...tool.run(ctx, parsed.data) };

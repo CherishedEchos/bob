@@ -33,7 +33,7 @@ import { listUpdates } from "@/server/services/updates";
 import { listReports, listReportVersions } from "@/server/services/handover-reports";
 import { morningBriefing } from "./briefing";
 import { findConflicts } from "@/lib/diary";
-import { logisticsFlags } from "@/lib/logistics";
+import { logisticsEnabled, logisticsFlags } from "@/lib/logistics";
 import { reviewRequestStatus } from "@/server/services/followups";
 import { resolveJobs } from "./resolve";
 import { commercialFigures, commercialRows } from "@/server/services/commercial";
@@ -52,13 +52,13 @@ function names(ctx: Ctx) {
   return { people, byId, jobs };
 }
 
-const personOut = (p: Person) => ({
+const personOut = (p: Person, logistics = false) => ({
   person_id: p.id,
   name: p.name,
   type: p.kind,
   trade: p.trade,
   company: p.company,
-  ...(p.responsibilities?.length ? { responsibilities: p.responsibilities.map((r) => (r === "waste" ? "waste_collection" : r)) } : {}),
+  ...(logistics && p.responsibilities?.length ? { responsibilities: p.responsibilities.map((r) => (r === "waste" ? "waste_collection" : r)) } : {}),
 });
 
 function bookingOut(b: Booking, day: string | undefined, jobs: Map<string, Job>, byId: Map<string, Person>) {
@@ -72,7 +72,7 @@ function bookingOut(b: Booking, day: string | undefined, jobs: Map<string, Job>,
     time: formatTimeRange(b.startTime, b.endTime),
     job_id: b.jobId || undefined,
     // What kind of booking this is: the project work itself, or its material delivery / waste collection.
-    type: b.kind === "delivery" ? "delivery" : b.kind === "waste" ? "waste_collection" : b.title ? "calendar_entry" : "installation",
+    type: b.kind === "delivery" ? "delivery" : b.kind === "waste" ? "waste_collection" : b.title ? "calendar_entry" : "project_work",
     ...(b.title ? { entry: b.title } : {}),
     job: j ? `${j.customerName} — ${j.title}` : b.title ? undefined : "Unknown project",
     town: j?.location,
@@ -131,7 +131,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
     kind: "read",
     name: "get_schedule",
     description:
-      "Calendar bookings (the scheduling calendar, sometimes called the diary) for a day or date range: who is working where, on which project, at what time, and any booking with nobody assigned (\"Unassigned\"). Each booking has a type: installation (the project work), delivery (material delivery), waste_collection or calendar_entry — never call a delivery or collection the installation. For questions only about deliveries or waste collections prefer get_logistics. Use for 'where is everyone tomorrow', 'what's booked next week', 'where is Liam on Friday', 'who is on the Patels' project'. Dates are YYYY-MM-DD (today's calendar is in the system prompt).",
+      "Calendar bookings (the scheduling calendar, sometimes called the diary) for a day or date range: who is working where, on which project, at what time, and any booking with nobody assigned (\"Unassigned\"). Each booking has a type: project_work (people working on the project), calendar_entry, or — only in workspaces with deliveries switched on — delivery or waste_collection, which are never the project work itself. Use for 'where is everyone tomorrow', 'what's booked next week', 'where is Liam on Friday', 'who is on the Patels' project'. Dates are YYYY-MM-DD (today's calendar is in the system prompt).",
     permission: "schedule.read",
     schema: z.object({ from: dateKey, to: dateKey.optional(), person: z.string().max(80).optional().describe("A person's name to filter to"), job_id: id.optional() }),
     run(ctx, a: { from: string; to?: string; person?: string; job_id?: string }) {
@@ -230,7 +230,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
           const leave = off.find((x) => x.personId === p.id && x.startDate <= d && x.endDate >= d);
           const booked = bookingsOnDay(bookings.filter((b) => b.personIds.includes(p.id)), d);
           return {
-            ...personOut(p),
+            ...personOut(p, logisticsEnabled(ctx.org)),
             status: leave && !leave.part ? (leave.status === "pending" ? "leave requested" : "off") : booked.length ? "booked" : leave ? `off ${leave.part}` : "free",
             leave: leave ? { kind: ABSENCE_LABEL[leave.kind], pending: leave.status === "pending", part: leave.part } : undefined,
             booked_on: booked.map((b) => bookingOut(b, d, jobs, byId)).map((x) => `${x.job} (${x.town ?? "?"}, ${x.time})`),
@@ -247,7 +247,7 @@ export const workspaceReadTools: ReadTool<unknown>[] = [
     permission: "schedule.read",
     schema: z.object({ type: z.enum(["employee", "subcontractor", "all"]).default("all") }),
     run(ctx, a: { type: string }) {
-      return { data: listPeople(ctx).filter((p) => !p.archivedAt && (a.type === "all" || p.kind === a.type)).map(personOut) };
+      return { data: listPeople(ctx).filter((p) => !p.archivedAt && (a.type === "all" || p.kind === a.type)).map((p) => personOut(p, logisticsEnabled(ctx.org))) };
     },
   } as ReadTool<{ type: string }> as ReadTool<unknown>,
   {

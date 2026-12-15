@@ -48,7 +48,7 @@ const TITLES: Record<FormPrefill["form"], [string, string]> = {
   material: ["Add to order list", "What the project needs, and where it's coming from."],
   merchant: ["Merchant", "A supplier you order from."],
   bill: ["Add a bill to pay", "A supplier or subcontractor bill. Bob never pays it — mark it paid once you have."],
-  team: ["Edit team", "Who's on the installation, and on which days. The project's own dates don't change."],
+  team: ["Edit team", "Who's on the project, and on which days. The project's own dates don't change."],
   project: ["Edit project details", "The name and details. Dates are changed with Edit dates or Extend project."],
 };
 

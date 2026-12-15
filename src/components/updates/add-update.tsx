@@ -205,7 +205,7 @@ export function AddUpdateDialog({
               {progress && progress !== "not_confirmed" ? (
                 <div className="mt-2.5">
                   <Label htmlFor={`${id}-why`}>Reason (optional)</Label>
-                  <Input id={`${id}-why`} maxLength={240} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={progress === "on_track" ? "e.g. Ahead of the screed drying" : "e.g. Waiting on the adhesive delivery"} className="text-[16px]" />
+                  <Input id={`${id}-why`} maxLength={240} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={progress === "on_track" ? "e.g. First fix finished a day early" : "e.g. Waiting on a materials delivery"} className="text-[16px]" />
                 </div>
               ) : null}
             </fieldset>
